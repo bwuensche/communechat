@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F063**
+**Next Available Feature ID: F064**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -1125,6 +1125,27 @@ Added 10 structured block types optimized for agent data presentation and workfl
 - [ ] OpenClaw plugin's `ensureNonce` doc comment in `outbound.ts` is updated from "do NOT ship retry" to "retry is safe; reuse the same nonce"
 
 **Technical Notes**: See [docs/features/f062-message-nonce-idempotency.md](docs/features/f062-message-nonce-idempotency.md) and [docs/plans/F062-message-nonce-idempotency.md](docs/plans/F062-message-nonce-idempotency.md). Single migration (0046). Closes the landmine marker in `openclaw-commune/src/outbound.ts` (F061 HIGH-1). Enables future retry work on the plugin outbound path and any client-side retry logic. No dependencies bumped, no new packages, no wire contract changes.
+
+---
+
+### F063: Artifact Editor with Phased Collaboration
+
+**Status**: 💡 Draft | **Size**: L | **Dependencies**: F045d, F051, F058, F047, F056
+
+**What**: Turns artifacts from frozen snapshots into editable documents. Introduces a new `EDIT_ARTIFACTS` permission bit, a CodeMirror 6-based `ArtifactEditor` supporting text/markdown/json with syntax highlighting and a split markdown preview, a rolling 50-version snapshot history per artifact with copy-forward restore, and a soft-lock presence model ("X is editing") that prevents simultaneous edit conflicts. Live-read viewers auto-refresh silently when someone else saves via a new `artifact:updated` WebSocket event. Explicitly phased: Phase A (this feature) is solo-edit + live reads; Phase B (future feature) is CRDT-backed real-time concurrent editing.
+
+**Acceptance Criteria** (excerpt — full list in the spec):
+
+- [ ] New `EDIT_ARTIFACTS` permission bit in the Artifacts catalog group, auto-granted where `UPLOAD_ARTIFACTS` is granted
+- [ ] `PUT /artifacts/:id` authorization broadens from author-only to `EDIT_ARTIFACTS OR author`; author fallback preserved
+- [ ] `artifact_versions` table with rolling 50-version retention and copy-forward restore
+- [ ] New routes: `POST/DELETE /artifacts/:id/lock`, `GET /artifacts/:id/versions`, `GET /artifacts/:id/versions/:vid`, `POST /artifacts/:id/versions/:vid/restore`
+- [ ] New WebSocket events: `artifact:lock_acquired`, `artifact:lock_released`, `artifact:updated` (payload extended with `editorId` + `versionNumber`)
+- [ ] New `ArtifactEditor` component (CodeMirror 6, lazy-loaded), `ArtifactHistoryPanel`, Edit button in `ArtifactViewer`, soft-lock presence badge, auto-refresh for passive viewers
+- [ ] `html` and `image` artifact types remain read-only (no edit button)
+- [ ] Audit log entry on save and restore; lock events are NOT audited
+
+**Technical Notes**: See [docs/features/f063-artifact-editor.md](docs/features/f063-artifact-editor.md). Design package created in a Phase 2+3 design-only session: [docs/designs/F063/](docs/designs/F063/) (wireframe + design brief + 6 polished HTML mockups), [docs/reviews/f063-architecture-review.md](docs/reviews/f063-architecture-review.md) (13 ARCH decisions, Phase B readiness analysis), [docs/reviews/f063-security-review.md](docs/reviews/f063-security-review.md) (design-phase security audit: 0 Critical, 4 High, 8 Medium, 4 Low, 5 Info — shippable once Highs are addressed), [ADR-015: Editor Library Choice](docs/adr/015-f063-editor-library-choice.md) (CodeMirror 6 lazy-loaded), [ADR-016: Version Storage](docs/adr/016-f063-artifact-version-storage.md) (full snapshots via TOAST). **No implementation started** — the spec's Decisions section now carries concrete resolutions for all 29 previously-open items (3 initial + 10 architect gaps + 7 designer UX + 4 security Highs + 5 security new questions). Every bullet is normative for Phase 4. Additional implementation-discipline guidance (M-001 through M-008, L-001/L-002/L-004) lives in the security review and is applied during coding without spec amendments. Migration number reserved as 0047; spec also records the ARCH-011 backfill deviation (split migration + background job, do not inline).
 
 ---
 

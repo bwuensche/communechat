@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>F063 — Artifact Editor Wireframe</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        background: #1a1a1a;
+        color: #e0e0e0;
+        padding: 32px 24px;
+        max-width: 1180px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 20px;
+        margin-bottom: 4px;
+        font-weight: 600;
+      }
+      h2 {
+        font-size: 14px;
+        font-weight: 600;
+        margin: 28px 0 10px;
+        color: #9aa;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      .wireframe-note {
+        background: #2a2a2a;
+        border: 1px dashed #555;
+        padding: 10px 14px;
+        margin: 10px 0 28px;
+        font-size: 13px;
+        color: #999;
+        border-radius: 4px;
+      }
+      .mock {
+        background: #222;
+        border: 1px solid #333;
+        border-radius: 8px;
+        padding: 0;
+        margin-bottom: 20px;
+        overflow: hidden;
+      }
+      .mock-label {
+        background: #2e2e2e;
+        padding: 6px 12px;
+        font-size: 11px;
+        color: #888;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        border-bottom: 1px solid #333;
+      }
+
+      /* Modal header */
+      .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 16px 20px;
+        border-bottom: 1px solid #2c2c2c;
+      }
+      .header-info {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .type-tag {
+        background: #2a4a66;
+        color: #6ab3ff;
+        padding: 3px 10px;
+        font-size: 11px;
+        border-radius: 10px;
+        text-transform: uppercase;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+      }
+      .artifact-title {
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .header-actions {
+        display: flex;
+        gap: 6px;
+      }
+      .btn {
+        background: #2e2e2e;
+        border: 1px solid #3a3a3a;
+        color: #ccc;
+        padding: 6px 12px;
+        border-radius: 4px;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .btn-primary {
+        background: #1cadb3;
+        border-color: #1cadb3;
+        color: #fff;
+      }
+      .btn-primary:disabled {
+        background: #2e4848;
+        color: #667;
+      }
+      .btn-ghost {
+        background: transparent;
+        border-color: #3a3a3a;
+      }
+
+      /* Tab bar */
+      .tabs {
+        display: flex;
+        gap: 0;
+        border-bottom: 1px solid #2c2c2c;
+        padding: 0 20px;
+      }
+      .tab {
+        padding: 10px 16px;
+        font-size: 13px;
+        color: #888;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+      }
+      .tab.active {
+        color: #1cadb3;
+        border-bottom-color: #1cadb3;
+      }
+
+      /* Editor area */
+      .editor-body {
+        min-height: 320px;
+        display: flex;
+        background: #151515;
+      }
+      .editor-pane {
+        flex: 1;
+        padding: 18px 20px;
+        font-family: "SF Mono", Menlo, monospace;
+        font-size: 13px;
+        color: #ddd;
+        line-height: 1.6;
+      }
+      .preview-pane {
+        flex: 1;
+        padding: 18px 20px;
+        border-left: 1px solid #2c2c2c;
+        background: #1a1a1a;
+        font-size: 14px;
+        line-height: 1.6;
+      }
+      .line {
+        display: flex;
+        gap: 12px;
+      }
+      .ln-num {
+        color: #444;
+        width: 22px;
+        text-align: right;
+      }
+      .kw {
+        color: #c678dd;
+      }
+      .str {
+        color: #98c379;
+      }
+      .key {
+        color: #e5c07b;
+      }
+      .md-h {
+        color: #61afef;
+      }
+
+      /* Footer */
+      .editor-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 12px 20px;
+        border-top: 1px solid #2c2c2c;
+        background: #1d1d1d;
+        font-size: 12px;
+        color: #888;
+      }
+      .dirty-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        background: #ffa940;
+        border-radius: 50%;
+        margin-right: 6px;
+        vertical-align: middle;
+      }
+
+      /* Lock indicator */
+      .lock-badge {
+        background: #3a2c1a;
+        border: 1px solid #5a4020;
+        padding: 6px 12px;
+        font-size: 12px;
+        color: #f5b042;
+        border-radius: 4px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .lock-badge::before {
+        content: "🔒";
+      }
+      .updated-chip {
+        background: #1a3a2a;
+        border: 1px solid #2a5a3a;
+        padding: 4px 10px;
+        font-size: 11px;
+        color: #6adf9b;
+        border-radius: 10px;
+      }
+
+      /* History panel */
+      .history-row {
+        display: grid;
+        grid-template-columns: 40px 1fr auto auto;
+        gap: 14px;
+        padding: 12px 20px;
+        border-bottom: 1px solid #262626;
+        align-items: center;
+      }
+      .history-row:hover {
+        background: #1e1e1e;
+      }
+      .v-num {
+        background: #2a2a2a;
+        color: #888;
+        padding: 2px 8px;
+        border-radius: 10px;
+        font-size: 11px;
+        text-align: center;
+      }
+      .v-meta {
+        font-size: 13px;
+      }
+      .v-who {
+        color: #ddd;
+      }
+      .v-when {
+        font-size: 11px;
+        color: #777;
+      }
+      .v-current {
+        background: #2a4a66;
+        color: #6ab3ff;
+        padding: 2px 8px;
+        border-radius: 10px;
+        font-size: 11px;
+      }
+
+      /* Permission editor placeholder */
+      .perm-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 10px 20px;
+        border-bottom: 1px solid #262626;
+        align-items: center;
+      }
+      .perm-label {
+        font-size: 13px;
+      }
+      .perm-desc {
+        font-size: 11px;
+        color: #777;
+        margin-top: 2px;
+      }
+      .toggle {
+        width: 36px;
+        height: 20px;
+        background: #333;
+        border-radius: 10px;
+        position: relative;
+      }
+      .toggle.on {
+        background: #1cadb3;
+      }
+      .toggle::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 16px;
+        height: 16px;
+        background: #fff;
+        border-radius: 50%;
+        transition: left 0.15s;
+      }
+      .toggle.on::after {
+        left: 18px;
+      }
+
+      /* Two-col row */
+      .cols-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>F063 — Artifact Editor with Phased Collaboration</h1>
+    <div class="wireframe-note">
+      ⬡ F063 Wireframe — validates layout + content structure only. Not a design
+      mockup. Polished token-accurate design comes in Phase 3.
+    </div>
+
+    <h2>① View mode (today + new Edit button)</h2>
+    <div class="mock">
+      <div class="mock-label">
+        ArtifactViewer — read state, user has EDIT_ARTIFACTS
+      </div>
+      <div class="modal-header">
+        <div class="header-info">
+          <span class="type-tag">markdown</span>
+          <span class="artifact-title">Q2 Engineering Roadmap.md</span>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-primary">✎ Edit</button>
+          <button class="btn btn-ghost">⤓ Download</button>
+          <button class="btn btn-ghost">⎘ Copy link</button>
+          <button class="btn btn-ghost">✕</button>
+        </div>
+      </div>
+      <div class="tabs">
+        <div class="tab active">Content</div>
+        <div class="tab">History (12)</div>
+      </div>
+      <div class="editor-body">
+        <div class="preview-pane" style="border-left: 0">
+          <p>
+            <em>Rendered markdown content …</em> (no change from today — the
+            existing read view, just with a new
+            <code>Edit</code> primary action.)
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <h2>② Edit mode (acquired lock, dirty state)</h2>
+    <div class="mock">
+      <div class="mock-label">
+        ArtifactEditor — CodeMirror, markdown, split preview toggle ON
+      </div>
+      <div class="modal-header">
+        <div class="header-info">
+          <span class="type-tag">markdown</span>
+          <span class="artifact-title">Q2 Engineering Roadmap.md</span>
+          <span class="updated-chip">editing</span>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-ghost">Preview: on</button>
+          <button class="btn btn-ghost">Cancel</button>
+          <button class="btn btn-primary">Save (⌘S)</button>
+        </div>
+      </div>
+      <div class="editor-body">
+        <div class="editor-pane">
+          <div class="line">
+            <span class="ln-num">1</span
+            ><span class="md-h"># Q2 Engineering Roadmap</span>
+          </div>
+          <div class="line">
+            <span class="ln-num">2</span><span>&nbsp;</span>
+          </div>
+          <div class="line">
+            <span class="ln-num">3</span
+            ><span class="md-h">## Themes</span>
+          </div>
+          <div class="line">
+            <span class="ln-num">4</span
+            ><span>- Real-time collaboration (F063)</span>
+          </div>
+          <div class="line">
+            <span class="ln-num">5</span
+            ><span>- Agent governance hardening</span>
+          </div>
+          <div class="line">
+            <span class="ln-num">6</span><span>- ...</span>
+          </div>
+        </div>
+        <div class="preview-pane">
+          <h3
+            style="
+              font-size: 20px;
+              color: #6ab3ff;
+              margin-bottom: 12px;
+              font-weight: 600;
+            "
+          >
+            Q2 Engineering Roadmap
+          </h3>
+          <h4
+            style="
+              font-size: 15px;
+              color: #6ab3ff;
+              margin-bottom: 8px;
+              font-weight: 600;
+            "
+          >
+            Themes
+          </h4>
+          <ul style="padding-left: 18px; color: #ccc">
+            <li>Real-time collaboration (F063)</li>
+            <li>Agent governance hardening</li>
+            <li>...</li>
+          </ul>
+        </div>
+      </div>
+      <div class="editor-footer">
+        <span><span class="dirty-dot"></span>Unsaved changes • Line 6, Col 7</span>
+        <span>12 versions • retained (cap 50)</span>
+      </div>
+    </div>
+
+    <h2>③ Read-only with lock held by another user</h2>
+    <div class="mock">
+      <div class="mock-label">
+        ArtifactViewer — someone else holds the lock; Edit disabled
+      </div>
+      <div class="modal-header">
+        <div class="header-info">
+          <span class="type-tag">json</span>
+          <span class="artifact-title">workflow-config.json</span>
+          <span class="lock-badge">Boris is editing</span>
+        </div>
+        <div class="header-actions">
+          <button class="btn" disabled style="opacity: 0.5">✎ Edit</button>
+          <button class="btn btn-ghost">⤓ Download</button>
+          <button class="btn btn-ghost">✕</button>
+        </div>
+      </div>
+      <div class="editor-body" style="min-height: 180px">
+        <div class="editor-pane">
+          <div class="line">
+            <span class="ln-num">1</span><span class="kw">{</span>
+          </div>
+          <div class="line">
+            <span class="ln-num">2</span>&nbsp;&nbsp;<span class="key"
+              >"name"</span
+            >: <span class="str">"onboarding-flow"</span>,
+          </div>
+          <div class="line">
+            <span class="ln-num">3</span>&nbsp;&nbsp;<span class="key"
+              >"triggers"</span
+            >: [<span class="str">"user:created"</span>]
+          </div>
+          <div class="line"><span class="ln-num">4</span><span class="kw">}</span></div>
+        </div>
+      </div>
+      <div class="editor-footer">
+        <span>Lock expires in 42s (auto-refresh on heartbeat)</span>
+        <span class="updated-chip">Live view</span>
+      </div>
+    </div>
+
+    <h2>④ History panel (after clicking “History” tab)</h2>
+    <div class="mock">
+      <div class="mock-label">
+        ArtifactHistoryPanel — version list with restore
+      </div>
+      <div class="tabs">
+        <div class="tab">Content</div>
+        <div class="tab active">History (12)</div>
+      </div>
+      <div class="history-row">
+        <span class="v-num">v12</span>
+        <div class="v-meta">
+          <div class="v-who">Alice Chen</div>
+          <div class="v-when">2 minutes ago • +42 / −18 chars</div>
+        </div>
+        <span class="v-current">Current</span>
+        <span></span>
+      </div>
+      <div class="history-row">
+        <span class="v-num">v11</span>
+        <div class="v-meta">
+          <div class="v-who">Marcus Lee</div>
+          <div class="v-when">14 minutes ago • +8 / −5 chars</div>
+        </div>
+        <span></span>
+        <button class="btn">View</button>
+      </div>
+      <div class="history-row">
+        <span class="v-num">v10</span>
+        <div class="v-meta">
+          <div class="v-who">OpenClaw / spec-bot</div>
+          <div class="v-when">yesterday, 4:12 PM • first draft</div>
+        </div>
+        <span></span>
+        <div style="display: flex; gap: 6px">
+          <button class="btn">View</button>
+          <button class="btn">Restore</button>
+        </div>
+      </div>
+      <div class="history-row">
+        <span class="v-num">v9</span>
+        <div class="v-meta">
+          <div class="v-who">Alice Chen</div>
+          <div class="v-when">2 days ago • +120 / −3 chars</div>
+        </div>
+        <span></span>
+        <div style="display: flex; gap: 6px">
+          <button class="btn">View</button>
+          <button class="btn">Restore</button>
+        </div>
+      </div>
+      <div
+        style="padding: 14px 20px; font-size: 12px; color: #666; text-align: center"
+      >
+        8 older versions (retained up to 50) · oldest versions dropped on save
+      </div>
+    </div>
+
+    <h2>⑤ Permission catalog addition</h2>
+    <div class="mock">
+      <div class="mock-label">
+        Role editor — Artifacts group gains EDIT_ARTIFACTS
+      </div>
+      <div class="perm-row">
+        <div>
+          <div class="perm-label">View Artifacts</div>
+          <div class="perm-desc">Allows members to view artifacts in channels</div>
+        </div>
+        <div class="toggle on"></div>
+      </div>
+      <div class="perm-row">
+        <div>
+          <div class="perm-label">Upload Artifacts</div>
+          <div class="perm-desc">Allows members to create and upload artifacts</div>
+        </div>
+        <div class="toggle on"></div>
+      </div>
+      <div class="perm-row" style="background: #1e2a2a">
+        <div>
+          <div class="perm-label">
+            Edit Artifacts
+            <span
+              style="
+                font-size: 10px;
+                color: #1cadb3;
+                margin-left: 6px;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+              "
+              >new</span
+            >
+          </div>
+          <div class="perm-desc">
+            Allows members to edit any artifact in the channel (author is
+            always allowed)
+          </div>
+        </div>
+        <div class="toggle on"></div>
+      </div>
+      <div class="perm-row">
+        <div>
+          <div class="perm-label">Manage Artifacts</div>
+          <div class="perm-desc">Allows members to delete any artifact, not just their own</div>
+        </div>
+        <div class="toggle"></div>
+      </div>
+    </div>
+
+    <h2>⑥ Live update chip — passive viewer experience</h2>
+    <div class="mock">
+      <div class="mock-label">
+        Read-only viewer — another user just saved
+      </div>
+      <div class="modal-header">
+        <div class="header-info">
+          <span class="type-tag">text</span>
+          <span class="artifact-title">meeting-notes.txt</span>
+          <span class="updated-chip">Updated by Alice · just now</span>
+        </div>
+        <div class="header-actions">
+          <button class="btn btn-primary">✎ Edit</button>
+          <button class="btn btn-ghost">✕</button>
+        </div>
+      </div>
+      <div class="editor-body" style="min-height: 140px">
+        <div class="editor-pane">
+          <div class="line">— Sprint review @ 10:00</div>
+          <div class="line">— Demo of F063 editor</div>
+          <div class="line">
+            — <span style="color: #6adf9b">Decision: ship Phase A, defer CRDT</span>
+          </div>
+        </div>
+      </div>
+      <div class="editor-footer">
+        <span>Auto-refreshed from artifact:updated WS event</span>
+        <span>v12 · 2s ago</span>
+      </div>
+    </div>
+
+    <div class="wireframe-note" style="margin-top: 24px">
+      This wireframe documents layout intent only. Typography, spacing, color
+      tokens, interaction states, and CodeMirror theming will be resolved in
+      the Phase 3 design brief (frontend-designer agent).
+    </div>
+  </body>
+</html>

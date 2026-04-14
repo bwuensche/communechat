@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>F063 · 01 — Viewer with Edit affordance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,600,700&f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
+  <style>
+    /* ==============================================================
+       Design System Tokens — values mirrored from
+       packages/design-system/src/css/tokens.css
+       ============================================================== */
+    :root {
+      --color-bg-base: #0f0e0d;
+      --color-bg-elevated: #1a1918;
+      --color-bg-surface: #141312;
+      --color-bg-tertiary: #1e1d1c;
+      --color-bg-subtle: rgba(255, 255, 255, 0.04);
+      --color-bg-overlay: rgba(0, 0, 0, 0.7);
+
+      --color-text-primary: #f5f0eb;
+      --color-text-secondary: #a8a29e;
+      --color-text-muted: #78716c;
+      --color-text-inverse: #0f0e0d;
+
+      --color-primary-300: #76dfe2;
+      --color-primary-400: #38c7cd;
+      --color-primary-500: #1cadb3;
+      --color-primary-600: #1a8a93;
+      --color-primary-700: #1c6f77;
+      --color-primary-900: #0e3137;
+      --color-primary-500-rgb: 28, 173, 179;
+
+      --color-warning-300: #fcd34d;
+      --color-warning-400: #fbbf24;
+      --color-warning-500: #eab308;
+      --color-warning-700: #92400e;
+      --color-warning-900: #2d1f0a;
+      --color-warning-500-rgb: 234, 179, 8;
+
+      --color-success-300: #86efac;
+      --color-success-400: #4ade80;
+      --color-success-500: #22c55e;
+      --color-success-900: #14291a;
+      --color-success-500-rgb: 34, 197, 94;
+
+      --color-error-400: #f87171;
+      --color-error-500: #ef4444;
+
+      --color-info-400: #60a5fa;
+
+      --color-border-default: #3d3a37;
+      --color-border-subtle: #2a2826;
+
+      --color-interactive-default: #1cadb3;
+
+      --font-display: 'Satoshi', sans-serif;
+      --font-body: 'General Sans', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+
+      --text-xs: 0.75rem;
+      --text-sm: 0.875rem;
+      --text-base: 1rem;
+      --text-lg: 1.125rem;
+      --text-xl: 1.25rem;
+      --text-2xl: 1.5rem;
+
+      --font-regular: 400;
+      --font-medium: 500;
+      --font-semibold: 600;
+      --font-bold: 700;
+
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-10: 40px;
+      --space-12: 48px;
+
+      --radius-sm: 0.25rem;
+      --radius-default: 0.5rem;
+      --radius-md: 0.625rem;
+      --radius-lg: 0.75rem;
+      --radius-full: 9999px;
+
+      --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+      --shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.5);
+
+      --duration-fast: 100ms;
+      --duration-normal: 200ms;
+      --duration-slow: 300ms;
+
+      --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--color-bg-base);
+      color: var(--color-text-primary);
+      min-height: 100vh;
+      padding: var(--space-10) var(--space-6) var(--space-16);
+      background-image:
+        radial-gradient(ellipse 1200px 600px at 50% 0%, rgba(var(--color-primary-500-rgb), 0.06), transparent 60%);
+    }
+
+    /* Navigation strip */
+    .nav {
+      max-width: 960px;
+      margin: 0 auto var(--space-10);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+    }
+    .nav a {
+      color: var(--color-primary-400);
+      text-decoration: none;
+      border-bottom: 1px dashed var(--color-primary-700);
+      padding-bottom: 1px;
+    }
+    .nav a:hover { color: var(--color-primary-300); }
+    .nav .crumb-id {
+      color: var(--color-primary-500);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .page-title {
+      max-width: 960px;
+      margin: 0 auto var(--space-6);
+      font-family: var(--font-display);
+      font-size: var(--text-2xl);
+      font-weight: var(--font-bold);
+      color: var(--color-text-primary);
+      letter-spacing: -0.02em;
+    }
+
+    .page-sub {
+      max-width: 960px;
+      margin: 0 auto var(--space-10);
+      font-size: var(--text-sm);
+      color: var(--color-text-secondary);
+      line-height: 1.6;
+    }
+
+    .page-sub code {
+      font-family: var(--font-mono);
+      font-size: 0.82em;
+      color: var(--color-primary-300);
+      background: var(--color-bg-surface);
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border-subtle);
+    }
+
+    /* ==============================================================
+       ArtifactViewer modal — read mode with Edit button
+       ============================================================== */
+    .backdrop {
+      max-width: 960px;
+      margin: 0 auto var(--space-10);
+      background: var(--color-bg-overlay);
+      padding: var(--space-6);
+      border-radius: var(--radius-lg);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 700px;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 900px;
+      background: var(--color-bg-elevated);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: var(--shadow-xl);
+      animation: modalIn 300ms var(--ease-smooth);
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.96) translateY(12px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    /* Header */
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-4) var(--space-5);
+      background: var(--color-bg-surface);
+      border-bottom: 1px solid var(--color-border-subtle);
+      gap: var(--space-4);
+      flex-shrink: 0;
+      min-height: 60px;
+    }
+
+    .header-info {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .type-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--color-primary-400);
+      background: var(--color-primary-900);
+      padding: 3px var(--space-2);
+      border-radius: var(--radius-sm);
+      text-transform: uppercase;
+      font-weight: var(--font-semibold);
+      letter-spacing: 0.06em;
+      flex-shrink: 0;
+    }
+
+    .artifact-title {
+      font-family: var(--font-display);
+      font-size: var(--text-lg);
+      font-weight: var(--font-semibold);
+      color: var(--color-text-primary);
+      letter-spacing: -0.01em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Live-update chip — shows after a passive refresh */
+    .updated-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: var(--space-1) var(--space-3);
+      background: var(--color-success-900);
+      border: 1px solid rgba(var(--color-success-500-rgb), 0.4);
+      border-radius: var(--radius-full);
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      color: var(--color-success-400);
+      white-space: nowrap;
+      animation: chipEnter 200ms var(--ease-spring);
+    }
+    @keyframes chipEnter {
+      from { opacity: 0; transform: translateY(-8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .updated-chip::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--color-success-500);
+      animation: glowDot 2000ms var(--ease-smooth) infinite;
+    }
+    @keyframes glowDot {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(var(--color-success-500-rgb), 0.4); }
+      50%      { box-shadow: 0 0 0 4px rgba(var(--color-success-500-rgb), 0); }
+    }
+
+    .updated-chip .chip-author {
+      color: var(--color-success-400);
+      font-weight: var(--font-medium);
+    }
+    .updated-chip .chip-time {
+      color: var(--color-text-muted);
+    }
+
+    /* Header actions */
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-semibold);
+      color: var(--color-text-inverse);
+      background: var(--color-interactive-default);
+      border: 1px solid var(--color-primary-400);
+      border-radius: var(--radius-default);
+      padding: var(--space-2) var(--space-4);
+      cursor: pointer;
+      transition: all var(--duration-fast) var(--ease-smooth);
+      box-shadow: 0 0 0 0 rgba(var(--color-primary-500-rgb), 0.3);
+    }
+    .btn-primary:hover {
+      background: var(--color-primary-400);
+      transform: translateY(-1px);
+      box-shadow: 0 0 0 3px rgba(var(--color-primary-500-rgb), 0.18);
+    }
+    .btn-primary:focus-visible {
+      outline: 2px solid var(--color-interactive-default);
+      outline-offset: 2px;
+    }
+    .btn-primary svg { width: 14px; height: 14px; }
+
+    .action-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      background: var(--color-bg-subtle);
+      border: 1px solid var(--color-border-subtle);
+      color: var(--color-text-secondary);
+      cursor: pointer;
+      border-radius: var(--radius-default);
+      transition: all var(--duration-fast) var(--ease-smooth);
+      margin-left: var(--space-1);
+    }
+    .action-btn svg { width: 16px; height: 16px; }
+    .action-btn:hover {
+      background: var(--color-bg-tertiary);
+      color: var(--color-text-primary);
+      border-color: var(--color-primary-700);
+    }
+    .action-btn:focus-visible {
+      outline: 2px solid var(--color-interactive-default);
+      outline-offset: 2px;
+    }
+    .action-btn.close { margin-left: var(--space-2); }
+
+    /* Tab bar */
+    .tab-bar {
+      display: flex;
+      padding: 0 var(--space-5);
+      background: var(--color-bg-surface);
+      border-bottom: 1px solid var(--color-border-subtle);
+    }
+    .tab {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: var(--space-3) var(--space-4);
+      font-family: var(--font-display);
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      color: var(--color-text-secondary);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      transition: color var(--duration-fast) var(--ease-smooth),
+                  border-color var(--duration-fast) var(--ease-smooth);
+      position: relative;
+      top: 1px;
+    }
+    .tab:hover { color: var(--color-text-primary); }
+    .tab.active {
+      color: var(--color-primary-400);
+      border-bottom-color: var(--color-primary-500);
+    }
+    .tab:focus-visible {
+      outline: 2px solid var(--color-interactive-default);
+      outline-offset: -2px;
+      border-radius: var(--radius-sm);
+    }
+    .tab .tab-count {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+      background: var(--color-bg-tertiary);
+      padding: 1px var(--space-2);
+      border-radius: var(--radius-full);
+      font-weight: var(--font-regular);
+      letter-spacing: 0;
+    }
+    .tab.active .tab-count {
+      color: var(--color-primary-300);
+      background: var(--color-primary-900);
+    }
+
+    /* Content body — markdown rendered */
+    .content {
+      flex: 1;
+      overflow: auto;
+      padding: var(--space-6) var(--space-8);
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      line-height: 1.7;
+      color: var(--color-text-primary);
+      min-height: 340px;
+      position: relative;
+    }
+
+    .content h1 {
+      font-family: var(--font-display);
+      font-size: var(--text-2xl);
+      font-weight: var(--font-bold);
+      color: var(--color-text-primary);
+      letter-spacing: -0.02em;
+      margin-bottom: var(--space-4);
+      padding-bottom: var(--space-3);
+      border-bottom: 1px solid var(--color-border-subtle);
+    }
+    .content h2 {
+      font-family: var(--font-display);
+      font-size: var(--text-lg);
+      font-weight: var(--font-semibold);
+      color: var(--color-text-primary);
+      margin-top: var(--space-6);
+      margin-bottom: var(--space-3);
+      letter-spacing: -0.01em;
+    }
+    .content p { margin-bottom: var(--space-4); color: var(--color-text-secondary); }
+    .content p strong { color: var(--color-text-primary); font-weight: var(--font-semibold); }
+    .content ul { list-style: none; padding: 0; margin-bottom: var(--space-4); }
+    .content ul li {
+      color: var(--color-text-secondary);
+      padding-left: var(--space-5);
+      position: relative;
+      margin-bottom: var(--space-2);
+    }
+    .content ul li::before {
+      content: '▸';
+      position: absolute;
+      left: 0;
+      color: var(--color-primary-500);
+      font-size: 0.85em;
+      top: 2px;
+    }
+    .content ul li strong { color: var(--color-text-primary); font-weight: var(--font-semibold); }
+    .content code {
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      color: var(--color-primary-300);
+      background: var(--color-bg-surface);
+      border: 1px solid var(--color-border-subtle);
+      padding: 1px var(--space-2);
+      border-radius: var(--radius-sm);
+    }
+
+    .content blockquote {
+      border-left: 3px solid var(--color-primary-500);
+      padding: var(--space-2) var(--space-4);
+      background: var(--color-bg-subtle);
+      color: var(--color-text-secondary);
+      font-style: italic;
+      margin: var(--space-4) 0;
+    }
+
+    /* Footer */
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-3) var(--space-5);
+      background: var(--color-bg-surface);
+      border-top: 1px solid var(--color-border-subtle);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+      flex-shrink: 0;
+    }
+
+    .meta-dot {
+      display: inline-block;
+      width: 3px;
+      height: 3px;
+      background: var(--color-text-muted);
+      border-radius: 50%;
+      margin: 0 var(--space-2);
+      vertical-align: middle;
+    }
+
+    .meta-left { display: flex; align-items: center; gap: var(--space-1); }
+    .meta-right { display: flex; align-items: center; gap: var(--space-2); color: var(--color-text-muted); }
+
+    .version-pill {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--color-primary-400);
+      background: var(--color-primary-900);
+      border: 1px solid var(--color-primary-700);
+      padding: 1px var(--space-2);
+      border-radius: var(--radius-full);
+    }
+
+    /* Annotation caption */
+    .annotation {
+      max-width: 900px;
+      margin: 0 auto var(--space-8);
+      padding: var(--space-5) var(--space-6);
+      background: var(--color-bg-surface);
+      border: 1px solid var(--color-border-subtle);
+      border-left: 3px solid var(--color-primary-500);
+      border-radius: var(--radius-default);
+    }
+    .annotation h3 {
+      font-family: var(--font-display);
+      font-size: var(--text-sm);
+      font-weight: var(--font-semibold);
+      color: var(--color-primary-400);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: var(--space-2);
+    }
+    .annotation p {
+      font-size: var(--text-sm);
+      color: var(--color-text-secondary);
+      line-height: 1.6;
+    }
+    .annotation ul {
+      margin-top: var(--space-3);
+      padding-left: var(--space-5);
+      list-style: none;
+    }
+    .annotation li {
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+      margin-bottom: var(--space-1);
+      padding-left: var(--space-3);
+      position: relative;
+    }
+    .annotation li::before {
+      content: '·';
+      position: absolute;
+      left: 0;
+      color: var(--color-primary-500);
+      font-weight: var(--font-bold);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top nav -->
+  <nav class="nav" aria-label="Mockup navigation">
+    <span class="crumb-id">F063 · 01</span>
+    <a href="index.html">&larr; All mockups</a>
+  </nav>
+
+  <h1 class="page-title">Viewer with Edit affordance</h1>
+  <p class="page-sub">
+    Read mode for a markdown artifact. User has <code>EDIT_ARTIFACTS</code>. A
+    <code>artifact:updated</code> event just arrived &mdash; the transient <em>Updated by</em>
+    chip is visible in the header. Clicking <strong>Edit</strong> transitions the surface
+    to <a href="editor-markdown.html">mockup 02</a>.
+  </p>
+
+  <!-- ============================================================
+       THE MODAL
+       ============================================================ -->
+  <div class="backdrop">
+    <div
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="viewer-title">
+
+      <!-- Header -->
+      <header class="modal-header">
+        <div class="header-info">
+          <span class="type-tag" aria-label="Type: markdown">markdown</span>
+          <h2 class="artifact-title" id="viewer-title">Q2 Engineering Roadmap.md</h2>
+
+          <!-- Transient live-update chip (aria-live polite) -->
+          <span class="updated-chip" role="status" aria-live="polite">
+            <span class="chip-author">Alice Chen</span>
+            <span class="chip-time">&middot; just now</span>
+          </span>
+        </div>
+
+        <div class="header-actions" role="toolbar" aria-label="Artifact actions">
+          <button
+            class="btn-primary"
+            type="button"
+            aria-label="Edit artifact (Command + E)"
+            title="Edit — ⌘E">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+            Edit
+          </button>
+          <button class="action-btn" type="button" aria-label="Download artifact" title="Download">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+          </button>
+          <button class="action-btn" type="button" aria-label="Copy link" title="Copy link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+            </svg>
+          </button>
+          <button class="action-btn close" type="button" aria-label="Close viewer" title="Close">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Tab bar -->
+      <nav class="tab-bar" role="tablist" aria-label="Artifact sections">
+        <button
+          class="tab active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-content"
+          id="tab-content">
+          Content
+        </button>
+        <button
+          class="tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-history"
+          id="tab-history">
+          History
+          <span class="tab-count">12</span>
+        </button>
+      </nav>
+
+      <!-- Content panel -->
+      <div
+        class="content"
+        role="tabpanel"
+        id="panel-content"
+        aria-labelledby="tab-content">
+        <h1>Q2 Engineering Roadmap</h1>
+        <p>
+          This doc is the working source of truth for Q2 themes, exit criteria,
+          and cross-team dependencies. Agents drafted the first pass; engineering polishes it
+          weekly. Refer to this in planning and retros.
+        </p>
+
+        <h2>Themes</h2>
+        <ul>
+          <li>
+            <strong>Real-time collaboration (F063)</strong> &mdash; phased editor shipping this
+            quarter. Phase A ships soft locks &mdash; Phase B adds CRDT.
+          </li>
+          <li>
+            <strong>Agent governance hardening</strong> &mdash; follow-through from F060, with
+            permission audits and transfer flows becoming load-bearing.
+          </li>
+          <li>
+            <strong>Observability push</strong> &mdash; complete the agent memory metrics, extend
+            the <code>audit_log</code> retention policy, and surface error budgets in the
+            ops dashboard.
+          </li>
+          <li>
+            <strong>DX: slash-command surface</strong> &mdash; consolidate the scattered command
+            patches into a single typed registry. Follow-up from F058 research.
+          </li>
+        </ul>
+
+        <h2>Exit criteria</h2>
+        <ul>
+          <li>Editor has a usable save/restore loop that clears the Phase A AC checklist.</li>
+          <li>Agent transfer flow runs end-to-end in staging with no manual intervention.</li>
+          <li>Audit log dashboards surface at least the five highest-signal operator events.</li>
+        </ul>
+
+        <blockquote>
+          Dependencies on F047 (permission bitmaps) and F056 (audit conventions) are
+          already met. F063 is the last remaining blocker for a clean quarter cut.
+        </blockquote>
+      </div>
+
+      <!-- Footer -->
+      <footer class="modal-footer">
+        <div class="meta-left">
+          <span>Created Jan 14, 2026</span>
+          <span class="meta-dot"></span>
+          <span>Channel <span style="color: var(--color-primary-400)">#engineering-roadmap</span></span>
+        </div>
+        <div class="meta-right">
+          <span class="version-pill">v12</span>
+          <span>retained 12/50</span>
+        </div>
+      </footer>
+
+    </div>
+  </div>
+
+  <!-- Annotation -->
+  <div class="annotation">
+    <h3>What's new in this mockup</h3>
+    <p>
+      The Edit button is the mockup's primary affordance. It uses
+      <code style="font-family:var(--font-mono);font-size:0.8em;color:var(--color-primary-300);background:var(--color-bg-base);padding:1px 5px;border-radius:3px;border:1px solid var(--color-border-subtle);">var(--color-interactive-default)</code>
+      with an icon + label, a subtle hover lift, and a teal focus ring. The tab bar is new
+      (Content / History with a mono version count), and the live-update chip shows the
+      passive refresh experience when another user has just saved.
+    </p>
+    <ul>
+      <li>Header gets the new type tag + title + chip layout, no change to the existing modal shell</li>
+      <li>Tab bar sticky below the header, supports keyboard arrow navigation</li>
+      <li>Chip <code style="font-family:var(--font-mono);font-size:0.8em;color:var(--color-primary-300);background:var(--color-bg-base);padding:1px 5px;border-radius:3px;border:1px solid var(--color-border-subtle);">role="status"</code> with a subtle green glow pulse on the leading dot</li>
+      <li>Version pill in footer mirrors the history panel's version badges</li>
+      <li>On hover, Edit gains a 1px translate-up and a teal focus ring</li>
+    </ul>
+  </div>
+
+  <nav class="nav" aria-label="Mockup navigation">
+    <a href="index.html">&larr; All mockups</a>
+    <a href="editor-markdown.html">Next: Markdown editor &rarr;</a>
+  </nav>
+
+</body>
+</html>

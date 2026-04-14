@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>F063 · 06 — Lock contention (another user editing)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,600,700&f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --color-bg-base: #0f0e0d;
+      --color-bg-elevated: #1a1918;
+      --color-bg-surface: #141312;
+      --color-bg-tertiary: #1e1d1c;
+      --color-bg-subtle: rgba(255, 255, 255, 0.04);
+      --color-bg-overlay: rgba(0, 0, 0, 0.7);
+
+      --color-text-primary: #f5f0eb;
+      --color-text-secondary: #a8a29e;
+      --color-text-muted: #78716c;
+      --color-text-inverse: #0f0e0d;
+
+      --color-primary-300: #76dfe2;
+      --color-primary-400: #38c7cd;
+      --color-primary-500: #1cadb3;
+      --color-primary-600: #1a8a93;
+      --color-primary-700: #1c6f77;
+      --color-primary-900: #0e3137;
+      --color-primary-500-rgb: 28, 173, 179;
+
+      --color-warning-300: #fcd34d;
+      --color-warning-400: #fbbf24;
+      --color-warning-500: #eab308;
+      --color-warning-700: #92400e;
+      --color-warning-800: #854d0e;
+      --color-warning-900: #2d1f0a;
+      --color-warning-500-rgb: 234, 179, 8;
+
+      --color-success-400: #4ade80;
+
+      --color-border-default: #3d3a37;
+      --color-border-subtle: #2a2826;
+
+      --color-interactive-default: #1cadb3;
+
+      /* Syntax tokens */
+      --color-syntax-keyword: var(--color-primary-300);
+      --color-syntax-string: var(--color-success-400);
+      --color-syntax-number: var(--color-warning-300);
+      --color-syntax-property: var(--color-warning-400);
+      --color-syntax-punctuation: var(--color-text-secondary);
+
+      --font-display: 'Satoshi', sans-serif;
+      --font-body: 'General Sans', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+
+      --text-xs: 0.75rem;
+      --text-sm: 0.875rem;
+      --text-base: 1rem;
+      --text-lg: 1.125rem;
+      --text-xl: 1.25rem;
+      --text-2xl: 1.5rem;
+
+      --font-regular: 400;
+      --font-medium: 500;
+      --font-semibold: 600;
+      --font-bold: 700;
+
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-10: 40px;
+      --space-12: 48px;
+      --space-16: 64px;
+
+      --radius-sm: 0.25rem;
+      --radius-default: 0.5rem;
+      --radius-md: 0.625rem;
+      --radius-lg: 0.75rem;
+      --radius-full: 9999px;
+
+      --shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.5);
+
+      --duration-fast: 100ms;
+      --duration-normal: 200ms;
+      --duration-slow: 300ms;
+
+      --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--color-bg-base);
+      color: var(--color-text-primary);
+      min-height: 100vh;
+      padding: var(--space-10) var(--space-6) var(--space-16);
+      background-image:
+        radial-gradient(ellipse 1200px 600px at 50% 0%, rgba(var(--color-warning-500-rgb), 0.05), transparent 60%);
+    }
+
+    .nav {
+      max-width: 960px;
+      margin: 0 auto var(--space-10);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+    }
+    .nav a {
+      color: var(--color-primary-400);
+      text-decoration: none;
+      border-bottom: 1px dashed var(--color-primary-700);
+    }
+    .nav a:hover { color: var(--color-primary-300); }
+    .nav .crumb-id { color: var(--color-primary-500); letter-spacing: 0.08em; text-transform: uppercase; }
+
+    .page-title {
+      max-width: 960px;
+      margin: 0 auto var(--space-6);
+      font-family: var(--font-display);
+      font-size: var(--text-2xl);
+      font-weight: var(--font-bold);
+      letter-spacing: -0.02em;
+    }
+    .page-sub {
+      max-width: 960px;
+      margin: 0 auto var(--space-10);
+      font-size: var(--text-sm);
+      color: var(--color-text-secondary);
+      line-height: 1.6;
+    }
+    .page-sub code {
+      font-family: var(--font-mono);
+      font-size: 0.82em;
+      color: var(--color-primary-300);
+      background: var(--color-bg-surface);
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border-subtle);
+    }
+
+    .backdrop {
+      max-width: 960px;
+      margin: 0 auto var(--space-10);
+      background: var(--color-bg-overlay);
+      padding: var(--space-6);
+      border-radius: var(--radius-lg);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 680px;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 900px;
+      background: var(--color-bg-elevated);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: var(--shadow-xl);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-4) var(--space-5);
+      background: var(--color-bg-surface);
+      border-bottom: 1px solid var(--color-border-subtle);
+      gap: var(--space-4);
+      min-height: 60px;
+    }
+
+    .header-info { display: flex; align-items: center; gap: var(--space-3); flex: 1; min-width: 0; flex-wrap: wrap; }
+
+    .type-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--color-primary-400);
+      background: var(--color-primary-900);
+      padding: 3px var(--space-2);
+      border-radius: var(--radius-sm);
+      text-transform: uppercase;
+      font-weight: var(--font-semibold);
+      letter-spacing: 0.06em;
+    }
+
+    .artifact-title {
+      font-family: var(--font-display);
+      font-size: var(--text-lg);
+      font-weight: var(--font-semibold);
+      color: var(--color-text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    /* Lock badge — amber, prominent */
+    .lock-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+      background: var(--color-warning-900);
+      border: 1px solid var(--color-warning-700);
+      border-radius: var(--radius-full);
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      color: var(--color-warning-400);
+      font-weight: var(--font-medium);
+      box-shadow: 0 0 0 0 rgba(var(--color-warning-500-rgb), 0.15);
+      animation: lockSlideIn 350ms var(--ease-spring);
+    }
+    @keyframes lockSlideIn {
+      from {
+        opacity: 0;
+        transform: translateX(-10px) scale(0.92);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+      }
+    }
+
+    .lock-badge .lock-ico {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      background: var(--color-warning-800);
+      border-radius: 50%;
+    }
+    .lock-badge .lock-ico svg {
+      width: 9px;
+      height: 9px;
+      color: var(--color-warning-300);
+    }
+    .lock-badge .lock-author { color: var(--color-warning-400); font-weight: var(--font-semibold); }
+    .lock-badge .lock-sep { color: var(--color-warning-700); margin: 0 2px; }
+    .lock-badge .lock-ttl { color: var(--color-warning-300); font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.02em; }
+
+    .header-actions { display: flex; align-items: center; gap: var(--space-1); flex-shrink: 0; }
+
+    /* Edit button — DISABLED state */
+    .btn-disabled {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-semibold);
+      color: var(--color-text-muted);
+      background: var(--color-bg-subtle);
+      border: 1px dashed var(--color-border-default);
+      border-radius: var(--radius-default);
+      padding: var(--space-2) var(--space-4);
+      cursor: not-allowed;
+      opacity: 0.6;
+      position: relative;
+    }
+    .btn-disabled svg { width: 14px; height: 14px; }
+
+    /* Tooltip on hover of disabled Edit */
+    .btn-disabled .tooltip {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      background: var(--color-warning-900);
+      border: 1px solid var(--color-warning-700);
+      border-radius: var(--radius-default);
+      padding: var(--space-2) var(--space-3);
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      font-weight: var(--font-medium);
+      color: var(--color-warning-300);
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--duration-fast) var(--ease-smooth);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      z-index: 5;
+    }
+    .btn-disabled .tooltip::before {
+      content: '';
+      position: absolute;
+      top: -5px;
+      right: 12px;
+      border-width: 0 5px 5px 5px;
+      border-style: solid;
+      border-color: transparent transparent var(--color-warning-700) transparent;
+    }
+    .btn-disabled:hover .tooltip,
+    .btn-disabled:focus-visible .tooltip {
+      opacity: 1;
+    }
+
+    /* Tooltip always visible in mockup for clarity */
+    .btn-disabled.demo .tooltip {
+      opacity: 1;
+    }
+
+    .action-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      background: var(--color-bg-subtle);
+      border: 1px solid var(--color-border-subtle);
+      color: var(--color-text-secondary);
+      cursor: pointer;
+      border-radius: var(--radius-default);
+      transition: all var(--duration-fast) var(--ease-smooth);
+      margin-left: var(--space-1);
+    }
+    .action-btn svg { width: 16px; height: 16px; }
+    .action-btn:hover {
+      background: var(--color-bg-tertiary);
+      color: var(--color-text-primary);
+      border-color: var(--color-primary-700);
+    }
+
+    /* Tab bar */
+    .tab-bar {
+      display: flex;
+      padding: 0 var(--space-5);
+      background: var(--color-bg-surface);
+      border-bottom: 1px solid var(--color-border-subtle);
+    }
+    .tab {
+      padding: var(--space-3) var(--space-4);
+      font-family: var(--font-display);
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      color: var(--color-text-secondary);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      position: relative;
+      top: 1px;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .tab.active {
+      color: var(--color-primary-400);
+      border-bottom-color: var(--color-primary-500);
+    }
+    .tab .tab-count {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+      background: var(--color-bg-tertiary);
+      padding: 1px var(--space-2);
+      border-radius: var(--radius-full);
+    }
+
+    /* Ambient "content is changing" top bar */
+    .volatile-bar {
+      height: 2px;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(var(--color-warning-500-rgb), 0.5) 20%,
+        rgba(var(--color-warning-500-rgb), 0.8) 50%,
+        rgba(var(--color-warning-500-rgb), 0.5) 80%,
+        transparent 100%
+      );
+      background-size: 200% 100%;
+      animation: volatileShift 3000ms linear infinite;
+    }
+    @keyframes volatileShift {
+      0%   { background-position: -100% 0; }
+      100% { background-position: 100% 0; }
+    }
+
+    /* Content — read-only JSON */
+    .content-body {
+      display: grid;
+      grid-template-columns: 48px 1fr;
+      min-height: 380px;
+      background: var(--color-bg-base);
+      overflow: auto;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      line-height: 1.7;
+    }
+
+    .gutter {
+      background: var(--color-bg-base);
+      text-align: right;
+      padding-top: var(--space-4);
+      padding-bottom: var(--space-4);
+      border-right: 1px solid var(--color-border-subtle);
+      user-select: none;
+    }
+    .gutter .ln {
+      display: block;
+      padding: 0 var(--space-3);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      line-height: 1.7;
+      color: var(--color-text-muted);
+      min-height: 1.4em;
+    }
+
+    .code {
+      padding: var(--space-4) var(--space-5);
+      color: var(--color-text-primary);
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      line-height: 1.7;
+      /* Read-only visual cue: slightly dimmed text */
+      color: var(--color-text-secondary);
+      user-select: text;
+    }
+    .code .line {
+      display: block;
+      min-height: 1.4em;
+      padding: 0 var(--space-3);
+      margin-left: calc(-1 * var(--space-5));
+      padding-left: var(--space-5);
+    }
+
+    /* JSON syntax colours — slightly muted for read-only */
+    .js-key   { color: var(--color-warning-400); }
+    .js-str   { color: var(--color-success-400); }
+    .js-num   { color: var(--color-warning-300); }
+    .js-bool  { color: var(--color-primary-300); }
+    .js-punct { color: var(--color-text-muted); }
+    .js-br    { color: var(--color-primary-400); }
+
+    /* Footer */
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-3) var(--space-5);
+      background: var(--color-bg-surface);
+      border-top: 1px solid var(--color-border-subtle);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+      flex-shrink: 0;
+    }
+
+    .footer-left { display: flex; align-items: center; gap: var(--space-2); color: var(--color-warning-400); }
+    .footer-right { display: flex; align-items: center; gap: var(--space-3); }
+
+    .live-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: var(--space-1) var(--space-2);
+      background: rgba(var(--color-warning-500-rgb), 0.08);
+      border: 1px solid var(--color-warning-800);
+      border-radius: var(--radius-full);
+      color: var(--color-warning-400);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: var(--font-medium);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .live-tag::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--color-warning-400);
+      animation: livePulse 1500ms var(--ease-smooth) infinite;
+    }
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(var(--color-warning-500-rgb), 0.4); }
+      50% { opacity: 0.6; box-shadow: 0 0 0 4px rgba(var(--color-warning-500-rgb), 0); }
+    }
+
+    .version-pill {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--color-primary-400);
+      background: var(--color-primary-900);
+      border: 1px solid var(--color-primary-700);
+      padding: 1px var(--space-2);
+      border-radius: var(--radius-full);
+    }
+
+    /* Annotation */
+    .annotation {
+      max-width: 900px;
+      margin: 0 auto var(--space-8);
+      padding: var(--space-5) var(--space-6);
+      background: var(--color-bg-surface);
+      border: 1px solid var(--color-border-subtle);
+      border-left: 3px solid var(--color-warning-500);
+      border-radius: var(--radius-default);
+    }
+    .annotation h3 {
+      font-family: var(--font-display);
+      font-size: var(--text-sm);
+      font-weight: var(--font-semibold);
+      color: var(--color-warning-400);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: var(--space-2);
+    }
+    .annotation p {
+      font-size: var(--text-sm);
+      color: var(--color-text-secondary);
+      line-height: 1.6;
+    }
+    .annotation ul { margin-top: var(--space-3); padding-left: 0; list-style: none; }
+    .annotation li {
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+      margin-bottom: var(--space-1);
+      padding-left: var(--space-3);
+      position: relative;
+    }
+    .annotation li::before {
+      content: '·';
+      position: absolute;
+      left: 0;
+      color: var(--color-warning-400);
+      font-weight: var(--font-bold);
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="nav" aria-label="Mockup navigation">
+    <span class="crumb-id">F063 · 06</span>
+    <a href="index.html">&larr; All mockups</a>
+  </nav>
+
+  <h1 class="page-title">Lock contention &mdash; another user editing</h1>
+  <p class="page-sub">
+    Read-mode viewer for a JSON workflow config while <strong>Boris</strong> holds the edit
+    lock. The Edit button is disabled with an always-visible tooltip (in a real UI it would
+    appear on hover/focus), the amber lock badge is prominent in the header, and a subtle
+    2px volatile bar runs along the top of the content area to signal "this is changing
+    under you". The footer shows live-view status.
+  </p>
+
+  <div class="backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+
+      <header class="modal-header">
+        <div class="header-info">
+          <span class="type-tag">json</span>
+          <h2 class="artifact-title" id="lock-title">workflow-config.json</h2>
+
+          <!-- Lock badge — amber, with countdown -->
+          <span
+            class="lock-badge"
+            role="status"
+            aria-live="polite"
+            aria-label="Boris Wuensche is editing this artifact, unlocks in 42 seconds">
+            <span class="lock-ico" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </span>
+            <span class="lock-author">Boris</span>
+            <span>is editing</span>
+            <span class="lock-sep">·</span>
+            <span class="lock-ttl">unlocks in 42s</span>
+          </span>
+        </div>
+
+        <div class="header-actions" role="toolbar" aria-label="Artifact actions">
+          <!-- DISABLED Edit button with visible tooltip -->
+          <button
+            class="btn-disabled demo"
+            type="button"
+            disabled
+            aria-disabled="true"
+            aria-describedby="lock-tooltip"
+            aria-label="Edit artifact — currently locked">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+            Edit
+            <span class="tooltip" id="lock-tooltip" role="tooltip">
+              Boris is editing — try again in 42s
+            </span>
+          </button>
+
+          <button class="action-btn" type="button" aria-label="Download artifact">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+          </button>
+          <button class="action-btn close" type="button" aria-label="Close viewer">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Tab bar -->
+      <nav class="tab-bar" role="tablist">
+        <button class="tab active" role="tab" aria-selected="true">Content</button>
+        <button class="tab" role="tab" aria-selected="false">
+          History <span class="tab-count">7</span>
+        </button>
+      </nav>
+
+      <!-- Volatile bar — ambient "content may change" indicator -->
+      <div class="volatile-bar" aria-hidden="true"></div>
+
+      <!-- Content — read only JSON -->
+      <div class="content-body">
+        <div class="gutter" aria-hidden="true">
+          <span class="ln"> 1</span>
+          <span class="ln"> 2</span>
+          <span class="ln"> 3</span>
+          <span class="ln"> 4</span>
+          <span class="ln"> 5</span>
+          <span class="ln"> 6</span>
+          <span class="ln"> 7</span>
+          <span class="ln"> 8</span>
+          <span class="ln"> 9</span>
+          <span class="ln">10</span>
+          <span class="ln">11</span>
+          <span class="ln">12</span>
+          <span class="ln">13</span>
+          <span class="ln">14</span>
+          <span class="ln">15</span>
+          <span class="ln">16</span>
+          <span class="ln">17</span>
+          <span class="ln">18</span>
+        </div>
+        <div class="code">
+          <span class="line"><span class="js-br">{</span></span>
+          <span class="line">&nbsp;&nbsp;<span class="js-key">"name"</span><span class="js-punct">:</span> <span class="js-str">"onboarding-flow"</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;<span class="js-key">"version"</span><span class="js-punct">:</span> <span class="js-num">3</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;<span class="js-key">"trigger"</span><span class="js-punct">:</span> <span class="js-str">"user:created"</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;<span class="js-key">"enabled"</span><span class="js-punct">:</span> <span class="js-bool">true</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;<span class="js-key">"steps"</span><span class="js-punct">:</span> <span class="js-br">[</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-br">{</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-key">"id"</span><span class="js-punct">:</span> <span class="js-str">"welcome-dm"</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-key">"kind"</span><span class="js-punct">:</span> <span class="js-str">"dm.send"</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-key">"template"</span><span class="js-punct">:</span> <span class="js-str">"Welcome {{name}}"</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-key">"delayMs"</span><span class="js-punct">:</span> <span class="js-num">0</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-br">}</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-br">{</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-key">"id"</span><span class="js-punct">:</span> <span class="js-str">"assign-role"</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-key">"kind"</span><span class="js-punct">:</span> <span class="js-str">"role.grant"</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-key">"role"</span><span class="js-punct">:</span> <span class="js-str">"member"</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-br">}</span></span>
+          <span class="line">&nbsp;&nbsp;<span class="js-br">]</span></span>
+          <span class="line"><span class="js-br">}</span></span>
+        </div>
+      </div>
+
+      <footer class="modal-footer">
+        <div class="footer-left">
+          <span>Lock held &mdash; refreshes every 30s via heartbeat</span>
+        </div>
+        <div class="footer-right">
+          <span class="version-pill">v7</span>
+          <span>retained 7/50</span>
+          <span class="live-tag" role="status" aria-live="polite">Live view</span>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <div class="annotation">
+    <h3>Signalling that someone else is editing</h3>
+    <p>
+      Three layered signals work together so the user can't miss what's happening, even
+      with only a glance or only a partial view of the modal: the <strong>amber lock
+      badge</strong> in the header (with author name and TTL), the <strong>disabled Edit
+      button</strong> (with tooltip), and the <strong>2px volatile bar</strong> at the top
+      of the content area. The footer's "Live view" pulse confirms that any update will
+      appear here instantly.
+    </p>
+    <ul>
+      <li>Lock badge uses <code style="font-family:var(--font-mono);font-size:0.8em;color:var(--color-warning-400);background:var(--color-bg-base);padding:1px 5px;border-radius:3px;border:1px solid var(--color-border-subtle);">--color-warning-900</code> bg with <code style="font-family:var(--font-mono);font-size:0.8em;color:var(--color-warning-400);background:var(--color-bg-base);padding:1px 5px;border-radius:3px;border:1px solid var(--color-border-subtle);">--color-warning-700</code> border &mdash; high contrast for readability</li>
+      <li>Badge enters with <code style="font-family:var(--font-mono);font-size:0.8em;color:var(--color-primary-300);background:var(--color-bg-base);padding:1px 5px;border-radius:3px;border:1px solid var(--color-border-subtle);">slideInFromLeft</code> + spring overshoot on the <code style="font-family:var(--font-mono);font-size:0.8em;color:var(--color-primary-300);background:var(--color-bg-base);padding:1px 5px;border-radius:3px;border:1px solid var(--color-border-subtle);">artifact:lock_acquired</code> event</li>
+      <li>Disabled Edit uses a dashed border to make the disabled state unmistakable (solid-border disabled buttons often read as "low-emphasis primary" by accident)</li>
+      <li>Tooltip positioned below the button, <code style="font-family:var(--font-mono);font-size:0.8em;color:var(--color-primary-300);background:var(--color-bg-base);padding:1px 5px;border-radius:3px;border:1px solid var(--color-border-subtle);">role="tooltip"</code>, and the disabled button's <code style="font-family:var(--font-mono);font-size:0.8em;color:var(--color-primary-300);background:var(--color-bg-base);padding:1px 5px;border-radius:3px;border:1px solid var(--color-border-subtle);">aria-describedby</code> points at it</li>
+      <li>Volatile bar is a slow horizontal shimmer &mdash; subtle but peripheral-vision-noticeable</li>
+      <li>The content text is slightly desaturated (read-only state cue) &mdash; not disabled grey, just calmer than the edit view's primary text</li>
+      <li>Live view pulse uses <code style="font-family:var(--font-mono);font-size:0.8em;color:var(--color-warning-400);background:var(--color-bg-base);padding:1px 5px;border-radius:3px;border:1px solid var(--color-border-subtle);">--color-warning-400</code> (not success green) because the state is "something else's save is about to land on you", not "you just did something good"</li>
+    </ul>
+  </div>
+
+  <nav class="nav" aria-label="Mockup navigation">
+    <a href="history-panel.html">&larr; History panel</a>
+    <a href="index.html">Back to index</a>
+  </nav>
+
+</body>
+</html>

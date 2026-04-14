@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>F063 · 03 — JSON editor with parse error</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,600,700&f[]=general-sans@400,500,600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --color-bg-base: #0f0e0d;
+      --color-bg-elevated: #1a1918;
+      --color-bg-surface: #141312;
+      --color-bg-tertiary: #1e1d1c;
+      --color-bg-subtle: rgba(255, 255, 255, 0.04);
+      --color-bg-overlay: rgba(0, 0, 0, 0.7);
+
+      --color-text-primary: #f5f0eb;
+      --color-text-secondary: #a8a29e;
+      --color-text-muted: #78716c;
+      --color-text-inverse: #0f0e0d;
+
+      --color-primary-300: #76dfe2;
+      --color-primary-400: #38c7cd;
+      --color-primary-500: #1cadb3;
+      --color-primary-600: #1a8a93;
+      --color-primary-700: #1c6f77;
+      --color-primary-900: #0e3137;
+      --color-primary-500-rgb: 28, 173, 179;
+
+      --color-warning-300: #fcd34d;
+      --color-warning-400: #fbbf24;
+      --color-warning-500: #eab308;
+      --color-warning-700: #92400e;
+      --color-warning-900: #2d1f0a;
+      --color-warning-500-rgb: 234, 179, 8;
+
+      --color-success-300: #86efac;
+      --color-success-400: #4ade80;
+      --color-success-500: #22c55e;
+
+      --color-error-300: #fca5a5;
+      --color-error-400: #f87171;
+      --color-error-500: #ef4444;
+      --color-error-700: #b91c1c;
+      --color-error-900: #450a0a;
+      --color-error-500-rgb: 239, 68, 68;
+
+      --color-info-400: #60a5fa;
+
+      /* Syntax tokens (proposed) */
+      --color-syntax-keyword: var(--color-primary-300);
+      --color-syntax-string: var(--color-success-400);
+      --color-syntax-number: var(--color-warning-300);
+      --color-syntax-comment: var(--color-text-muted);
+      --color-syntax-property: var(--color-warning-400);
+      --color-syntax-punctuation: var(--color-text-secondary);
+
+      --color-border-default: #3d3a37;
+      --color-border-subtle: #2a2826;
+
+      --color-interactive-default: #1cadb3;
+
+      --font-display: 'Satoshi', sans-serif;
+      --font-body: 'General Sans', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+
+      --text-xs: 0.75rem;
+      --text-sm: 0.875rem;
+      --text-base: 1rem;
+      --text-lg: 1.125rem;
+      --text-xl: 1.25rem;
+      --text-2xl: 1.5rem;
+
+      --font-regular: 400;
+      --font-medium: 500;
+      --font-semibold: 600;
+      --font-bold: 700;
+
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --space-10: 40px;
+      --space-12: 48px;
+      --space-16: 64px;
+
+      --radius-sm: 0.25rem;
+      --radius-default: 0.5rem;
+      --radius-md: 0.625rem;
+      --radius-lg: 0.75rem;
+      --radius-full: 9999px;
+
+      --shadow-xl: 0 24px 64px rgba(0, 0, 0, 0.5);
+
+      --duration-fast: 100ms;
+      --duration-normal: 200ms;
+      --duration-slow: 300ms;
+
+      --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+      --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--color-bg-base);
+      color: var(--color-text-primary);
+      min-height: 100vh;
+      padding: var(--space-10) var(--space-6) var(--space-16);
+      background-image:
+        radial-gradient(ellipse 1200px 600px at 50% 0%, rgba(var(--color-primary-500-rgb), 0.06), transparent 60%);
+    }
+
+    .nav {
+      max-width: 960px;
+      margin: 0 auto var(--space-10);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+    }
+    .nav a {
+      color: var(--color-primary-400);
+      text-decoration: none;
+      border-bottom: 1px dashed var(--color-primary-700);
+    }
+    .nav a:hover { color: var(--color-primary-300); }
+    .nav .crumb-id { color: var(--color-primary-500); letter-spacing: 0.08em; text-transform: uppercase; }
+
+    .page-title {
+      max-width: 960px;
+      margin: 0 auto var(--space-6);
+      font-family: var(--font-display);
+      font-size: var(--text-2xl);
+      font-weight: var(--font-bold);
+      letter-spacing: -0.02em;
+    }
+    .page-sub {
+      max-width: 960px;
+      margin: 0 auto var(--space-10);
+      font-size: var(--text-sm);
+      color: var(--color-text-secondary);
+      line-height: 1.6;
+    }
+    .page-sub code {
+      font-family: var(--font-mono);
+      font-size: 0.82em;
+      color: var(--color-primary-300);
+      background: var(--color-bg-surface);
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--color-border-subtle);
+    }
+
+    .backdrop {
+      max-width: 960px;
+      margin: 0 auto var(--space-10);
+      background: var(--color-bg-overlay);
+      padding: var(--space-6);
+      border-radius: var(--radius-lg);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 680px;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 900px;
+      background: var(--color-bg-elevated);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: var(--shadow-xl);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-4) var(--space-5);
+      background: var(--color-bg-surface);
+      border-bottom: 1px solid var(--color-border-subtle);
+      gap: var(--space-4);
+      min-height: 60px;
+    }
+
+    .header-info {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      flex: 1;
+      min-width: 0;
+    }
+
+    .type-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--color-primary-400);
+      background: var(--color-primary-900);
+      padding: 3px var(--space-2);
+      border-radius: var(--radius-sm);
+      text-transform: uppercase;
+      font-weight: var(--font-semibold);
+      letter-spacing: 0.06em;
+    }
+
+    .artifact-title {
+      font-family: var(--font-display);
+      font-size: var(--text-lg);
+      font-weight: var(--font-semibold);
+      color: var(--color-text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .mode-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: var(--space-1) var(--space-3);
+      background: var(--color-primary-900);
+      border: 1px solid var(--color-primary-700);
+      border-radius: var(--radius-full);
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      color: var(--color-primary-400);
+      font-weight: var(--font-medium);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .mode-chip::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--color-primary-400);
+    }
+
+    .header-actions { display: flex; align-items: center; gap: var(--space-2); }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      color: var(--color-text-secondary);
+      background: var(--color-bg-subtle);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-default);
+      padding: var(--space-2) var(--space-3);
+      cursor: pointer;
+      transition: all var(--duration-fast) var(--ease-smooth);
+    }
+    .btn-ghost:hover {
+      background: var(--color-bg-tertiary);
+      color: var(--color-text-primary);
+      border-color: var(--color-primary-700);
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      font-family: var(--font-body);
+      font-size: var(--text-sm);
+      font-weight: var(--font-semibold);
+      color: var(--color-text-inverse);
+      background: var(--color-interactive-default);
+      border: 1px solid var(--color-primary-400);
+      border-radius: var(--radius-default);
+      padding: var(--space-2) var(--space-4);
+      cursor: pointer;
+      transition: all var(--duration-fast) var(--ease-smooth);
+      position: relative;
+    }
+    .btn-primary:hover {
+      background: var(--color-primary-400);
+      box-shadow: 0 0 0 3px rgba(var(--color-primary-500-rgb), 0.2);
+    }
+
+    /* Warning sidecar on Save when JSON is invalid */
+    .btn-primary .warn-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      background: var(--color-warning-500);
+      color: var(--color-bg-base);
+      border-radius: 50%;
+      font-family: var(--font-display);
+      font-size: 10px;
+      font-weight: var(--font-bold);
+      margin-left: var(--space-1);
+      animation: warnPop 400ms var(--ease-spring);
+    }
+    @keyframes warnPop {
+      0%   { transform: scale(0); opacity: 0; }
+      60%  { transform: scale(1.2); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .btn-primary .kbd {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: rgba(15, 14, 13, 0.65);
+      font-weight: var(--font-medium);
+      padding-left: var(--space-2);
+      border-left: 1px solid rgba(15, 14, 13, 0.2);
+    }
+
+    /* Tab bar */
+    .tab-bar {
+      display: flex;
+      padding: 0 var(--space-5);
+      background: var(--color-bg-surface);
+      border-bottom: 1px solid var(--color-border-subtle);
+    }
+    .tab {
+      padding: var(--space-3) var(--space-4);
+      font-family: var(--font-display);
+      font-size: var(--text-sm);
+      font-weight: var(--font-medium);
+      color: var(--color-text-secondary);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      position: relative;
+      top: 1px;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .tab.active {
+      color: var(--color-primary-400);
+      border-bottom-color: var(--color-primary-500);
+    }
+    .tab .tab-count {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+      background: var(--color-bg-tertiary);
+      padding: 1px var(--space-2);
+      border-radius: var(--radius-full);
+    }
+
+    /* Editor body — full width, JSON, single pane */
+    .editor-body {
+      display: grid;
+      grid-template-columns: 48px 1fr;
+      min-height: 420px;
+      max-height: 60vh;
+      background: var(--color-bg-base);
+      overflow: auto;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      line-height: 1.7;
+      position: relative;
+    }
+
+    /* Gutter */
+    .gutter {
+      background: var(--color-bg-base);
+      color: var(--color-text-muted);
+      text-align: right;
+      user-select: none;
+      padding-top: var(--space-4);
+      padding-bottom: var(--space-4);
+      border-right: 1px solid var(--color-border-subtle);
+    }
+    .gutter .ln {
+      display: block;
+      padding: 0 var(--space-3);
+      font-size: var(--text-xs);
+      line-height: 1.7;
+      color: var(--color-text-muted);
+      position: relative;
+      min-height: 1.4em;
+    }
+    .gutter .ln.dirty::after {
+      content: '';
+      position: absolute;
+      right: 0;
+      top: 3px;
+      bottom: 3px;
+      width: 2px;
+      background: var(--color-warning-500);
+      border-radius: 1px;
+    }
+    .gutter .ln.error::before {
+      content: '●';
+      position: absolute;
+      left: 2px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--color-error-500);
+      font-size: 8px;
+      text-shadow: 0 0 6px rgba(var(--color-error-500-rgb), 0.6);
+    }
+    .gutter .ln.active { color: var(--color-primary-400); }
+
+    .code {
+      padding: var(--space-4) var(--space-5);
+      color: var(--color-text-primary);
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      line-height: 1.7;
+    }
+    .code .line {
+      display: block;
+      min-height: 1.4em;
+      padding: 0 var(--space-3);
+      margin-left: calc(-1 * var(--space-5));
+      padding-left: var(--space-5);
+      position: relative;
+    }
+    .code .line.active {
+      background: rgba(var(--color-primary-500-rgb), 0.08);
+    }
+    .code .line.error {
+      background: rgba(var(--color-error-500-rgb), 0.08);
+      border-bottom: 2px dotted var(--color-error-500);
+    }
+    .code .line.error .err-tooltip {
+      display: none;
+      position: absolute;
+      right: var(--space-5);
+      top: calc(100% + 4px);
+      background: var(--color-error-900);
+      border: 1px solid var(--color-error-700);
+      border-radius: var(--radius-default);
+      padding: var(--space-2) var(--space-3);
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      color: var(--color-error-300);
+      white-space: nowrap;
+      z-index: 10;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+    .code .line.error:hover .err-tooltip,
+    .code .line.error:focus-within .err-tooltip {
+      display: block;
+    }
+
+    /* JSON syntax colours */
+    .js-key   { color: var(--color-syntax-property); }
+    .js-str   { color: var(--color-syntax-string); }
+    .js-num   { color: var(--color-syntax-number); }
+    .js-bool  { color: var(--color-syntax-keyword); }
+    .js-null  { color: var(--color-syntax-keyword); font-style: italic; }
+    .js-punct { color: var(--color-syntax-punctuation); }
+    .js-br    { color: var(--color-primary-300); }
+
+    /* ALWAYS-VISIBLE error tooltip on the erroring line for mockup clarity */
+    .err-permanent {
+      display: inline-block !important;
+      position: absolute;
+      right: var(--space-5);
+      top: -2px;
+      background: var(--color-error-900);
+      border: 1px solid var(--color-error-700);
+      border-radius: var(--radius-default);
+      padding: var(--space-1) var(--space-3);
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      color: var(--color-error-300);
+      white-space: nowrap;
+      z-index: 10;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+    .err-permanent::before {
+      content: '';
+      position: absolute;
+      left: -6px;
+      top: 50%;
+      transform: translateY(-50%);
+      border-width: 5px 6px 5px 0;
+      border-style: solid;
+      border-color: transparent var(--color-error-700) transparent transparent;
+    }
+
+    /* Footer */
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-3) var(--space-5);
+      background: var(--color-bg-surface);
+      border-top: 1px solid var(--color-border-subtle);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+      flex-shrink: 0;
+    }
+
+    .footer-left { display: flex; align-items: center; gap: var(--space-2); }
+    .footer-right { display: flex; align-items: center; gap: var(--space-3); }
+
+    .dirty-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--color-warning-500);
+      box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.15);
+    }
+
+    .err-flag {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      color: var(--color-error-400);
+      font-weight: var(--font-medium);
+    }
+    .err-flag::before {
+      content: '⚠';
+      color: var(--color-warning-400);
+    }
+
+    .version-pill {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--color-primary-400);
+      background: var(--color-primary-900);
+      border: 1px solid var(--color-primary-700);
+      padding: 1px var(--space-2);
+      border-radius: var(--radius-full);
+    }
+
+    /* Inline warning banner above the footer for extra clarity */
+    .warn-banner {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-5);
+      background: var(--color-warning-900);
+      border-top: 1px solid var(--color-warning-700);
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      color: var(--color-warning-300);
+    }
+    .warn-banner svg {
+      width: 14px;
+      height: 14px;
+      color: var(--color-warning-400);
+      flex-shrink: 0;
+    }
+    .warn-banner strong { color: var(--color-warning-400); font-weight: var(--font-semibold); }
+    .warn-banner .warn-detail { color: var(--color-warning-300); }
+
+    /* Annotation */
+    .annotation {
+      max-width: 900px;
+      margin: 0 auto var(--space-8);
+      padding: var(--space-5) var(--space-6);
+      background: var(--color-bg-surface);
+      border: 1px solid var(--color-border-subtle);
+      border-left: 3px solid var(--color-warning-500);
+      border-radius: var(--radius-default);
+    }
+    .annotation h3 {
+      font-family: var(--font-display);
+      font-size: var(--text-sm);
+      font-weight: var(--font-semibold);
+      color: var(--color-warning-400);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: var(--space-2);
+    }
+    .annotation p {
+      font-size: var(--text-sm);
+      color: var(--color-text-secondary);
+      line-height: 1.6;
+    }
+    .annotation ul { margin-top: var(--space-3); padding-left: 0; list-style: none; }
+    .annotation li {
+      font-size: var(--text-xs);
+      color: var(--color-text-muted);
+      margin-bottom: var(--space-1);
+      padding-left: var(--space-3);
+      position: relative;
+    }
+    .annotation li::before {
+      content: '·';
+      position: absolute;
+      left: 0;
+      color: var(--color-warning-400);
+      font-weight: var(--font-bold);
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="nav" aria-label="Mockup navigation">
+    <span class="crumb-id">F063 · 03</span>
+    <a href="index.html">&larr; All mockups</a>
+  </nav>
+
+  <h1 class="page-title">JSON editor &mdash; parse error warning</h1>
+  <p class="page-sub">
+    Edit mode for a JSON workflow config. Line 4 has a syntax error (trailing comma without
+    a value). The editor shows a red gutter glyph, an inline error underline, and a
+    permanent hover tooltip. The Save button is <em>still enabled</em> &mdash; spec says
+    warn-not-block &mdash; but gains a warning sidecar and a banner above the footer.
+  </p>
+
+  <div class="backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="json-title">
+
+      <header class="modal-header">
+        <div class="header-info">
+          <span class="type-tag">json</span>
+          <h2 class="artifact-title" id="json-title">onboarding-workflow.json</h2>
+          <span class="mode-chip">Editing</span>
+        </div>
+        <div class="header-actions" role="toolbar" aria-label="Editor actions">
+          <button class="btn-ghost" type="button" aria-label="Cancel and discard unsaved changes">Cancel</button>
+          <button class="btn-primary" type="button" aria-label="Save changes despite JSON parse error (Command + S)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="14" height="14">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+              <polyline points="17 21 17 13 7 13 7 21"></polyline>
+              <polyline points="7 3 7 8 15 8"></polyline>
+            </svg>
+            Save
+            <span class="warn-icon" aria-label="Warning: this JSON has parse errors">!</span>
+            <span class="kbd">&#8984;S</span>
+          </button>
+        </div>
+      </header>
+
+      <nav class="tab-bar" role="tablist">
+        <button class="tab active" role="tab" aria-selected="true">Content</button>
+        <button class="tab" role="tab" aria-selected="false">History <span class="tab-count">7</span></button>
+      </nav>
+
+      <!-- Editor body -->
+      <div
+        class="editor-body"
+        role="textbox"
+        aria-multiline="true"
+        aria-label="Edit JSON content"
+        aria-describedby="json-footer-status">
+
+        <div class="gutter" aria-hidden="true">
+          <span class="ln"> 1</span>
+          <span class="ln"> 2</span>
+          <span class="ln dirty"> 3</span>
+          <span class="ln dirty error"> 4</span>
+          <span class="ln active"> 5</span>
+          <span class="ln"> 6</span>
+          <span class="ln"> 7</span>
+          <span class="ln"> 8</span>
+          <span class="ln"> 9</span>
+          <span class="ln">10</span>
+          <span class="ln">11</span>
+          <span class="ln">12</span>
+          <span class="ln">13</span>
+          <span class="ln">14</span>
+          <span class="ln">15</span>
+          <span class="ln">16</span>
+        </div>
+
+        <div class="code">
+          <span class="line"><span class="js-br">{</span></span>
+          <span class="line">&nbsp;&nbsp;<span class="js-key">"name"</span><span class="js-punct">:</span> <span class="js-str">"onboarding-flow"</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;<span class="js-key">"version"</span><span class="js-punct">:</span> <span class="js-num">3</span><span class="js-punct">,</span></span>
+          <span class="line error">
+            &nbsp;&nbsp;<span class="js-key">"trigger"</span><span class="js-punct">:</span> <span class="js-punct">,</span>
+            <span class="err-permanent">Expected value, got <strong style="color:var(--color-error-400)">,</strong> &mdash; line 4, col 14</span>
+          </span>
+          <span class="line active">&nbsp;&nbsp;<span class="js-key">"steps"</span><span class="js-punct">:</span> <span class="js-br">[</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-br">{</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-key">"id"</span><span class="js-punct">:</span> <span class="js-str">"welcome-dm"</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-key">"kind"</span><span class="js-punct">:</span> <span class="js-str">"dm.send"</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-key">"template"</span><span class="js-punct">:</span> <span class="js-str">"Welcome {{name}} to the community."</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-key">"delayMs"</span><span class="js-punct">:</span> <span class="js-num">0</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-br">}</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-br">{</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-key">"id"</span><span class="js-punct">:</span> <span class="js-str">"assign-role"</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-key">"kind"</span><span class="js-punct">:</span> <span class="js-str">"role.grant"</span><span class="js-punct">,</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-key">"role"</span><span class="js-punct">:</span> <span class="js-str">"member"</span></span>
+          <span class="line">&nbsp;&nbsp;&nbsp;&nbsp;<span class="js-br">}</span></span>
+        </div>
+      </div>
+
+      <!-- Inline warning banner above footer -->
+      <div class="warn-banner" role="status" aria-live="polite">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+          <line x1="12" y1="9" x2="12" y2="13"></line>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+        <span><strong>Invalid JSON on line 4.</strong> <span class="warn-detail">Save will proceed anyway &mdash; downstream consumers may fail until fixed.</span></span>
+      </div>
+
+      <!-- Footer -->
+      <footer class="modal-footer">
+        <div class="footer-left" id="json-footer-status">
+          <span class="dirty-dot" aria-hidden="true"></span>
+          <span class="err-flag">Unsaved · 1 error</span>
+          <span>·</span>
+          <span>Line 5, Col 9</span>
+        </div>
+        <div class="footer-right">
+          <span class="version-pill">v7</span>
+          <span>retained 7/50</span>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <div class="annotation">
+    <h3>Warn-not-block design</h3>
+    <p>
+      The spec says <em>warn on invalid JSON at save time but don't block</em>. This mockup
+      shows the three-layer warning pattern from the design brief: gutter glyph + line
+      underline + inline tooltip inside the editor, a warning sidecar on the Save button,
+      and a persistent banner above the footer so the user cannot miss it.
+    </p>
+    <ul>
+      <li>Red gutter glyph on line 4 uses <code style="font-family:var(--font-mono);font-size:0.8em;color:var(--color-error-400);background:var(--color-bg-base);padding:1px 5px;border-radius:3px;border:1px solid var(--color-border-subtle);">var(--color-error-500)</code> with a subtle glow</li>
+      <li>Erroring line has a dotted red underline and a hover/focus tooltip with parse context</li>
+      <li>Save button is still enabled; the warning icon pops in with a spring animation on first error detection</li>
+      <li>Footer "Unsaved · 1 error" is a new status combining dirty + invalid states</li>
+      <li>The inline banner uses <code style="font-family:var(--font-mono);font-size:0.8em;color:var(--color-warning-400);background:var(--color-bg-base);padding:1px 5px;border-radius:3px;border:1px solid var(--color-border-subtle);">role="status"</code> with polite live region so SR users hear the warning</li>
+      <li>All error colours come from <code style="font-family:var(--font-mono);font-size:0.8em;color:var(--color-error-400);background:var(--color-bg-base);padding:1px 5px;border-radius:3px;border:1px solid var(--color-border-subtle);">--color-error-*</code> and <code style="font-family:var(--font-mono);font-size:0.8em;color:var(--color-warning-400);background:var(--color-bg-base);padding:1px 5px;border-radius:3px;border:1px solid var(--color-border-subtle);">--color-warning-*</code> semantic scales</li>
+    </ul>
+  </div>
+
+  <nav class="nav" aria-label="Mockup navigation">
+    <a href="editor-markdown.html">&larr; Markdown editor</a>
+    <a href="editor-text.html">Next: Text editor &rarr;</a>
+  </nav>
+
+</body>
+</html>
