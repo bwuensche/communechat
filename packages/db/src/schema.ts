@@ -1196,6 +1196,10 @@ export const artifacts = pgTable(
     content: text("content").notNull(),
     metadata: jsonb("metadata").$type<Record<string, unknown>>(),
     pinned: boolean("pinned").notNull().default(false),
+    // F063/ARCH-013: Lock-enforcement mode. Phase A always "solo"; Phase B will flip to "realtime" per-artifact for CRDT collaboration.
+    collaborationMode: varchar("collaboration_mode", { length: 20 })
+      .notNull()
+      .default("solo"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
@@ -1217,6 +1221,51 @@ export const artifacts = pgTable(
 
 export type ArtifactRecord = typeof artifacts.$inferSelect;
 export type NewArtifact = typeof artifacts.$inferInsert;
+
+// F063: Artifact version snapshots. Rolling cap per artifact is the server's
+// `artifactRetentionCap` setting (default 50, range 5–500). Oldest version is
+// pruned on insert once the cap is hit. Restore is copy-forward (non-destructive).
+export const artifactVersions = pgTable(
+  "artifact_versions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    artifactId: uuid("artifact_id")
+      .notNull()
+      .references(() => artifacts.id, { onDelete: "cascade" }),
+    // 1-based, sequential per artifact, monotonically increasing. Holes may exist when older versions are pruned.
+    versionNumber: integer("version_number").notNull(),
+    content: text("content").notNull(),
+    title: varchar("title", { length: 255 }).notNull(),
+    summary: varchar("summary", { length: 500 }),
+    // Actor who saved this version (human user or agent)
+    editorId: uuid("editor_id")
+      .notNull()
+      .references(() => actors.id, { onDelete: "cascade" }),
+    // F063 security I-004: optional client-supplied nonce for retry idempotency (reuses the F062 pattern).
+    // When present, duplicate saves with the same (artifact_id, save_nonce) return the originally stored row.
+    saveNonce: uuid("save_nonce"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    // One version_number per artifact — catches concurrent-insert races at the DB layer.
+    uniqueVersionPerArtifact: uniqueIndex("artifact_versions_unique_number").on(
+      table.artifactId,
+      table.versionNumber,
+    ),
+    // Partial unique index for saveNonce idempotency — only enforced when nonce is present.
+    uniqueSaveNonce: uniqueIndex("artifact_versions_unique_save_nonce")
+      .on(table.artifactId, table.saveNonce)
+      .where(sql`save_nonce IS NOT NULL`),
+    // Hot path: list versions for an artifact, newest first.
+    artifactCreatedIdx: index("idx_artifact_versions_artifact_created").on(
+      table.artifactId,
+      table.createdAt,
+    ),
+  }),
+);
+
+export type ArtifactVersionRecord = typeof artifactVersions.$inferSelect;
+export type NewArtifactVersion = typeof artifactVersions.$inferInsert;
 
 // F058: Message ↔ Artifact reference junction table
 export const messageArtifactRefs = pgTable(

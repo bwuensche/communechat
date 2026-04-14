@@ -192,6 +192,15 @@ export const soundPlaySchema = z.object({
   soundId: z.string().uuid(),
 });
 
+// F063: Artifact edit lock heartbeat (client → server, ~every 20s)
+// Carries only the artifactId; user identity comes from the authenticated WS
+// connection. The server verifies holder identity via a Redis Lua CAS and
+// silently drops non-holder heartbeats (spec I-003).
+export const artifactHeartbeatSchema = z.object({
+  type: z.literal("artifact:heartbeat"),
+  artifactId: z.string().uuid(),
+});
+
 // Component interaction event schema (GenUI)
 export const componentInteractionSchema = z.object({
   type: z.literal("component:interaction"),
@@ -236,6 +245,8 @@ export const wsMessageSchema = z.discriminatedUnion("type", [
   soundPlaySchema,
   // Component interaction events (GenUI)
   componentInteractionSchema,
+  // F063: Artifact edit lock heartbeat
+  artifactHeartbeatSchema,
 ]);
 
 // Type for validated message

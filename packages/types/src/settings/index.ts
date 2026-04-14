@@ -289,6 +289,49 @@ export interface ServerSettings {
   screenShareEnabled?: boolean;
   /** Whether file uploads are enabled */
   fileUploadEnabled?: boolean;
+  /**
+   * F063: Max artifact versions retained per artifact.
+   * Default 50, valid range {@link ARTIFACT_RETENTION_CAP_MIN}–{@link ARTIFACT_RETENTION_CAP_MAX}.
+   * The pruning logic reads this value at save time; older versions are silently dropped once exceeded.
+   */
+  artifactRetentionCap?: number;
+}
+
+/**
+ * F063: Minimum allowed value for `artifactRetentionCap` — prevents users from
+ * setting it so low that normal editing becomes painful.
+ */
+export const ARTIFACT_RETENTION_CAP_MIN = 5;
+/**
+ * F063: Maximum allowed value for `artifactRetentionCap` — bounds worst-case
+ * storage per artifact (`MAX × content_max_size`).
+ */
+export const ARTIFACT_RETENTION_CAP_MAX = 500;
+/** F063: Default `artifactRetentionCap` if the server has not customized it. */
+export const ARTIFACT_RETENTION_CAP_DEFAULT = 50;
+
+/**
+ * F063: Clamp a user-supplied retention cap into the valid range.
+ * Non-integers are rounded down; values outside the range snap to the nearest bound.
+ */
+export function clampArtifactRetentionCap(value: number): number {
+  if (!Number.isFinite(value)) return ARTIFACT_RETENTION_CAP_DEFAULT;
+  const rounded = Math.floor(value);
+  if (rounded < ARTIFACT_RETENTION_CAP_MIN) return ARTIFACT_RETENTION_CAP_MIN;
+  if (rounded > ARTIFACT_RETENTION_CAP_MAX) return ARTIFACT_RETENTION_CAP_MAX;
+  return rounded;
+}
+
+/**
+ * F063: Resolve a server's effective retention cap, falling back to the default
+ * when unset. Always returns a value in the valid range (defensive clamping).
+ */
+export function resolveArtifactRetentionCap(
+  settings: ServerSettings | null | undefined,
+): number {
+  const raw = settings?.artifactRetentionCap;
+  if (raw === undefined) return ARTIFACT_RETENTION_CAP_DEFAULT;
+  return clampArtifactRetentionCap(raw);
 }
 
 /**
@@ -308,6 +351,7 @@ export const DEFAULT_SERVER_SETTINGS: Required<ServerSettings> = {
   fileUploadMaxSizeMb: 25,
   screenShareEnabled: true,
   fileUploadEnabled: true,
+  artifactRetentionCap: ARTIFACT_RETENTION_CAP_DEFAULT, // F063
 };
 
 export const DEFAULT_PLATFORM_SETTINGS: Required<PlatformSettings> = {

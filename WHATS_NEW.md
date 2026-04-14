@@ -12,6 +12,45 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-14: F063 Artifact Editor with Phased Collaboration (Phase A)
+
+Artifacts are now editable in-place. Users with the new `EDIT_ARTIFACTS` permission open a CodeMirror 6 editor inside `ArtifactViewer` for `text`, `markdown`, and `json` artifacts; saves create versioned snapshots in a new `artifact_versions` table with a rolling retention cap (default 50 per artifact, configurable per server via `servers.settings.artifactRetentionCap`); and other viewers see live updates with an "Updated by X" chip via the enriched `artifact:updated` WebSocket event. A soft edit lock ("X is editing") prevents simultaneous saves — lock state lives in Redis with a 60s TTL extended via `artifact:heartbeat` WebSocket messages. Phase B (CRDT real-time co-editing) is a separate future feature; the `artifacts.collaboration_mode` column is reserved for it.
+
+**Database**: migration `0047_artifact_versioning.sql` — new `artifact_versions` table with unique constraint on `(artifact_id, version_number)` and a partial unique on `(artifact_id, save_nonce)` for retry idempotency (reuses the F062 pattern); `collaboration_mode` column on `artifacts` (default `'solo'`); `EDIT_ARTIFACTS` permission bit (28) auto-granted to every role that already holds `UPLOAD_ARTIFACTS`. **Operator audit required** — the grant touches custom roles and `@everyone`; revoke/reissue agent API tokens for create-only agents where silent acquisition of edit rights is undesirable.
+
+**Gateway (apps/gateway)**:
+
+- New Redis Lua CAS primitives in `modules/agents/artifact-lock-redis.ts` for atomic acquire / release / extend (ARCH-003, ARCH-005). Distinct error codes: `LOCK_HELD`, `LOCK_LOST`, `LOCK_NOT_HELD`.
+- `artifact-service.ts`: new `saveArtifactWithVersion` (full pipeline — type guard, lock CAS, saveNonce dedup, version insert + prune, audit emit, broadcast), `listArtifactVersions`, `getArtifactVersion`, `restoreArtifactVersion` (copy-forward), lock helpers. Legacy `updateArtifact` is an alias. Metadata-only saves (no `content` change) skip the version row but still emit audit.
+- `artifact-routes.ts`: `PUT /artifacts/:id` broadened from author-only to `EDIT_ARTIFACTS OR author` with channel-scoped permission dispatch (security H-001). New routes: `GET /:id/versions`, `GET /:id/versions/:versionId`, `POST /:id/versions/:versionId/restore`, `POST /:id/lock`, `DELETE /:id/lock`. New rate-limit buckets: `artifactSave` (1/2s), `artifactLockAcquire` (20/min), `artifactVersionRead` (60/20 per min), `artifactRestore` (10/min).
+- `servers/routes.ts`: new `PUT /:id/settings` alias for `PATCH` (accepts `artifactRetentionCap` alongside F053 fields, clamped 5–500).
+- `platform/permissions.ts`: new `checkEditArtifactsPermission` + `checkChannelEditArtifacts` helpers mirroring the existing VIEW/UPLOAD pattern.
+- `ws/handlers/artifact-heartbeat.ts`: inbound WS message handler for `artifact:heartbeat`. Validates `ws.userId === lock.editorId` via Lua CAS, silently drops non-holder heartbeats (security I-003).
+- `ws/websocket-handler.ts`: dispatcher case added for `artifact:heartbeat`.
+- `platform/route-security.ts`: 6 new F063 manifest entries (PUT artifacts/:id re-classified as `permission`).
+
+**Web (apps/web)**:
+
+- New dependencies: `@codemirror/state`, `view`, `commands`, `lang-markdown`, `lang-json`, `language`, `lint` — lazy-loaded via dynamic `import()` so the editor bundle is only pulled when the user clicks Edit.
+- New components: `ArtifactEditor` (CodeMirror 6 + markdown split preview + JSON three-layer warning + Cmd+S + dirty indicator + lock heartbeat), `ArtifactHistoryPanel` (version list + copy-forward restore, lazy-loaded). `ArtifactViewer` gains a tab bar (Content / History), an Edit button gated on `EDIT_ARTIFACTS` (hidden for `html` / `image` types), a lock-presence badge, and an "Updated by X" transient chip on `artifact:updated`.
+- New hook: `useArtifactEditor` — CodeMirror lifecycle, dirty state, heartbeat loop, saveNonce generation.
+- Store extensions: `useArtifactStore` gains `editLocks`, `versions`, `acquireEditLock`, `releaseEditLock`, `saveArtifactEdit`, `loadArtifactVersions`, `getArtifactVersionContent`, `restoreArtifactVersion`, and WS handlers for `artifact:lock_acquired` / `artifact:lock_released`.
+- New design tokens: `--color-syntax-keyword`, `-string`, `-number`, `-comment`, `-property`, `-punctuation`, `-heading` (mapped to primitives per the F063 design brief).
+- `App.tsx`: `ArtifactViewer` now receives `userPermissions` + `currentUserId` so the Edit button can render.
+
+**Mobile**: the editor does NOT open below a 500px viewport — the read-only viewer shows an "Edit on desktop" prompt instead. This avoids stale locks from unreliable mobile sessions.
+
+**Test scaffolds** (TDD — 3 gateway integration files + 1 web store file, all typecheck clean; gateway integration tests need a running DB/Redis/gateway to execute and will be verified in an end-to-end pass separately):
+
+- `apps/gateway/src/__integration__/f063-artifact-editor.test.ts` — save path, channel-scoped permission dispatch (H-001), type guard (I-005), saveNonce retry (I-004), metadata-only semantics
+- `apps/gateway/src/__integration__/f063-artifact-versions.test.ts` — version list, content fetch, restore, retention cap (default 50 + per-server override), canonical 404 body (L-004)
+- `apps/gateway/src/__integration__/f063-artifact-lock.test.ts` — acquire/release, 409 on conflict, H-003 identity leak, save under lock
+- `apps/web/src/stores/artifacts-edit.test.ts` — store extensions (11 scaffold tests all passing against the implemented store)
+
+**Security**: all 4 Highs from `docs/reviews/f063-security-review.md` are addressed normatively in code — H-001 channel dispatch, H-002 version VIEW dispatch, H-003 holder identity protection, H-004 operator audit note in the migration comments. The M-series (M-001 through M-008) implementation-discipline items are applied throughout the backend.
+
+**Files changed**: extensive — see commit `<hash>` for the complete list. Spec: `docs/features/f063-artifact-editor.md`. Plan: `docs/plans/F063-artifact-editor.md`. Architecture review: `docs/reviews/f063-architecture-review.md`. Security review: `docs/reviews/f063-security-review.md`. ADRs: `docs/adr/015` (CodeMirror 6), `docs/adr/016` (full-snapshot storage).
+
 ### 2026-04-14: GitLab CI Path Signals and Commune Summaries
 
 The GitLab pipeline now emits a cheap `detect-pipeline-surface` job on every pipeline, derives a small change-surface summary (`runtime`, `schema`, `openclaw-plugin`, `ci`, or `docs-only`), and uses that metadata to trigger curated Commune summaries on protected refs through `mycoflux/commune-webhooks`.

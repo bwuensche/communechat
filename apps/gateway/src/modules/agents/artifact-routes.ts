@@ -11,9 +11,20 @@ import {
   checkManageArtifactsPermission,
   checkChannelUploadArtifacts,
   checkChannelViewArtifacts,
+  checkEditArtifactsPermission,
+  checkChannelEditArtifacts,
 } from "../../platform/permissions";
 import { serviceError } from "../../platform/route-helpers";
 import * as artifactService from "./artifact-service";
+import {
+  acquireArtifactLock,
+  releaseArtifactLock,
+} from "./artifact-lock-redis";
+import { broadcastArtifactEvent } from "./artifact-service";
+import { rateLimit } from "@commune/gateway-shared";
+import { getLogger } from "@commune/utils/logger";
+
+const routeLog = getLogger(["commune", "gateway", "agents", "artifact-routes"]);
 
 // ============================================================================
 // Validation Schemas
@@ -29,12 +40,25 @@ const createArtifactSchema = z.object({
   metadata: z.record(z.unknown()).optional(),
 });
 
+// F063: Save body — includes optional `saveNonce` for retry idempotency (I-004)
+// and explicit 5 MB cap on content (M-004).
 const updateArtifactSchema = z.object({
   title: z.string().min(1).max(255).optional(),
   summary: z.string().max(500).optional(),
-  content: z.string().min(1).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  content: z
+    .string()
+    .min(1)
+    .max(5 * 1024 * 1024)
+    .optional(),
+  metadata: z
+    .record(z.unknown())
+    .optional()
+    .refine(
+      (v) => v === undefined || JSON.stringify(v).length <= 10_000,
+      "metadata too large",
+    ),
   pinned: z.boolean().optional(),
+  saveNonce: z.string().uuid().optional(),
 });
 
 const listArtifactsSchema = z.object({
@@ -125,7 +149,18 @@ export const artifactRoutes = new Hono()
     return c.json(result);
   })
   /**
-   * Update an artifact. Only the artifact's author can update it.
+   * F063: Save (update) an artifact.
+   *
+   * Authorization dispatch (H-001):
+   *   1. Fetch the artifact (404 if missing).
+   *   2. If `channelId` is set, run `checkChannelEditArtifacts`; else
+   *      `checkEditArtifactsPermission`.
+   *   3. If the permission check fails AND the caller is NOT the original
+   *      author, return 403. Author fallback is preserved per the legacy
+   *      contract and applies to channel-scoped artifacts too.
+   *
+   * The service layer handles: type guard (I-005), lock CAS (ARCH-005),
+   * saveNonce dedup (I-004), retention prune, audit emission, and broadcast.
    */
   .put(
     "/artifacts/:id",
@@ -135,11 +170,337 @@ export const artifactRoutes = new Hono()
       const userId = c.get("userId")!;
       const id = c.req.param("id")!;
       const body = c.req.valid("json");
-      const result = await artifactService.updateArtifact(id, userId, body);
-      if (!result.ok) return serviceError(c, result.error);
+
+      // M-002: per-user × per-artifact save rate limit — 1 save per 2 seconds.
+      const saveKey = `ratelimit:artifactSave:${userId}:${id}`;
+      const saveLimited = await rateLimit(saveKey, 1, 2);
+      if (saveLimited) {
+        return c.json(
+          {
+            code: "RATE_LIMITED",
+            message: "You are saving too quickly. Please wait a moment.",
+          },
+          429,
+        );
+      }
+
+      // 1. Load the artifact (H-001 dispatch requires serverId/channelId).
+      const loaded = await artifactService.getArtifact(id);
+      if (!loaded.ok) return serviceError(c, loaded.error);
+      const artifact = loaded.value;
+
+      // 2. Permission dispatch.
+      const permCheck = artifact.channelId
+        ? await checkChannelEditArtifacts(userId, artifact.channelId)
+        : await checkEditArtifactsPermission(userId, artifact.serverId);
+
+      // 3. Author fallback — the artifact's author always retains edit access.
+      if (!permCheck.ok && artifact.authorId !== userId) {
+        return serviceError(c, permCheck.error);
+      }
+
+      const result = await artifactService.saveArtifactWithVersion(
+        id,
+        userId,
+        body,
+      );
+      if (!result.ok) {
+        // F063: LOCK_HELD / UNSUPPORTED_TYPE need explicit HTTP status mapping
+        // (not in the shared ERROR_STATUS_MAP).
+        if (result.error.code === "LOCK_HELD") {
+          return c.json(
+            { code: "LOCK_HELD", message: result.error.message },
+            409,
+          );
+        }
+        if (result.error.code === "UNSUPPORTED_TYPE") {
+          return c.json(
+            { code: "UNSUPPORTED_TYPE", message: result.error.message },
+            400,
+          );
+        }
+        if (result.error.code === "CONTENT_TOO_LARGE") {
+          return c.json(
+            { code: "CONTENT_TOO_LARGE", message: result.error.message },
+            400,
+          );
+        }
+        return serviceError(c, result.error);
+      }
       return c.json(result);
     },
   )
+  // -------------------------------------------------------------------------
+  // F063: Version list + content + restore
+  // -------------------------------------------------------------------------
+
+  /**
+   * List all versions for an artifact (metadata only, no content).
+   * Requires VIEW_ARTIFACTS (channel-scoped dispatch, H-002).
+   */
+  .get("/artifacts/:id/versions", authMiddleware, async (c) => {
+    const userId = c.get("userId")!;
+    const id = c.req.param("id")!;
+
+    // M-003: version list read bucket — 60/min/user.
+    const readKey = `ratelimit:artifactVersionRead:${userId}`;
+    const readLimited = await rateLimit(readKey, 60, 60);
+    if (readLimited) {
+      return c.json(
+        { code: "RATE_LIMITED", message: "Too many version read requests" },
+        429,
+      );
+    }
+
+    // Load parent artifact for H-002 permission dispatch.
+    const loaded = await artifactService.getArtifact(id);
+    if (!loaded.ok) return serviceError(c, loaded.error);
+    const artifact = loaded.value;
+
+    const permCheck = artifact.channelId
+      ? await checkChannelViewArtifacts(userId, artifact.channelId)
+      : await checkViewArtifactsPermission(userId, artifact.serverId);
+    if (!permCheck.ok) return serviceError(c, permCheck.error);
+
+    const result = await artifactService.listArtifactVersions(id);
+    if (!result.ok) return serviceError(c, result.error);
+    return c.json(result);
+  })
+  /**
+   * Fetch a specific version's content.
+   * Requires VIEW_ARTIFACTS (channel-scoped dispatch, H-002).
+   */
+  .get("/artifacts/:id/versions/:versionId", authMiddleware, async (c) => {
+    const userId = c.get("userId")!;
+    const id = c.req.param("id")!;
+    const versionId = c.req.param("versionId")!;
+
+    // M-003: tighter bucket for content reads — 20/min/user.
+    const readKey = `ratelimit:artifactVersionContentRead:${userId}`;
+    const readLimited = await rateLimit(readKey, 20, 60);
+    if (readLimited) {
+      return c.json(
+        { code: "RATE_LIMITED", message: "Too many version read requests" },
+        429,
+      );
+    }
+
+    // Load parent artifact first for H-002 dispatch.
+    const loaded = await artifactService.getArtifact(id);
+    if (!loaded.ok) {
+      // L-004: canonical 404 whether artifact missing or version missing.
+      if (loaded.error.code === "NOT_FOUND") {
+        return c.json(
+          { code: "NOT_FOUND", message: "Version not found." },
+          404,
+        );
+      }
+      return serviceError(c, loaded.error);
+    }
+    const artifact = loaded.value;
+
+    const permCheck = artifact.channelId
+      ? await checkChannelViewArtifacts(userId, artifact.channelId)
+      : await checkViewArtifactsPermission(userId, artifact.serverId);
+    if (!permCheck.ok) return serviceError(c, permCheck.error);
+
+    const result = await artifactService.getArtifactVersion(id, versionId);
+    if (!result.ok) return serviceError(c, result.error);
+    return c.json(result);
+  })
+  /**
+   * Restore a previous version (copy-forward, non-destructive).
+   * Requires EDIT_ARTIFACTS OR author fallback.
+   */
+  .post(
+    "/artifacts/:id/versions/:versionId/restore",
+    authMiddleware,
+    async (c) => {
+      const userId = c.get("userId")!;
+      const id = c.req.param("id")!;
+      const versionId = c.req.param("versionId")!;
+
+      // L-003: separate rate-limit bucket from save — tighter cap.
+      const restoreKey = `ratelimit:artifactRestore:${userId}`;
+      const restoreLimited = await rateLimit(restoreKey, 10, 60);
+      if (restoreLimited) {
+        return c.json(
+          { code: "RATE_LIMITED", message: "Too many restore requests" },
+          429,
+        );
+      }
+
+      const loaded = await artifactService.getArtifact(id);
+      if (!loaded.ok) {
+        if (loaded.error.code === "NOT_FOUND") {
+          return c.json(
+            { code: "NOT_FOUND", message: "Version not found." },
+            404,
+          );
+        }
+        return serviceError(c, loaded.error);
+      }
+      const artifact = loaded.value;
+
+      const permCheck = artifact.channelId
+        ? await checkChannelEditArtifacts(userId, artifact.channelId)
+        : await checkEditArtifactsPermission(userId, artifact.serverId);
+
+      if (!permCheck.ok && artifact.authorId !== userId) {
+        return serviceError(c, permCheck.error);
+      }
+
+      const result = await artifactService.restoreArtifactVersion(
+        id,
+        versionId,
+        userId,
+      );
+      if (!result.ok) {
+        if (result.error.code === "LOCK_HELD") {
+          return c.json(
+            { code: "LOCK_HELD", message: result.error.message },
+            409,
+          );
+        }
+        if (result.error.code === "UNSUPPORTED_TYPE") {
+          return c.json(
+            { code: "UNSUPPORTED_TYPE", message: result.error.message },
+            400,
+          );
+        }
+        return serviceError(c, result.error);
+      }
+      return c.json(result);
+    },
+  )
+  // -------------------------------------------------------------------------
+  // F063: Soft-lock acquire / release
+  // -------------------------------------------------------------------------
+
+  /**
+   * Acquire (or refresh) the soft edit lock on an artifact.
+   *
+   * Behavior:
+   *   - No current lock → acquire, broadcast `artifact:lock_acquired`, return lock.
+   *   - Caller already holds → refresh TTL, return refreshed lock.
+   *   - Different holder → 409 LOCK_HELD with { holder: { editorId, expiresAt } }
+   *     (H-003: `holder` only included when the caller has VIEW_ARTIFACTS).
+   *
+   * Requires EDIT_ARTIFACTS OR author fallback.
+   */
+  .post("/artifacts/:id/lock", authMiddleware, async (c) => {
+    const userId = c.get("userId")!;
+    const id = c.req.param("id")!;
+
+    // M-002: lock-acquire bucket — 20 / minute / user.
+    const lockRateKey = `ratelimit:artifactLockAcquire:${userId}`;
+    const lockLimited = await rateLimit(lockRateKey, 20, 60);
+    if (lockLimited) {
+      return c.json(
+        { code: "RATE_LIMITED", message: "Too many lock-acquire attempts" },
+        429,
+      );
+    }
+
+    const loaded = await artifactService.getArtifact(id);
+    if (!loaded.ok) return serviceError(c, loaded.error);
+    const artifact = loaded.value;
+
+    // EDIT permission dispatch (H-001) with author fallback.
+    const permCheck = artifact.channelId
+      ? await checkChannelEditArtifacts(userId, artifact.channelId)
+      : await checkEditArtifactsPermission(userId, artifact.serverId);
+
+    if (!permCheck.ok && artifact.authorId !== userId) {
+      return serviceError(c, permCheck.error);
+    }
+
+    try {
+      const outcome = await acquireArtifactLock(id, userId);
+
+      if (outcome.status === "acquired" || outcome.status === "refreshed") {
+        // Broadcast on fresh acquires only — TTL refreshes are quiet.
+        if (outcome.status === "acquired") {
+          broadcastArtifactEvent(artifact.serverId, artifact.channelId, {
+            type: "artifact:lock_acquired",
+            artifactId: id,
+            editorId: userId,
+            expiresAt: outcome.lock.expiresAt,
+          });
+        }
+        return c.json({ ok: true, value: outcome.lock });
+      }
+
+      // Held by someone else — 409 LOCK_HELD.
+      // H-003: include holder only for callers with VIEW_ARTIFACTS.
+      const viewCheck = artifact.channelId
+        ? await checkChannelViewArtifacts(userId, artifact.channelId)
+        : await checkViewArtifactsPermission(userId, artifact.serverId);
+
+      const body: {
+        code: string;
+        message: string;
+        holder?: { editorId: string; expiresAt: string };
+      } = {
+        code: "LOCK_HELD",
+        message: "Another user currently holds the edit lock on this artifact",
+      };
+      if (viewCheck.ok) {
+        body.holder = {
+          editorId: outcome.holder.editorId,
+          expiresAt: outcome.holder.expiresAt,
+        };
+      }
+      return c.json(body, 409);
+    } catch (error) {
+      routeLog.error("Failed to acquire artifact lock", { error, id, userId });
+      return c.json(
+        { code: "INTERNAL_ERROR", message: "Failed to acquire lock" },
+        500,
+      );
+    }
+  })
+  /**
+   * Release the soft edit lock. Only the current holder may release.
+   *
+   * H-003: non-holders and no-lock-held cases both return a generic 403 with
+   * no holder info, to prevent identity enumeration via the release endpoint.
+   */
+  .delete("/artifacts/:id/lock", authMiddleware, async (c) => {
+    const userId = c.get("userId")!;
+    const id = c.req.param("id")!;
+
+    // Load artifact so we can broadcast the release event on success.
+    const loaded = await artifactService.getArtifact(id);
+    if (!loaded.ok) return serviceError(c, loaded.error);
+    const artifact = loaded.value;
+
+    try {
+      const outcome = await releaseArtifactLock(id, userId);
+      if (outcome.status === "released") {
+        broadcastArtifactEvent(artifact.serverId, artifact.channelId, {
+          type: "artifact:lock_released",
+          artifactId: id,
+          editorId: userId,
+        });
+        return c.json({ ok: true, value: { released: true } });
+      }
+      // Both "not_held" and "not_holder" collapse to a generic 403 (H-003).
+      return c.json(
+        {
+          code: "FORBIDDEN",
+          message: "Only the lock holder can release the lock",
+        },
+        403,
+      );
+    } catch (error) {
+      routeLog.error("Failed to release artifact lock", { error, id, userId });
+      return c.json(
+        { code: "INTERNAL_ERROR", message: "Failed to release lock" },
+        500,
+      );
+    }
+  })
   /**
    * Delete an artifact. Allowed by author, agent owner, server owner,
    * or users with MANAGE_ARTIFACTS permission.

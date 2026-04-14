@@ -5,6 +5,7 @@ import { logBackgroundError } from "../../platform/background-tasks";
 import {
   db,
   artifacts,
+  artifactVersions,
   messageArtifactRefs,
   agents,
   members,
@@ -18,14 +19,31 @@ import {
   inArray,
   asc,
 } from "@commune/db";
-import type { ArtifactRecord } from "@commune/db";
-import type { Artifact, ArtifactType, ArtifactRef } from "@commune/types";
-import { Permissions } from "@commune/types";
+import type {
+  ArtifactRecord,
+  ArtifactVersionRecord,
+  NewArtifactVersion,
+} from "@commune/db";
+import type {
+  Artifact,
+  ArtifactType,
+  ArtifactRef,
+  ArtifactVersion,
+  ArtifactVersionWithContent,
+  ArtifactEditLock,
+  ServerSettings,
+} from "@commune/types";
+import { Permissions, resolveArtifactRetentionCap } from "@commune/types";
 import { checkPermission } from "../../platform/permissions";
-import { broadcastToServer } from "../../ws/connection-manager";
+import {
+  broadcastToServer,
+  broadcastToChannel,
+} from "../../ws/connection-manager";
 import sanitizeHtmlLib from "sanitize-html";
 import { type Result, ok, err } from "../../platform/result";
 import { getLogger } from "@commune/utils/logger";
+import { peekArtifactLock } from "./artifact-lock-redis";
+import { createAuditLog } from "../admin/audit-service";
 
 const log = getLogger(["commune", "gateway", "agents"]);
 
@@ -42,8 +60,16 @@ const VALID_TYPES: ArtifactType[] = [
 
 /**
  * Convert a DB artifact record to the public Artifact type with ISO dates.
+ * F063: Always includes `collaborationMode`. `versionCount` is attached
+ * by callers that have already counted the rows (avoid N+1).
  */
-function formatArtifact(record: ArtifactRecord): Artifact {
+function formatArtifact(
+  record: ArtifactRecord,
+  extras?: {
+    versionCount?: number;
+    currentEditLock?: ArtifactEditLock | null;
+  },
+): Artifact {
   return {
     id: record.id,
     authorId: record.authorId,
@@ -55,9 +81,95 @@ function formatArtifact(record: ArtifactRecord): Artifact {
     content: record.content,
     metadata: record.metadata,
     pinned: record.pinned,
+    collaborationMode:
+      (record.collaborationMode as "solo" | "realtime") ?? "solo",
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
+    ...(extras?.versionCount !== undefined
+      ? { versionCount: extras.versionCount }
+      : {}),
+    ...(extras?.currentEditLock !== undefined
+      ? { currentEditLock: extras.currentEditLock }
+      : {}),
   };
+}
+
+/**
+ * Shape a DB artifact_versions row (metadata only, no content) for list responses.
+ */
+function toVersionMeta(record: ArtifactVersionRecord): ArtifactVersion {
+  return {
+    id: record.id,
+    artifactId: record.artifactId,
+    versionNumber: record.versionNumber,
+    editorId: record.editorId,
+    title: record.title,
+    summary: record.summary,
+    createdAt: record.createdAt.toISOString(),
+  };
+}
+
+function toVersionWithContent(
+  record: ArtifactVersionRecord,
+): ArtifactVersionWithContent {
+  return {
+    ...toVersionMeta(record),
+    content: record.content,
+  };
+}
+
+/**
+ * F063: Centralized broadcast helper for artifact events.
+ *
+ * Decides fan-out scope based on the artifact's `channelId`:
+ *   - channel-scoped artifact (`channelId !== null`) → `broadcastToChannel`
+ *     (security I-002: fan-out only to subscribers who can view the channel)
+ *   - server-scoped artifact (`channelId === null`) → `broadcastToServer`
+ *
+ * All artifact events (`artifact:created`, `artifact:updated`, `artifact:deleted`,
+ * `artifact:lock_acquired`, `artifact:lock_released`) should route through here
+ * so the channel/server decision is consistent across the service and the new
+ * F063 lock routes. Errors from `broadcastToChannel` (which is async) are logged
+ * and swallowed — broadcast failure must not abort the route response.
+ */
+export function broadcastArtifactEvent(
+  serverId: string,
+  channelId: string | null,
+  event: unknown,
+): void {
+  if (channelId) {
+    void broadcastToChannel(channelId, serverId, event).catch((error) => {
+      log.error("Failed to broadcast artifact event to channel", {
+        error,
+        channelId,
+        serverId,
+      });
+    });
+    return;
+  }
+  broadcastToServer(serverId, event);
+}
+
+async function countArtifactVersions(artifactId: string): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(artifactVersions)
+    .where(eq(artifactVersions.artifactId, artifactId));
+  return row?.count ?? 0;
+}
+
+/**
+ * Resolve a server's retention cap from DB (with defensive clamping).
+ * The pruning logic reads this value at save time, not a hard constant.
+ */
+async function getRetentionCap(serverId: string): Promise<number> {
+  const server = await db.query.servers.findFirst({
+    where: eq(servers.id, serverId),
+    columns: { settings: true },
+  });
+  return resolveArtifactRetentionCap(
+    (server?.settings as ServerSettings | null) ?? null,
+  );
 }
 
 /**
@@ -194,10 +306,29 @@ export async function createArtifact(
     return err("CREATE_FAILED", "Failed to create artifact");
   }
 
-  const artifact = formatArtifact(record);
+  // F063 / ARCH-011: seed v1 synchronously so the version history is coherent
+  // from the moment the artifact is visible. Pre-existing artifacts are handled
+  // by a deferred backfill job, but new artifacts get their v1 row here.
+  try {
+    await db.insert(artifactVersions).values({
+      artifactId: record.id,
+      versionNumber: 1,
+      content: record.content,
+      title: record.title,
+      summary: record.summary,
+      editorId: authorId,
+    });
+  } catch (error) {
+    log.error("Failed to seed v1 artifact version", {
+      error,
+      artifactId: record.id,
+    });
+  }
 
-  // Broadcast artifact:created event to server
-  broadcastToServer(data.serverId, {
+  const artifact = formatArtifact(record, { versionCount: 1 });
+
+  // Broadcast artifact:created event — channel-scoped when possible (I-002).
+  broadcastArtifactEvent(record.serverId, record.channelId, {
     type: "artifact:created",
     artifact,
   });
@@ -274,15 +405,25 @@ export async function listArtifacts(options: {
   const page = hasMore ? records.slice(0, limit) : records;
 
   return ok({
-    artifacts: page.map(formatArtifact),
+    // Wrap in arrow to avoid passing `(record, index)` — `formatArtifact`'s
+    // optional 2nd arg (`extras`) would type-collide with `Array.prototype.map`'s index.
+    artifacts: page.map((record) => formatArtifact(record)),
     hasMore,
   });
 }
 
 /**
- * Update an artifact (only the author can update).
+ * F063: Save path — handles content saves (new version row), metadata-only
+ * saves (no new version), type guard for html/image (I-005), saveNonce dedup
+ * (I-004), lock CAS (ARCH-005), retention pruning, audit-log emission, and WS
+ * broadcast.
+ *
+ * Permission dispatch (H-001) is the caller's responsibility. The route handler
+ * MUST run `checkChannelEditArtifacts` (when `channelId` is set) or
+ * `checkEditArtifactsPermission` (otherwise) BEFORE calling this function, with
+ * author-identity fallback on permission failure.
  */
-export async function updateArtifact(
+export async function saveArtifactWithVersion(
   id: string,
   requesterId: string,
   data: {
@@ -291,78 +432,364 @@ export async function updateArtifact(
     content?: string;
     metadata?: Record<string, unknown>;
     pinned?: boolean;
+    saveNonce?: string;
   },
 ): Promise<Result<Artifact>> {
-  // Find the artifact
-  const existing = await db.query.artifacts.findFirst({
-    where: eq(artifacts.id, id),
-  });
+  try {
+    // 1. Load the artifact.
+    const existing = await db.query.artifacts.findFirst({
+      where: eq(artifacts.id, id),
+    });
+    if (!existing) {
+      return err("NOT_FOUND", "Artifact not found");
+    }
 
-  if (!existing) {
-    return err("NOT_FOUND", "Artifact not found");
-  }
+    // 2. I-005: html/image MUST reject content edits.
+    const isContentChange = data.content !== undefined;
+    if (
+      isContentChange &&
+      (existing.type === "html" || existing.type === "image")
+    ) {
+      return err(
+        "UNSUPPORTED_TYPE",
+        `Artifact type '${existing.type}' does not support content edits`,
+      );
+    }
 
-  // Only the author can update
-  if (existing.authorId !== requesterId) {
-    return err("FORBIDDEN", "Only the artifact author can update it");
-  }
+    // 3. Size / length validation (defense in depth — zod also enforces at route).
+    if (
+      data.content !== undefined &&
+      Buffer.byteLength(data.content, "utf8") > MAX_CONTENT_SIZE
+    ) {
+      return err("CONTENT_TOO_LARGE", "Content exceeds 5MB limit");
+    }
+    if (data.title !== undefined && data.title.length > MAX_TITLE_LENGTH) {
+      return err(
+        "TITLE_TOO_LONG",
+        `Title exceeds ${MAX_TITLE_LENGTH} characters`,
+      );
+    }
+    if (
+      data.summary !== undefined &&
+      data.summary.length > MAX_SUMMARY_LENGTH
+    ) {
+      return err(
+        "SUMMARY_TOO_LONG",
+        `Summary exceeds ${MAX_SUMMARY_LENGTH} characters`,
+      );
+    }
 
-  // Validate content size if provided
-  if (
-    data.content &&
-    Buffer.byteLength(data.content, "utf8") > MAX_CONTENT_SIZE
-  ) {
-    return err("CONTENT_TOO_LARGE", "Content exceeds 5MB limit");
-  }
+    // 4. Lock CAS (ARCH-005). Only enforced in 'solo' mode (ARCH-013). Both
+    //    content AND metadata-only saves honor the lock (spec R2). If a
+    //    different user holds the lock, reject with 409 LOCK_HELD.
+    if ((existing.collaborationMode ?? "solo") === "solo") {
+      const currentLock = await peekArtifactLock(id);
+      if (currentLock && currentLock.editorId !== requesterId) {
+        return err(
+          "LOCK_HELD",
+          "Another user currently holds the edit lock on this artifact",
+        );
+      }
+    }
 
-  // Validate title length if provided
-  if (data.title && data.title.length > MAX_TITLE_LENGTH) {
-    return err(
-      "TITLE_TOO_LONG",
-      `Title exceeds ${MAX_TITLE_LENGTH} characters`,
-    );
-  }
+    // 5. saveNonce dedup (I-004): replay if this (artifact, nonce) already wrote.
+    if (data.saveNonce && isContentChange) {
+      const existingNonceRow = await db.query.artifactVersions.findFirst({
+        where: and(
+          eq(artifactVersions.artifactId, id),
+          eq(artifactVersions.saveNonce, data.saveNonce),
+        ),
+      });
+      if (existingNonceRow) {
+        const refreshed = await db.query.artifacts.findFirst({
+          where: eq(artifacts.id, id),
+        });
+        if (!refreshed) return err("NOT_FOUND", "Artifact not found");
+        const versionCount = await countArtifactVersions(id);
+        return ok(formatArtifact(refreshed, { versionCount }));
+      }
+    }
 
-  // Validate summary length if provided
-  if (data.summary && data.summary.length > MAX_SUMMARY_LENGTH) {
-    return err(
-      "SUMMARY_TOO_LONG",
-      `Summary exceeds ${MAX_SUMMARY_LENGTH} characters`,
-    );
-  }
+    // 6. Determine change flags (for audit + version-row decision).
+    const titleChanged =
+      data.title !== undefined && data.title !== existing.title;
+    const summaryChanged =
+      data.summary !== undefined && data.summary !== existing.summary;
+    const contentChanged =
+      data.content !== undefined && data.content !== existing.content;
 
-  // Build update set
-  const updates: Record<string, unknown> = { updatedAt: new Date() };
-  if (data.title !== undefined) updates.title = data.title;
-  if (data.summary !== undefined) updates.summary = data.summary;
-  if (data.content !== undefined) updates.content = data.content;
-  if (data.metadata !== undefined) updates.metadata = data.metadata;
-  if (data.pinned !== undefined) updates.pinned = data.pinned;
+    // 7. Apply the DB write to the artifacts row.
+    const updates: Record<string, unknown> = { updatedAt: new Date() };
+    if (data.title !== undefined) updates.title = data.title;
+    if (data.summary !== undefined) updates.summary = data.summary;
+    if (data.content !== undefined) updates.content = data.content;
+    if (data.metadata !== undefined) updates.metadata = data.metadata;
+    if (data.pinned !== undefined) updates.pinned = data.pinned;
 
-  const [updated] = await db
-    .update(artifacts)
-    .set(updates)
-    .where(eq(artifacts.id, id))
-    .returning();
+    const [updatedRow] = await db
+      .update(artifacts)
+      .set(updates)
+      .where(eq(artifacts.id, id))
+      .returning();
 
-  if (!updated) {
+    if (!updatedRow) {
+      return err("UPDATE_FAILED", "Failed to update artifact");
+    }
+
+    // 8. Version-row creation — only when content changed.
+    let newVersionNumber: number | undefined;
+    if (contentChanged) {
+      const [maxRow] = await db
+        .select({
+          max: sql<number | null>`MAX(${artifactVersions.versionNumber})`,
+        })
+        .from(artifactVersions)
+        .where(eq(artifactVersions.artifactId, id));
+
+      newVersionNumber = (maxRow?.max ?? 0) + 1;
+
+      const versionInsert: NewArtifactVersion = {
+        artifactId: id,
+        versionNumber: newVersionNumber,
+        content: updatedRow.content,
+        title: updatedRow.title,
+        summary: updatedRow.summary,
+        editorId: requesterId,
+        saveNonce: data.saveNonce ?? null,
+      };
+
+      try {
+        await db.insert(artifactVersions).values(versionInsert);
+      } catch (insertError) {
+        // Nonce partial-unique index race — a concurrent retry won. Treat as replay.
+        if (
+          data.saveNonce &&
+          String(insertError).includes("artifact_versions_unique_save_nonce")
+        ) {
+          log.info("saveNonce dedup race caught at insert time", {
+            artifactId: id,
+          });
+        } else {
+          log.error("Failed to insert artifact version row", {
+            error: insertError,
+            artifactId: id,
+          });
+          return err("UPDATE_FAILED", "Failed to save artifact version");
+        }
+      }
+
+      // 9. Retention prune — keep only the newest N versions (server setting).
+      const retentionCap = await getRetentionCap(existing.serverId);
+      try {
+        await db.execute(sql`
+          DELETE FROM artifact_versions
+          WHERE id IN (
+            SELECT id FROM artifact_versions
+            WHERE artifact_id = ${id}
+            ORDER BY version_number DESC
+            OFFSET ${retentionCap}
+          )
+        `);
+      } catch (pruneError) {
+        log.error("Failed to prune older artifact versions", {
+          error: pruneError,
+          artifactId: id,
+          retentionCap,
+        });
+      }
+    }
+
+    // 10. Shape response.
+    const versionCount = await countArtifactVersions(id);
+    const artifact = formatArtifact(updatedRow, { versionCount });
+
+    // 11. Broadcast — channel-scoped when possible (I-002).
+    broadcastArtifactEvent(updatedRow.serverId, updatedRow.channelId, {
+      type: "artifact:updated",
+      artifact,
+      editorId: requesterId,
+      ...(newVersionNumber !== undefined
+        ? { versionNumber: newVersionNumber }
+        : {}),
+    });
+
+    // 12. Audit (M-006): every successful PUT — including metadata-only —
+    //     gets an ARTIFACT_SAVE entry. Fire-and-forget.
+    createAuditLog(existing.serverId, requesterId, "ARTIFACT_SAVE", {
+      targetType: "artifact",
+      targetId: id,
+      changes: {
+        after: {
+          contentChanged,
+          titleChanged,
+          summaryChanged,
+          ...(newVersionNumber !== undefined
+            ? { versionNumber: newVersionNumber }
+            : {}),
+        },
+      },
+    }).catch(logBackgroundError("artifact-audit-save"));
+
+    // 13. Re-embed on content change (fire-and-forget).
+    if (contentChanged) {
+      import("../embeddings/embedding-service")
+        .then((mod) => mod.queueEmbedding("artifact", id))
+        .catch(logBackgroundError("artifact-embedding-requeue"));
+    }
+
+    return ok(artifact);
+  } catch (error) {
+    log.error("Unexpected error in saveArtifactWithVersion", { error, id });
     return err("UPDATE_FAILED", "Failed to update artifact");
   }
+}
 
-  const artifact = formatArtifact(updated);
+/**
+ * Legacy shim: `updateArtifact` is kept as an alias so any in-tree callers
+ * compile unchanged. New code should prefer `saveArtifactWithVersion`.
+ */
+export const updateArtifact = saveArtifactWithVersion;
 
-  // Broadcast artifact:updated event to server
-  broadcastToServer(existing.serverId, {
-    type: "artifact:updated",
-    artifact,
-  });
+// ============================================================================
+// F063: Version list / content / restore
+// ============================================================================
 
-  // F051: Re-embed on update (fire-and-forget)
-  import("../embeddings/embedding-service")
-    .then((mod) => mod.queueEmbedding("artifact", id))
-    .catch(logBackgroundError("artifact-embedding-requeue"));
+/**
+ * List versions for an artifact (metadata only, no content). Newest first.
+ * No pagination — the rolling retention cap (default 50) bounds response size.
+ */
+export async function listArtifactVersions(
+  artifactId: string,
+): Promise<Result<ArtifactVersion[]>> {
+  try {
+    const rows = await db
+      .select({
+        id: artifactVersions.id,
+        artifactId: artifactVersions.artifactId,
+        versionNumber: artifactVersions.versionNumber,
+        editorId: artifactVersions.editorId,
+        title: artifactVersions.title,
+        summary: artifactVersions.summary,
+        createdAt: artifactVersions.createdAt,
+      })
+      .from(artifactVersions)
+      .where(eq(artifactVersions.artifactId, artifactId))
+      .orderBy(desc(artifactVersions.versionNumber));
 
-  return ok(artifact);
+    return ok(
+      rows.map((row) => ({
+        id: row.id,
+        artifactId: row.artifactId,
+        versionNumber: row.versionNumber,
+        editorId: row.editorId,
+        title: row.title,
+        summary: row.summary,
+        createdAt: row.createdAt.toISOString(),
+      })),
+    );
+  } catch (error) {
+    log.error("Failed to list artifact versions", { error, artifactId });
+    return err("UPDATE_FAILED", "Failed to list artifact versions");
+  }
+}
+
+/**
+ * Fetch a specific version by UUID, scoped to the parent artifact.
+ * Returns a canonical 404 (`NOT_FOUND`, `Version not found.`) for every
+ * missing case — pruned, never existed, or cross-artifact (L-004).
+ */
+export async function getArtifactVersion(
+  artifactId: string,
+  versionId: string,
+): Promise<Result<ArtifactVersionWithContent>> {
+  try {
+    const row = await db.query.artifactVersions.findFirst({
+      where: and(
+        eq(artifactVersions.id, versionId),
+        eq(artifactVersions.artifactId, artifactId),
+      ),
+    });
+    if (!row) {
+      return err("NOT_FOUND", "Version not found.");
+    }
+    return ok(toVersionWithContent(row));
+  } catch (error) {
+    log.error("Failed to fetch artifact version", {
+      error,
+      artifactId,
+      versionId,
+    });
+    return err("NOT_FOUND", "Version not found.");
+  }
+}
+
+/**
+ * Restore a previous version — copy-forward, non-destructive.
+ * Creates a NEW version whose content equals the target's content; the
+ * restored version remains in place. Counts against retention like a normal
+ * save. Separate rate-limit bucket from save (L-003) — enforced at route.
+ */
+export async function restoreArtifactVersion(
+  artifactId: string,
+  versionId: string,
+  requesterId: string,
+): Promise<Result<Artifact>> {
+  try {
+    const existing = await db.query.artifacts.findFirst({
+      where: eq(artifacts.id, artifactId),
+    });
+    if (!existing) {
+      return err("NOT_FOUND", "Artifact not found");
+    }
+
+    // Same type guard as save.
+    if (existing.type === "html" || existing.type === "image") {
+      return err(
+        "UNSUPPORTED_TYPE",
+        `Artifact type '${existing.type}' does not support restores`,
+      );
+    }
+
+    // Locate the target version (L-004 canonical 404).
+    const target = await db.query.artifactVersions.findFirst({
+      where: and(
+        eq(artifactVersions.id, versionId),
+        eq(artifactVersions.artifactId, artifactId),
+      ),
+    });
+    if (!target) {
+      return err("NOT_FOUND", "Version not found.");
+    }
+
+    // Delegate to the save path so lock CAS + version row + pruning + broadcast
+    // all run. Copy the target content forward.
+    const saveResult = await saveArtifactWithVersion(artifactId, requesterId, {
+      content: target.content,
+    });
+    if (!saveResult.ok) return saveResult;
+
+    // Additional ARTIFACT_RESTORE audit entry — distinguishes restore saves
+    // from ordinary saves for audit readers.
+    createAuditLog(existing.serverId, requesterId, "ARTIFACT_RESTORE", {
+      targetType: "artifact",
+      targetId: artifactId,
+      changes: {
+        after: {
+          restoredFromVersionId: versionId,
+          restoredFromVersionNumber: target.versionNumber,
+        },
+      },
+    }).catch(logBackgroundError("artifact-audit-restore"));
+
+    return saveResult;
+  } catch (error) {
+    log.error("Failed to restore artifact version", {
+      error,
+      artifactId,
+      versionId,
+    });
+    return err("UPDATE_FAILED", "Failed to restore artifact version");
+  }
 }
 
 /**
@@ -376,7 +803,7 @@ export async function deleteArtifact(
 ): Promise<Result<{ deleted: true }>> {
   const existing = await db.query.artifacts.findFirst({
     where: eq(artifacts.id, id),
-    columns: { id: true, authorId: true, serverId: true },
+    columns: { id: true, authorId: true, serverId: true, channelId: true },
   });
 
   if (!existing) {
@@ -414,8 +841,8 @@ export async function deleteArtifact(
     .then((mod) => mod.removeEmbedding("artifact", id))
     .catch(logBackgroundError("artifact-embedding-remove"));
 
-  // Broadcast artifact:deleted event to server
-  broadcastToServer(existing.serverId, {
+  // Broadcast artifact:deleted event — channel-scoped when possible (I-002).
+  broadcastArtifactEvent(existing.serverId, existing.channelId, {
     type: "artifact:deleted",
     artifactId: id,
     serverId: existing.serverId,

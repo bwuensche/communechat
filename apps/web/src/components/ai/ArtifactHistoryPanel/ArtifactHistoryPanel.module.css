@@ -1,0 +1,403 @@
+/* F063: ArtifactHistoryPanel styles */
+
+/* ==========================================================================
+   Panel container
+   ========================================================================== */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-bg-surface);
+}
+
+/* ==========================================================================
+   Panel header
+   ========================================================================== */
+
+.panelHeader {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--color-border-subtle);
+  flex-shrink: 0;
+}
+
+.panelTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-primary);
+}
+
+.panelSubtitle {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+/* ==========================================================================
+   Version list
+   ========================================================================== */
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--color-border-subtle);
+  transition: background-color var(--duration-fast) var(--ease-smooth);
+}
+
+.row:last-child {
+  border-bottom: none;
+}
+
+.row:hover {
+  background: var(--color-bg-subtle);
+}
+
+.row:hover .viewBtn,
+.row:hover .restoreBtn {
+  opacity: 1;
+}
+
+.rowCurrent {
+  border-left: 2px solid var(--color-primary-500);
+  padding-left: calc(var(--space-5) - 2px);
+  background: rgba(var(--color-primary-500-rgb), 0.04);
+}
+
+/* ==========================================================================
+   Version pill
+   ========================================================================== */
+
+.versionPill {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-subtle);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+  min-width: 36px;
+  text-align: center;
+}
+
+/* ==========================================================================
+   Row metadata
+   ========================================================================== */
+
+.meta {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.editorName {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timestamp {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+}
+
+/* ==========================================================================
+   Row actions
+   ========================================================================== */
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.currentBadge {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--color-primary-400);
+  background: var(--color-primary-900);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+}
+
+.viewBtn,
+.restoreBtn {
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-smooth);
+  opacity: 0;
+}
+
+/* Show on row hover via parent selector */
+.row:hover .viewBtn,
+.row:hover .restoreBtn {
+  opacity: 1;
+}
+
+/* Always show for keyboard users */
+.viewBtn:focus-visible,
+.restoreBtn:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--color-interactive-default);
+  outline-offset: 2px;
+}
+
+.viewBtn {
+  color: var(--color-text-secondary);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.viewBtn:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+
+.restoreBtn {
+  color: var(--color-interactive-default);
+  background: var(--color-interactive-muted);
+  border: 1px solid var(--color-primary-700);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.restoreBtn:hover:not(:disabled) {
+  background: var(--color-interactive-default);
+  color: var(--color-text-inverse);
+}
+
+.restoreBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@keyframes restorePulse {
+  0%, 100% { background: var(--color-interactive-muted); }
+  50% { background: rgba(var(--color-primary-500-rgb), 0.3); }
+}
+
+.restoreBtnLoading {
+  animation: restorePulse 1s var(--ease-smooth) infinite;
+  cursor: wait;
+  opacity: 1 !important;
+}
+
+/* Restored success badge */
+@keyframes fadeBadge {
+  0% { opacity: 0; transform: scale(0.8); }
+  10% { opacity: 1; transform: scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.restoredBadge {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--color-primary-400);
+  background: var(--color-primary-900);
+  border: 1px solid var(--color-primary-700);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  animation: fadeBadge 4s var(--ease-smooth) forwards;
+}
+
+/* Loading spinner */
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.spinner {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid transparent;
+  border-top-color: currentColor;
+  border-radius: var(--radius-full);
+  animation: spin 0.6s linear infinite;
+}
+
+/* ==========================================================================
+   Skeleton rows
+   ========================================================================== */
+
+@keyframes shimmerSlide {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+
+.rowSkeleton {
+  pointer-events: none;
+}
+
+.skeletonPill {
+  width: 36px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(
+    90deg,
+    var(--color-bg-subtle) 25%,
+    var(--color-bg-tertiary) 50%,
+    var(--color-bg-subtle) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmerSlide 1.5s var(--ease-smooth) infinite;
+  flex-shrink: 0;
+}
+
+.skeletonMeta {
+  flex: 1;
+  height: 14px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--color-bg-subtle) 25%,
+    var(--color-bg-tertiary) 50%,
+    var(--color-bg-subtle) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmerSlide 1.5s var(--ease-smooth) infinite;
+  width: 60%;
+}
+
+/* ==========================================================================
+   Error banner
+   ========================================================================== */
+
+.errorBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-4) var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-error-400);
+  background: var(--color-error-900);
+  border: 1px solid var(--color-error-700);
+  border-radius: var(--radius-default);
+}
+
+.retryBtn {
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--color-error-400);
+  background: transparent;
+  border: 1px solid var(--color-error-700);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all var(--duration-fast) var(--ease-smooth);
+}
+
+.retryBtn:hover {
+  background: var(--color-error-800);
+}
+
+.retryBtn:focus-visible {
+  outline: 2px solid var(--color-interactive-default);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Empty state
+   ========================================================================== */
+
+.emptyState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8) var(--space-5);
+  flex: 1;
+}
+
+.emptyStateText {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  text-align: center;
+  margin: 0;
+}
+
+/* ==========================================================================
+   Cap footer
+   ========================================================================== */
+
+.capFooter {
+  padding: var(--space-2) var(--space-5);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  background: var(--color-bg-surface);
+  border-top: 1px solid var(--color-border-subtle);
+  text-align: center;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Screen-reader only
+   ========================================================================== */
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+/* ==========================================================================
+   Reduced motion
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .skeletonPill,
+  .skeletonMeta,
+  .spinner,
+  .restoredBadge,
+  .restoreBtnLoading {
+    animation: none;
+  }
+
+  .row,
+  .viewBtn,
+  .restoreBtn,
+  .retryBtn {
+    transition: none;
+  }
+}

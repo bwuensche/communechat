@@ -286,14 +286,18 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
     rationale: "Access requires authentication and scoped membership checks.",
   },
   {
+    // F063: broadened from author-only to EDIT_ARTIFACTS OR author fallback.
+    // Channel-scoped dispatch via checkChannelEditArtifacts when artifact.channelId
+    // is set (security H-001); falls back to server-level checkEditArtifactsPermission.
     method: "PUT",
     path: "/api/v1/artifacts/:id",
     visibility: "authenticated",
     auth: "jwt",
-    authorization: "ownership",
+    authorization: "permission",
+    requiredPermissions: ["EDIT_ARTIFACTS"],
     requiredScopes: ["server"],
     rationale:
-      "Enforced in service layer via self/owner or session-bound checks (with membership checks where applicable).",
+      "F063: requires EDIT_ARTIFACTS with channel-scoped dispatch (H-001). Author fallback preserved — artifact author may always edit their own artifact regardless of this bit.",
   },
   {
     method: "GET",
@@ -303,6 +307,61 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
     authorization: "membership",
     requiredScopes: ["server"],
     rationale: "Access requires authentication and scoped membership checks.",
+  },
+  // --- F063: Artifact editor ---
+  {
+    method: "GET",
+    path: "/api/v1/artifacts/:id/versions",
+    visibility: "authenticated",
+    auth: "jwt",
+    authorization: "permission",
+    requiredPermissions: ["VIEW_ARTIFACTS"],
+    requiredScopes: ["server"],
+    rationale:
+      "F063: lists version metadata for an artifact. Channel-scoped VIEW_ARTIFACTS dispatch (H-002).",
+  },
+  {
+    method: "GET",
+    path: "/api/v1/artifacts/:id/versions/:versionId",
+    visibility: "authenticated",
+    auth: "jwt",
+    authorization: "permission",
+    requiredPermissions: ["VIEW_ARTIFACTS"],
+    requiredScopes: ["server"],
+    rationale:
+      "F063: fetches full content of a specific artifact version. Channel-scoped VIEW_ARTIFACTS dispatch (H-002). Canonical 404 body for all missing cases (L-004).",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/artifacts/:id/versions/:versionId/restore",
+    visibility: "authenticated",
+    auth: "jwt",
+    authorization: "permission",
+    requiredPermissions: ["EDIT_ARTIFACTS"],
+    requiredScopes: ["server"],
+    rationale:
+      "F063: copy-forward restore (creates a new version). EDIT_ARTIFACTS with author fallback. Separate artifactRestore rate-limit bucket (L-003).",
+  },
+  {
+    method: "POST",
+    path: "/api/v1/artifacts/:id/lock",
+    visibility: "authenticated",
+    auth: "jwt",
+    authorization: "permission",
+    requiredPermissions: ["EDIT_ARTIFACTS"],
+    requiredScopes: ["server"],
+    rationale:
+      "F063: acquires the soft edit lock. EDIT_ARTIFACTS with author fallback. 409 holder field only included when caller has VIEW_ARTIFACTS (H-003 identity-leak protection).",
+  },
+  {
+    method: "DELETE",
+    path: "/api/v1/artifacts/:id/lock",
+    visibility: "authenticated",
+    auth: "jwt",
+    authorization: "ownership",
+    requiredScopes: ["server"],
+    rationale:
+      "F063: releases the soft edit lock — lock-holder check only (M-005). Non-holders receive a generic 403 with no identity leakage (H-003).",
   },
   {
     method: "GET",
@@ -1093,6 +1152,19 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
     authorization: "ownership",
     requiredScopes: ["server"],
     rationale: "Only server owner may update settings.",
+  },
+  {
+    // F063: PUT alias for PATCH /servers/:id/settings. Accepts the same body
+    // shape (partial merge semantics). Added so clients that prefer PUT can
+    // update the new `artifactRetentionCap` field. Same ownership check.
+    method: "PUT",
+    path: "/api/v1/servers/:id/settings",
+    visibility: "authenticated",
+    auth: "jwt",
+    authorization: "ownership",
+    requiredScopes: ["server"],
+    rationale:
+      "F063: PUT alias for PATCH /servers/:id/settings. Server-owner-only. Accepts artifactRetentionCap and the existing F053 settings fields.",
   },
   {
     method: "GET",

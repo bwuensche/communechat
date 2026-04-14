@@ -330,6 +330,13 @@
       "when": 1744848000000,
       "tag": "0046_message_nonce_dedup",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1744934400000,
+      "tag": "0047_artifact_versioning",
+      "breakpoints": true
     }
   ]
 }

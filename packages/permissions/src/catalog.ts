@@ -274,12 +274,25 @@ const PERMISSION_CATALOG_DEFINITIONS: PermissionCatalogDefinition[] = [
     configurableScopes: ["server", "channel"],
   },
   {
+    // F063: Artifact Editor. Auto-granted at migration 0047 wherever UPLOAD_ARTIFACTS is held.
+    // The artifact's author always has an implicit fallback grant regardless of this bit.
+    key: "EDIT_ARTIFACTS",
+    label: "Edit Artifacts",
+    description:
+      "Allows members to edit any artifact (title, summary, content, metadata). Authors can always edit their own artifacts even without this bit.",
+    group: "Artifacts",
+    groupOrder: 6,
+    order: 3,
+    scopes: ["server", "channel"],
+    configurableScopes: ["server", "channel"],
+  },
+  {
     key: "MANAGE_ARTIFACTS",
     label: "Manage Artifacts",
     description: "Allows members to delete any artifact, not just their own",
     group: "Artifacts",
     groupOrder: 6,
-    order: 3,
+    order: 4,
     scopes: ["server", "channel"],
     configurableScopes: ["server", "channel"],
   },

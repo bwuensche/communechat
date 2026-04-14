@@ -306,6 +306,11 @@ function ServerView() {
       canView: hasPermission(permissions, PERMISSIONS.VIEW_ARTIFACTS),
       canUpload: hasPermission(permissions, PERMISSIONS.UPLOAD_ARTIFACTS),
       canManage: hasPermission(permissions, PERMISSIONS.MANAGE_ARTIFACTS),
+      // F063: raw permission bits, passed to ArtifactViewer so it can gate the
+      // Edit button on EDIT_ARTIFACTS. We expose the full bitmap rather than a
+      // single canEdit boolean because ArtifactViewer also needs the author
+      // fallback check, and currentUserId lives below.
+      bits: permissions,
     };
   })();
 
@@ -646,7 +651,7 @@ function ServerView() {
         />
       )}
 
-      {/* F045e: Artifact Viewer */}
+      {/* F045e + F063: Artifact Viewer (with editor + history) */}
       {viewingArtifact && (
         <ArtifactViewer
           artifact={viewingArtifact}
@@ -666,6 +671,8 @@ function ServerView() {
             deleteArtifact(id);
             setViewingArtifact(null);
           }}
+          userPermissions={artifactPermissions.bits}
+          currentUserId={user?.id}
         />
       )}
 

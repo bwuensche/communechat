@@ -148,6 +148,18 @@
     --color-black-rgb: 0, 0, 0;
 
     /* =========================
+       SYNTAX HIGHLIGHTING (F063 — CodeMirror editor)
+       Warm-editorial-terminal palette tuned for the dark background.
+       ========================= */
+    --color-syntax-keyword: #7dd3fc;      /* sky-300 — control flow, declarations */
+    --color-syntax-string: #86efac;       /* green-300 — string literals */
+    --color-syntax-number: #fda4af;       /* rose-300 — numeric literals */
+    --color-syntax-comment: #6b7280;      /* neutral-500 — comments (de-emphasised) */
+    --color-syntax-property: #c4b5fd;     /* violet-300 — JSON keys, object properties */
+    --color-syntax-punctuation: #94a3b8;  /* slate-400 — brackets, colons, commas */
+    --color-syntax-heading: #38c7cd;      /* primary-400 — markdown headings */
+
+    /* =========================
        TYPOGRAPHY
        ========================= */
     --font-display: "Satoshi", "Satoshi Variable", sans-serif;

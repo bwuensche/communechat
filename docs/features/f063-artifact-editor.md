@@ -1,6 +1,6 @@
 # Feature: Artifact Editor with Phased Collaboration
 
-**ID**: F063 | **Status**: 📋 Draft | **Priority**: P2 | **Size**: L
+**ID**: F063 | **Status**: 🚧 In Progress | **Priority**: P2 | **Size**: L
 **Dependencies**: F045d (Artifacts System), F051 (Channel-Scoped Artifacts), F058 (Artifact References), F047 (Scoped Permission Bitmaps)
 
 ## What

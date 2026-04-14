@@ -230,6 +230,8 @@ export const Permissions = {
   MANAGE_AGENTS: 1n << 25n,
   ASSIGN_AGENTS: 1n << 26n,
   TRANSFER_AGENT_OWNERSHIP: 1n << 27n,
+  // F063: Artifact editor (non-contiguous with VIEW/UPLOAD/MANAGE_ARTIFACTS at bits 22-24; bit 28 is the next available slot after F060)
+  EDIT_ARTIFACTS: 1n << 28n,
 } as const;
 
 export type Permission = keyof typeof Permissions;
@@ -428,7 +430,10 @@ export type AuditActionType =
   | "AGENT_OWNERSHIP_TRANSFER"
   | "AGENT_BINDING_CREATE"
   | "AGENT_BINDING_UPDATE"
-  | "AGENT_BINDING_DELETE";
+  | "AGENT_BINDING_DELETE"
+  // Artifact editor actions (F063)
+  | "ARTIFACT_SAVE"
+  | "ARTIFACT_RESTORE";
 
 // Target types for audit log entries
 export type AuditTargetType =
@@ -442,7 +447,8 @@ export type AuditTargetType =
   | "permission_override"
   | "webhook"
   | "agent"
-  | "agent_binding";
+  | "agent_binding"
+  | "artifact"; // F063: artifact editor
 
 // Before/after state for changes
 export interface AuditLogChanges {

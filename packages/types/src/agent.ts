@@ -254,6 +254,12 @@ export interface Artifact {
   pinned: boolean;
   createdAt: string;
   updatedAt: string;
+  /** F063: Total number of versions for this artifact (capped per server's `artifactRetentionCap`). Undefined on legacy responses. */
+  versionCount?: number;
+  /** F063: Present when another user currently holds the soft edit lock. Null or undefined means no one is editing. */
+  currentEditLock?: ArtifactEditLock | null;
+  /** F063/ARCH-013: Lock enforcement mode. Phase A always `"solo"`; Phase B flips to `"realtime"` per-artifact for CRDT-backed collaboration. */
+  collaborationMode?: "solo" | "realtime";
 }
 
 /** Activity event entity */
@@ -301,10 +307,14 @@ export interface ArtifactCreatedEvent {
   artifact: Artifact;
 }
 
-/** Artifact updated WS event */
+/** Artifact updated WS event (F063: enriched with editor + version info on content saves) */
 export interface ArtifactUpdatedEvent {
   type: "artifact:updated";
   artifact: Artifact;
+  /** F063: Actor ID of the user who triggered this update. Omitted for pre-F063 legacy events. */
+  editorId?: string;
+  /** F063: 1-based version number created by this save. Omitted for metadata-only updates that do not create a new version row. */
+  versionNumber?: number;
 }
 
 /** Artifact deleted WS event */
@@ -312,6 +322,53 @@ export interface ArtifactDeletedEvent {
   type: "artifact:deleted";
   artifactId: string;
   serverId: string;
+}
+
+// ============ F063: Artifact Editor ============
+
+/** A saved version of an artifact. Content is NOT included in list responses — fetch via GET /artifacts/:id/versions/:versionId. */
+export interface ArtifactVersion {
+  id: string;
+  artifactId: string;
+  /** 1-based, sequential per artifact, monotonically increasing (holes may exist when older versions are pruned). */
+  versionNumber: number;
+  /** Actor ID of the user (or agent) who saved this version. */
+  editorId: string;
+  /** Snapshot of the artifact's title at save time. */
+  title: string;
+  /** Snapshot of the artifact's summary at save time. */
+  summary: string | null;
+  createdAt: string; // ISO 8601
+}
+
+/** An artifact version including its full content (for GET version + restore responses). */
+export interface ArtifactVersionWithContent extends ArtifactVersion {
+  content: string;
+}
+
+/** Soft edit lock state for an artifact. Ephemeral (Redis TTL); client heartbeats extend it via WebSocket. */
+export interface ArtifactEditLock {
+  artifactId: string;
+  editorId: string;
+  /** When the lock was first acquired (this session). */
+  acquiredAt: string; // ISO 8601
+  /** When the lock TTL expires if no heartbeat arrives. Client refreshes before this time. */
+  expiresAt: string; // ISO 8601
+}
+
+/** F063: Lock acquired WS event. Broadcast to viewers of the artifact. */
+export interface ArtifactLockAcquiredEvent {
+  type: "artifact:lock_acquired";
+  artifactId: string;
+  editorId: string;
+  expiresAt: string;
+}
+
+/** F063: Lock released WS event. Broadcast on explicit release OR TTL expiry. */
+export interface ArtifactLockReleasedEvent {
+  type: "artifact:lock_released";
+  artifactId: string;
+  editorId: string;
 }
 
 // ============ Agent Status Updates ============

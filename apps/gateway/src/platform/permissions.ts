@@ -634,6 +634,57 @@ export async function checkChannelUploadArtifacts(
 }
 
 /**
+ * Check if user can edit artifacts in a server (EDIT_ARTIFACTS or ADMINISTRATOR)
+ * F063: Artifact editor
+ *
+ * Note: the artifact's author always has an implicit edit fallback regardless
+ * of this bit — the route handler must check author identity separately before
+ * returning 403 from this helper.
+ */
+export async function checkEditArtifactsPermission(
+  userId: string,
+  serverId: string,
+): Promise<PermissionResult<UserPermissions>> {
+  const permResult = await getUserServerPermissions(userId, serverId);
+  if (!permResult.ok) return permResult;
+
+  if (
+    !hasPermission(permResult.value.permissions, Permissions.EDIT_ARTIFACTS)
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "PERMISSION_DENIED",
+        message: "You do not have permission to edit artifacts",
+      },
+    };
+  }
+
+  return permResult;
+}
+
+/**
+ * Check if user can edit artifacts in a specific channel (with overrides)
+ * F063: Artifact editor — security H-001 must-fix
+ *
+ * Mirrors `checkChannelUploadArtifacts`; channel-level deny overrides will
+ * correctly block edits even for users with server-level EDIT_ARTIFACTS.
+ * The route handler must call this helper (not `checkEditArtifactsPermission`)
+ * when the artifact has a `channelId`.
+ */
+export async function checkChannelEditArtifacts(
+  userId: string,
+  channelId: string,
+): Promise<PermissionResult<true>> {
+  return checkChannelPermission(
+    userId,
+    channelId,
+    Permissions.EDIT_ARTIFACTS,
+    "You do not have permission to edit artifacts in this channel",
+  );
+}
+
+/**
  * Check if a user has VIEW_CHANNELS permission for a specific channel.
  * Used as a fallback when getViewableChannelIds may have missed a channel.
  * Validates the channel exists, belongs to the server, and is type 'text',

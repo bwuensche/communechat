@@ -104,6 +104,11 @@ import {
 import { handleSoundPlay, type SoundPlayPayload } from "./soundboard-handlers";
 import { handleComponentInteraction } from "./component-handlers";
 import type { ComponentInteractionPayload } from "@commune/types";
+// F063: Artifact edit lock heartbeat handler
+import {
+  handleArtifactHeartbeat,
+  type ArtifactHeartbeatPayload,
+} from "./handlers/artifact-heartbeat";
 import { validateWSMessage } from "./ws-validation";
 import { withRequestCache } from "../platform/request-cache";
 import { wsLog } from "../platform/logger";
@@ -550,6 +555,16 @@ export const websocketHandler = {
               ws.send(JSON.stringify(response));
             }
             // Success: event arrives via Redis pub/sub broadcast
+            break;
+
+          // F063: Artifact edit lock heartbeat (fire-and-forget).
+          // Success silently extends the Redis lock TTL; non-holder
+          // heartbeats are silently dropped per spec I-003.
+          case "artifact:heartbeat":
+            await handleArtifactHeartbeat(
+              userId,
+              data as ArtifactHeartbeatPayload,
+            );
             break;
 
           // Note: default case should never be reached due to Zod validation
