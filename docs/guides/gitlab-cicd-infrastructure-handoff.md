@@ -28,6 +28,15 @@ Production deployment is owned by the sibling infrastructure repo:
 
 This repo should build images and hand off exact image references. It should not duplicate infrastructure deployment logic.
 
+## Commune Delivery Lanes
+
+GitLab-to-Commune delivery now uses two lanes:
+
+- raw lane: the infrastructure repo owns GitLab project-hook reconciliation for `mycoflux/commune/app`, posting merge request, pipeline, deployment, and release events directly to Commune's `gitlab-project-events` webhook
+- summary lane: this repo triggers `mycoflux/commune-webhooks` on protected refs so a small producer can post curated generic GenUI CI summaries into `monitoring-digests`
+
+The summary trigger passes only non-secret context such as project path, pipeline URL, ref, SHA, changed delivery areas, and a recommended next step. The producer project keeps the actual `COMMUNE_OBSERVABILITY_DIGEST_WEBHOOK_URL` secret.
+
 ## Production runtime assumptions
 
 Production no longer runs the Commune stack with Docker Compose.
@@ -253,7 +262,8 @@ The implemented pipeline uses 6 stages:
 3. `build-images` — 5 parallel Kaniko builds
 4. `scan` — SAST, secret detection, dependency scanning, Trivy container scanning
 5. `package` — release manifest, OpenClaw plugin pack/publish, review artifacts
-6. `deploy` — manual downstream trigger into the infrastructure repo
+6. `notify` — protected-ref Commune summary trigger into `mycoflux/commune-webhooks`
+7. `deploy` — manual downstream trigger into the infrastructure repo
 
 Gating:
 

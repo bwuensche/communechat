@@ -113,13 +113,14 @@ npm publish
 
 These values are defined by the GitLab logical control plane and are safe to consume in CI:
 
-| Variable                             | Use                             |
-| ------------------------------------ | ------------------------------- |
-| `MYCOFLUX_REGISTRY_HOST`             | Registry host reference         |
-| `MYCOFLUX_REGISTRY_URL`              | Registry base URL               |
-| `MYCOFLUX_INFRA_PROJECT_PATH`        | Downstream infra project path   |
-| `MYCOFLUX_CI_TEMPLATES_PROJECT_PATH` | Shared CI template project path |
-| `MYCOFLUX_COMMUNE_APP_PROJECT_PATH`  | Canonical path for this project |
+| Variable                                 | Use                                   |
+| ---------------------------------------- | ------------------------------------- |
+| `MYCOFLUX_REGISTRY_HOST`                 | Registry host reference               |
+| `MYCOFLUX_REGISTRY_URL`                  | Registry base URL                     |
+| `MYCOFLUX_INFRA_PROJECT_PATH`            | Downstream infra project path         |
+| `MYCOFLUX_CI_TEMPLATES_PROJECT_PATH`     | Shared CI template project path       |
+| `MYCOFLUX_COMMUNE_WEBHOOKS_PROJECT_PATH` | Commune summary producer project path |
+| `MYCOFLUX_COMMUNE_APP_PROJECT_PATH`      | Canonical path for this project       |
 
 Do not mirror these into repo-local constants. Use the CI variables directly.
 
@@ -235,14 +236,15 @@ Do not push Terraform, Ansible, or host secrets into the Commune app pipeline.
 
 ## Stage Layout
 
-The pipeline uses 6 stages (jobs within each stage run in parallel):
+The pipeline uses 7 stages (jobs within each stage run in parallel):
 
 1. `validate` — lint, typecheck, unit tests, migration validation, security audit, openclaw plugin check
 2. `integration` — integration tests with Postgres + Redis service containers
 3. `build-images` — 5 parallel Kaniko builds (unprivileged, registry-cached)
 4. `scan` — SAST, secret detection, dependency scanning, Trivy container scanning
 5. `package` — release manifest, OpenClaw plugin pack/publish, review artifacts
-6. `deploy` — manual downstream trigger into the infrastructure repo
+6. `notify` — protected-ref Commune summary trigger into `mycoflux/commune-webhooks`
+7. `deploy` — manual downstream trigger into the infrastructure repo
 
 Gating:
 
@@ -252,6 +254,7 @@ Gating:
 - container scanning blocks on CRITICAL vulnerabilities
 - npm package publishes automatically on tags, manually on default branch
 - production deploy trigger is manual (`when: manual`)
+- Commune summary notification triggers only on protected refs; merge requests rely on the raw GitLab webhook lane owned by infrastructure
 - the final production rollout remains the infrastructure repo's protected manual `deploy_commune_release` job
 
 ## Security and Maintainability Rules

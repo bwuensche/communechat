@@ -12,6 +12,17 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-14: GitLab CI Path Signals and Commune Summaries
+
+The GitLab pipeline now emits a cheap `detect-pipeline-surface` job on every pipeline, derives a small change-surface summary (`runtime`, `schema`, `openclaw-plugin`, `ci`, or `docs-only`), and uses that metadata to trigger curated Commune summaries on protected refs through `mycoflux/commune-webhooks`.
+
+- **Pipeline stages**: new `notify` stage inserted before the manual downstream `deploy` stage so Commune summaries are not blocked by protected manual deploy gates
+- **Curated summary lane**: `notify-commune-summary` and `notify-commune-failure` trigger `MYCOFLUX_COMMUNE_WEBHOOKS_PROJECT_PATH` with only non-secret context (project path, ref, SHA, pipeline URL, changed areas, recommended next step)
+- **Raw event lane**: merge requests still rely on the infrastructure-managed GitLab project-hook path into Commune's `gitlab-project-events` webhook; protected summary triggers intentionally do not run on MR pipelines
+- **Docs**: both GitLab CI handoff guides now document the dual-lane Commune delivery model and the 7-stage pipeline layout
+
+**Files changed**: `.gitlab-ci.yml`, `docs/guides/gitlab-cicd-infrastructure-handoff.md`, `docs/guides/gitlab-cicd-commune-agent-handoff.md`
+
 ### 2026-04-13: F062 Message Nonce Idempotency
 
 Closes the latent nonce-dedup bug that F061's code review surfaced in the OpenClaw plugin outbound path. Commune's channel, DM, and thread-reply POST endpoints are now idempotent under retry: a repeated POST carrying the same `(scope_type, scope_id, author_id, nonce)` triple returns the originally stored message row with 201 instead of inserting a duplicate.
