@@ -1130,7 +1130,7 @@ Added 10 structured block types optimized for agent data presentation and workfl
 
 ### F063: Artifact Editor with Phased Collaboration
 
-**Status**: 🚧 In Progress | **Size**: L | **Dependencies**: F045d, F051, F058, F047, F056, F053
+**Status**: ✅ Done | **Size**: L | **Dependencies**: F045d, F051, F058, F047, F056, F053
 
 **What**: Turns artifacts from frozen snapshots into editable documents. Introduces a new `EDIT_ARTIFACTS` permission bit, a CodeMirror 6-based `ArtifactEditor` supporting text/markdown/json with syntax highlighting and a split markdown preview, a rolling 50-version snapshot history per artifact with copy-forward restore, and a soft-lock presence model ("X is editing") that prevents simultaneous edit conflicts. Live-read viewers auto-refresh silently when someone else saves via a new `artifact:updated` WebSocket event. Explicitly phased: Phase A (this feature) is solo-edit + live reads; Phase B (future feature) is CRDT-backed real-time concurrent editing.
 

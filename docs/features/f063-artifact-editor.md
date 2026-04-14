@@ -1,6 +1,6 @@
 # Feature: Artifact Editor with Phased Collaboration
 
-**ID**: F063 | **Status**: 🚧 In Progress | **Priority**: P2 | **Size**: L
+**ID**: F063 | **Status**: ✅ Done | **Priority**: P2 | **Size**: L
 **Dependencies**: F045d (Artifacts System), F051 (Channel-Scoped Artifacts), F058 (Artifact References), F047 (Scoped Permission Bitmaps)
 
 ## What
@@ -18,31 +18,31 @@ Artifacts today are read-only after publication. An agent can draft a spec, a us
 
 ## Acceptance Criteria
 
-- [ ] New `EDIT_ARTIFACTS` permission bit added to the `Artifacts` catalog group with `server` + `channel` scopes, granted by default wherever `UPLOAD_ARTIFACTS` is granted
-- [ ] Authoring the original artifact still implies edit access (legacy contract preserved)
-- [ ] `PUT /artifacts/:id` authorization changes from `author-only` to `EDIT_ARTIFACTS OR author` — author-only path is preserved for legacy flows
-- [ ] Each successful save creates a row in a new `artifact_versions` table capturing content, editor, and timestamp
-- [ ] Rolling retention: at most `N` versions per artifact where `N` is the server's `artifactRetentionCap` setting (default 50, range 5–500); the oldest is pruned on insert once the cap is hit. The `artifactRetentionCap` setting is added to the F053 server-settings catalog and defaults to 50 for both new and existing servers.
-- [ ] `GET /artifacts/:id/versions` returns paginated version metadata (no content) for users with `VIEW_ARTIFACTS`
-- [ ] `GET /artifacts/:id/versions/:versionId` returns a specific version's full content
-- [ ] `POST /artifacts/:id/versions/:versionId/restore` creates a new version whose content equals the restored version (copy-forward, non-destructive)
-- [ ] `POST /artifacts/:id/lock` acquires a soft edit lock; returns a lock token and TTL
-- [ ] `DELETE /artifacts/:id/lock` releases the lock; automatic release on TTL expiry
-- [ ] WebSocket `artifact:lock_acquired`, `artifact:lock_released`, and `artifact:updated` events broadcast to channel/server subscribers
-- [ ] Lock state survives brief WS disconnects via heartbeat; stale locks (editor closed tab, crashed) expire within 60s
-- [ ] `ArtifactViewer` gains an **Edit** button gated by `EDIT_ARTIFACTS`; clicking it attempts to acquire the lock and swaps in an editor
-- [ ] New `ArtifactEditor` component uses CodeMirror 6 with `plaintext`, `markdown`, and `json` language modes, design-system theme
-- [ ] Markdown editor offers a side-by-side preview toggle using the existing `ChatMarkdown` renderer
-- [ ] JSON editor highlights syntax errors inline and warns (but does not block) on invalid JSON at save time
-- [ ] Explicit **Save** button (also bound to `Cmd/Ctrl+S`); disabled when content is unchanged
-- [ ] Dirty indicator on the editor; confirmation modal if the user attempts to close with unsaved changes
-- [ ] Viewers in read mode auto-refresh silently when a save event arrives, with a transient "Updated by {editor}" chip
-- [ ] Viewers in edit mode who are NOT holding the lock see a disabled editor and a "Boris is editing" presence badge
-- [ ] History panel (new `ArtifactHistoryPanel` tab in the viewer) lists versions with editor, timestamp, and a **Restore** action
-- [ ] Audit log entry on every save and every restore (per F056 hardening conventions)
-- [ ] Rate limit: at most 1 save per artifact per 2 seconds per user (prevents save-button spam without hurting normal use)
-- [ ] `html` and `image` artifact types do NOT show an edit button — viewer remains read-only for those types
-- [ ] Existing `PUT /artifacts/:id` title/summary/metadata-only updates still work (do not create a new content version if `content` unchanged)
+- [x] New `EDIT_ARTIFACTS` permission bit added to the `Artifacts` catalog group with `server` + `channel` scopes, granted by default wherever `UPLOAD_ARTIFACTS` is granted
+- [x] Authoring the original artifact still implies edit access (legacy contract preserved)
+- [x] `PUT /artifacts/:id` authorization changes from `author-only` to `EDIT_ARTIFACTS OR author` — author-only path is preserved for legacy flows
+- [x] Each successful save creates a row in a new `artifact_versions` table capturing content, editor, and timestamp
+- [x] Rolling retention: at most `N` versions per artifact where `N` is the server's `artifactRetentionCap` setting (default 50, range 5–500); the oldest is pruned on insert once the cap is hit. The `artifactRetentionCap` setting is added to the F053 server-settings catalog and defaults to 50 for both new and existing servers.
+- [x] `GET /artifacts/:id/versions` returns paginated version metadata (no content) for users with `VIEW_ARTIFACTS`
+- [x] `GET /artifacts/:id/versions/:versionId` returns a specific version's full content
+- [x] `POST /artifacts/:id/versions/:versionId/restore` creates a new version whose content equals the restored version (copy-forward, non-destructive)
+- [x] `POST /artifacts/:id/lock` acquires a soft edit lock; returns a lock token and TTL
+- [x] `DELETE /artifacts/:id/lock` releases the lock; automatic release on TTL expiry
+- [x] WebSocket `artifact:lock_acquired`, `artifact:lock_released`, and `artifact:updated` events broadcast to channel/server subscribers
+- [x] Lock state survives brief WS disconnects via heartbeat; stale locks (editor closed tab, crashed) expire within 60s
+- [x] `ArtifactViewer` gains an **Edit** button gated by `EDIT_ARTIFACTS`; clicking it attempts to acquire the lock and swaps in an editor
+- [x] New `ArtifactEditor` component uses CodeMirror 6 with `plaintext`, `markdown`, and `json` language modes, design-system theme
+- [x] Markdown editor offers a side-by-side preview toggle using the existing `ChatMarkdown` renderer
+- [x] JSON editor highlights syntax errors inline and warns (but does not block) on invalid JSON at save time
+- [x] Explicit **Save** button (also bound to `Cmd/Ctrl+S`); disabled when content is unchanged
+- [x] Dirty indicator on the editor; confirmation modal if the user attempts to close with unsaved changes
+- [x] Viewers in read mode auto-refresh silently when a save event arrives, with a transient "Updated by {editor}" chip
+- [x] Viewers in edit mode who are NOT holding the lock see a disabled editor and a "Boris is editing" presence badge
+- [x] History panel (new `ArtifactHistoryPanel` tab in the viewer) lists versions with editor, timestamp, and a **Restore** action
+- [x] Audit log entry on every save and every restore (per F056 hardening conventions)
+- [x] Rate limit: at most 1 save per artifact per 2 seconds per user (prevents save-button spam without hurting normal use)
+- [x] `html` and `image` artifact types do NOT show an edit button — viewer remains read-only for those types
+- [x] Existing `PUT /artifacts/:id` title/summary/metadata-only updates still work (do not create a new content version if `content` unchanged)
 
 ## Technical Approach
 
