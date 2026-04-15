@@ -29,14 +29,15 @@ Run end-to-end browser tests for key Commune frontend features by coordinating:
 
 Before anything else, verify the dev environment is running:
 
-1. Check gateway is up with the dev bootstrap env var set:
+1. Check gateway is up:
    ```bash
    curl -sf http://localhost:3000/api/v1/health
    ```
-   The gateway must have been started with `DEV_BOOTSTRAP_TOKEN` set in its
-   process env. If it wasn't, restart it with:
+   In local dev the gateway auto-generates `.commune-cli/dev-secret` on
+   first startup and mounts the dev-bootstrap route — no env vars to set.
+   If the file is missing, just (re)start the gateway:
    ```bash
-   DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local pnpm --filter @commune/gateway dev
+   pnpm --filter @commune/gateway dev
    ```
 2. Check web app is up: `curl -sf http://localhost:5173 -o /dev/null`
 3. Call `mcp__claude-in-chrome__tabs_context_mcp` to verify Chrome extension is available
@@ -52,14 +53,13 @@ this skill used to do by hand with 17 curl calls. `commune-cli dev bootstrap`
 is idempotent — safe to run on every invocation of this skill.
 
 ```bash
-export COMMUNE_DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local
 pnpm -s commune-cli dev bootstrap
 ```
 
 **What this does** (8 steps, NDJSON progress on stderr, final envelope on stdout):
 
 1. Health probe against `http://localhost:3000`.
-2. Verifies `COMMUNE_DEV_BOOTSTRAP_TOKEN` is set.
+2. Resolves the dev bootstrap token (flag > env > `.commune-cli/dev-secret` file).
 3. Find-or-create `e2e-agent@test.local` user AND mint a fresh `cmc_*` API
    token in one atomic call (scopes: `messages:send`, `messages:read`,
    `channels:read`, `channels:manage`, `server:manage`, `members:manage`,

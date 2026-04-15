@@ -100,6 +100,15 @@ gateway startup. They still live under `src/modules/` like any other module.
 | -------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `modules/dev/` | `DEV_BOOTSTRAP_TOKEN` | `POST /api/v1/dev/users` — find-or-create pre-verified users (+ optional cmc\_\* API token) for commune-cli |
 
+**Local-dev ergonomics.** `platform/dev-secret.ts` runs once at startup. If
+`DEV_BOOTSTRAP_TOKEN` is unset in non-production, it reads (or generates
+with `crypto.randomBytes(32)` + mode 0600) `.commune-cli/dev-secret` at the
+repo root and populates the env var before `modules/dev/routes.ts`
+evaluates it. This keeps the gateway and commune-cli in sync without
+hand-synchronized shell env vars. In production (`NODE_ENV === "production"`)
+the resolver hard short-circuits and never touches the file — dev routes
+stay unmounted unless an operator explicitly exports the env var.
+
 **Mounting pattern.** These modules are mounted **unconditionally** in the
 main `.route()` chain, positioned BEFORE any broad `/api/v1` catch-alls
 (channels, messages, etc.) so that Hono's prefix precedence keeps their paths

@@ -33,6 +33,7 @@ import { hc } from "hono/client";
 import type { AppType } from "@commune/gateway";
 import { customAlphabet } from "nanoid";
 
+import { DEV_BOOTSTRAP_TOKEN_HINT } from "./dev-secret";
 import { CliError, cliErrorCodeFromStatus } from "./errors";
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -221,8 +222,8 @@ export class CliClient {
       if (!this.devBootstrapToken) {
         throw new CliError({
           code: "E_AUTH",
-          message: "DEV_BOOTSTRAP_TOKEN is not set",
-          hint: "Export DEV_BOOTSTRAP_TOKEN on your gateway AND pass --dev-token or set COMMUNE_DEV_BOOTSTRAP_TOKEN for the CLI.",
+          message: "Dev bootstrap token is not available",
+          hint: DEV_BOOTSTRAP_TOKEN_HINT,
         });
       }
       headers.set("Authorization", `Bearer ${this.devBootstrapToken}`);

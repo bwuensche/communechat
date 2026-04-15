@@ -24,6 +24,7 @@
 import { getClientPasswordHash } from "@commune/utils/password";
 
 import { CliClient, parseResponseBody } from "./client";
+import { DEV_BOOTSTRAP_TOKEN_HINT } from "./dev-secret";
 import { CliError } from "./errors";
 import { writeProgress } from "./output";
 import {
@@ -123,8 +124,8 @@ export async function runBootstrap(
     writeProgress({ step: "2/dev-token", status: "failed" });
     throw new CliError({
       code: "E_AUTH",
-      message: "DEV_BOOTSTRAP_TOKEN is not set",
-      hint: "Export DEV_BOOTSTRAP_TOKEN on the gateway process AND pass --dev-token or set COMMUNE_DEV_BOOTSTRAP_TOKEN for the CLI.",
+      message: "Dev bootstrap token is not available",
+      hint: DEV_BOOTSTRAP_TOKEN_HINT,
     });
   }
   writeProgress({ step: "2/dev-token", status: "ok" });

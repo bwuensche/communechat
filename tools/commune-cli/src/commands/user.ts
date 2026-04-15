@@ -1,13 +1,15 @@
 // `commune-cli user create` — dev-mode user bootstrap.
 //
 // In the MVP this wraps POST /api/v1/dev/users (env-gated on the gateway
-// with DEV_BOOTSTRAP_TOKEN). Public registration is deliberately NOT
-// exposed in MVP — add it in phase 2 as `user register` if someone needs it.
+// via DEV_BOOTSTRAP_TOKEN or the auto-generated `.commune-cli/dev-secret`
+// file). Public registration is deliberately NOT exposed in MVP — add it
+// in phase 2 as `user register` if someone needs it.
 
 import type { Command } from "commander";
 import { getClientPasswordHash } from "@commune/utils/password";
 
 import { emitSuccess, runHandler, withMeta } from "./_helpers";
+import { DEV_BOOTSTRAP_TOKEN_HINT } from "../lib/dev-secret";
 import { CliError } from "../lib/errors";
 import type { CliClient, WithRequestId } from "../lib/client";
 
@@ -73,7 +75,7 @@ export function register(program: Command): void {
   const createCmd = user
     .command("create")
     .description(
-      "Create a pre-verified user via the dev bootstrap endpoint (requires DEV_BOOTSTRAP_TOKEN)",
+      "Create a pre-verified user via the dev bootstrap endpoint (requires a dev bootstrap token — flag, env, or .commune-cli/dev-secret)",
     )
     .requiredOption("--email <email>", "Email address")
     .requiredOption(
@@ -90,10 +92,8 @@ export function register(program: Command): void {
         if (!ctx.devBootstrapToken) {
           throw new CliError({
             code: "E_AUTH",
-            message: "DEV_BOOTSTRAP_TOKEN is required for `user create`",
-            hint:
-              "Export DEV_BOOTSTRAP_TOKEN on your gateway process and either " +
-              "pass --dev-token <value> or set COMMUNE_DEV_BOOTSTRAP_TOKEN.",
+            message: "Dev bootstrap token is required for `user create`",
+            hint: DEV_BOOTSTRAP_TOKEN_HINT,
           });
         }
         if (!opts.email || !opts.username || !opts.password) {
@@ -114,7 +114,7 @@ export function register(program: Command): void {
 
   withMeta(createCmd, {
     summary:
-      "Create a pre-verified dev user (requires DEV_BOOTSTRAP_TOKEN on the gateway)",
+      "Create a pre-verified dev user (requires a dev bootstrap token — flag, env, or .commune-cli/dev-secret)",
     examples: [
       "commune-cli user create --email e2e-agent@test.local --username e2e_agent --password E2eTestPassword123!",
     ],

@@ -8,6 +8,7 @@ import { emitSuccess, runHandler, withMeta } from "./_helpers";
 import { CliError } from "../lib/errors";
 import type { CliClient } from "../lib/client";
 import { runBootstrap, BOOTSTRAP_TOKEN_NAME } from "../lib/bootstrap";
+import { DEV_BOOTSTRAP_TOKEN_HINT } from "../lib/dev-secret";
 import { clearProfile, loadProfile } from "../lib/profile";
 
 interface DevBootstrapOptions {
@@ -41,8 +42,8 @@ export function register(program: Command): void {
         if (!ctx.devBootstrapToken) {
           throw new CliError({
             code: "E_AUTH",
-            message: "DEV_BOOTSTRAP_TOKEN is required for `dev bootstrap`",
-            hint: "Export DEV_BOOTSTRAP_TOKEN on your gateway AND set COMMUNE_DEV_BOOTSTRAP_TOKEN (or pass --dev-token) for the CLI.",
+            message: "Dev bootstrap token is required for `dev bootstrap`",
+            hint: DEV_BOOTSTRAP_TOKEN_HINT,
           });
         }
         const profileName = opts.profile ?? ctx.profile.name ?? "dev";

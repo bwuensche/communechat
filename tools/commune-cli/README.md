@@ -16,18 +16,16 @@ pipe output straight into `jq`.
 ## Quickstart (human)
 
 ```bash
-# 1. Make sure your gateway is running with the dev bootstrap env var set.
-#    (The token value can be anything — use a random string in local dev.)
-export DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local
-pnpm dev  # start the gateway, docker-compose, etc.
+# 1. Start the gateway. On first dev startup it writes
+#    `.commune-cli/dev-secret` (mode 0600, gitignored) and mounts the
+#    env-gated dev routes — no env vars to export.
+pnpm dev  # or: pnpm --filter @commune/gateway dev
 
-# 2. In another shell, tell the CLI what token to use.
-export COMMUNE_DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local
-
-# 3. Provision an entire test environment in one command.
+# 2. Provision an entire test environment in one command.
+#    The CLI reads the dev secret from the same file automatically.
 pnpm commune-cli dev bootstrap
 
-# 4. Inspect the generated profile.
+# 3. Inspect the generated profile.
 cat .commune-cli/profile.json
 
 # 5. Send a message and list the most recent ones.
@@ -39,6 +37,11 @@ pnpm commune-cli message list \
   --channel-id $(jq -r '.profiles.dev.bootstrapChannelId' .commune-cli/profile.json) \
   --limit 5
 ```
+
+> **Escape hatch.** `DEV_BOOTSTRAP_TOKEN` on the gateway and
+> `COMMUNE_DEV_BOOTSTRAP_TOKEN` / `--dev-token` on the CLI still work and
+> take precedence over the file — useful for CI or non-local-dev setups.
+> Precedence: `--dev-token` flag > env var > `.commune-cli/dev-secret`.
 
 ## Quickstart (agent)
 
@@ -104,11 +107,15 @@ startup and warns (but does not fail) if it is missing.
 
 - `COMMUNE_API_URL` — default API URL (default: `http://localhost:3000`)
 - `COMMUNE_TOKEN` — default bearer token for authenticated calls
-- `COMMUNE_DEV_BOOTSTRAP_TOKEN` — dev bootstrap token; required for
-  `dev bootstrap` and `user create`
+- `COMMUNE_DEV_BOOTSTRAP_TOKEN` — dev bootstrap token override for
+  `dev bootstrap` and `user create`. Normally unset in local dev — the
+  gateway writes `.commune-cli/dev-secret` on first startup and the CLI
+  reads it from there automatically.
 
-CLI flags (`--token`, `--url`, `--dev-token`, `--profile`) always win over
-env vars, which win over the profile file.
+Precedence:
+
+- Profile fields (`--token`, `--url`): flag > env var > profile file.
+- Dev bootstrap token (`--dev-token`): flag > env var > `.commune-cli/dev-secret` file.
 
 ## Schema dump
 

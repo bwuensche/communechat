@@ -47,6 +47,7 @@ import { livekitWebhookRoutes } from "./modules/voice/webhook-routes";
 import { webhookManagementRoutes } from "./modules/webhooks/routes"; // F057: Inbound Webhooks
 import { webhookIngestRoutes } from "./modules/webhooks/ingest-routes"; // F057: Webhook ingest
 import { devRoutes } from "./modules/dev/routes"; // Phase 0 commune-cli: env-gated bootstrap endpoint
+import { resolveDevBootstrapSecret } from "./platform/dev-secret";
 import { cleanupOldDeliveries } from "./modules/webhooks/ingest-service"; // F057: Delivery cleanup
 import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
 import { cleanupOrphanedFiles } from "./jobs/cleanup-orphaned-files";
@@ -283,6 +284,14 @@ const app = new Hono()
 
 // Export the app type for hono/client RPC (type-only, never bundled into frontend)
 export type AppType = typeof app;
+
+// Resolve the dev-bootstrap secret (env > .commune-cli/dev-secret file > generated)
+// and populate `process.env.DEV_BOOTSTRAP_TOKEN` so `modules/dev/routes.ts` (which
+// re-reads the env var on every request) can gate on it. Hard no-op in production.
+const devSecret = resolveDevBootstrapSecret(log);
+if (devSecret && !process.env.DEV_BOOTSTRAP_TOKEN) {
+  process.env.DEV_BOOTSTRAP_TOKEN = devSecret.value;
+}
 
 if (process.env.DEV_BOOTSTRAP_TOKEN) {
   log.info("Dev bootstrap routes active (DEV_BOOTSTRAP_TOKEN is set)");

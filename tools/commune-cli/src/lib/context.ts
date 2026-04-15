@@ -6,7 +6,9 @@
 // never have to wire up profile resolution themselves.
 
 import { CliClient } from "./client";
+import { readDevSecretFile } from "./dev-secret";
 import {
+  getProfileLocation,
   resolveProfile,
   type ResolvedProfile,
   type ResolveOptions,
@@ -41,8 +43,21 @@ export async function buildContext(
   };
 
   const profile = await resolveProfile(resolveOpts);
-  const devBootstrapToken =
+
+  // Dev bootstrap token precedence: flag > env > .commune-cli/dev-secret file.
+  // The file is written by the gateway on first dev startup (see
+  // apps/gateway/src/platform/dev-secret.ts) so a fresh checkout needs no
+  // hand-synchronized env vars — just run `pnpm dev` then bootstrap.
+  let devBootstrapToken =
     flags.devToken ?? process.env.COMMUNE_DEV_BOOTSTRAP_TOKEN;
+  if (!devBootstrapToken) {
+    try {
+      devBootstrapToken = readDevSecretFile(getProfileLocation().dir);
+    } catch {
+      // Ignore — findRepoRoot or a read error is non-fatal here; callers
+      // still get the normal "missing token" error from downstream code.
+    }
+  }
 
   const client = new CliClient({
     apiUrl: profile.apiUrl,

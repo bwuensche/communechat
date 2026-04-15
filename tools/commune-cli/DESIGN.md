@@ -179,9 +179,11 @@ consolidation.
 Resolve every runtime decision (URL, bearer, profile) through one pipeline with
 a fixed precedence, from highest to lowest:
 
-1. Explicit CLI flag (`--token`, `--url`, `--profile`)
+1. Explicit CLI flag (`--token`, `--url`, `--profile`, `--dev-token`)
 2. Environment variable (`COMMUNE_TOKEN`, `COMMUNE_API_URL`, `COMMUNE_DEV_BOOTSTRAP_TOKEN`)
-3. Active profile entry in `.commune-cli/profile.json`
+3. File on disk:
+   - Active profile entry in `.commune-cli/profile.json` (for token/url)
+   - `.commune-cli/dev-secret` file written by the gateway on first dev startup (for dev bootstrap token)
 4. Hard-coded default (`http://localhost:3000`)
 
 Never let a command invent its own lookup path. Everything routes through
