@@ -130,7 +130,7 @@ end-to-end grounded verification on a live `:3100` gateway. All in `5a21c11`.
 - [x] `pnpm commune-cli …` banner broke `jq` pipes — documented `pnpm -s …` everywhere
 - [x] `auth whoami` envelope had double-nested `data.data` — unwrap gateway wrapper
 - [x] `message list` returned empty — extract `.messages` from `{messages,
-    hasMore, firstUnreadMessageId}` response
+  hasMore, firstUnreadMessageId}` response
 - [x] `status` advertised `exitCodes: [0, 8]` but always exited 0 — narrowed to `[0]`
 - [x] 31 FP security-plugin lint warnings — per-package eslint override for
       `tools/commune-cli/**`
@@ -146,8 +146,17 @@ end-to-end grounded verification on a live `:3100` gateway. All in `5a21c11`.
 
 ### Remaining phase 2 polish
 
-- [ ] ⬜️ `code-simplifier` pass on the CLI package (never ran in Phase 2;
-      optional, not blocking)
+- [x] `code-simplifier` pass on the CLI package — partial in `40a2b87`
+      (file.ts / server.ts / auth.ts / dev.ts / bootstrap.ts / token.ts
+      via shared `lib/client.ts` helpers). Follow-up audit of `message.ts`,
+      `status.ts`, `channel.ts`, `user.ts` found no hand-rolled helpers to
+      lift — they already use `ctx.client.raw()` idiomatically.
+- [x] Unit-test coverage for every command file — `message.test.ts`,
+      `status.test.ts`, `channel.test.ts`, `user.test.ts` added alongside
+      a small handler-extraction refactor that mirrors the `file.ts` pure-
+      function + `register()` split. `WithRequestId<T>` lifted from
+      `file.ts` into `lib/client.ts` as a shared export. Baseline: 74
+      passing unit tests (was 56), 19 leaf commands unchanged.
 
 ---
 

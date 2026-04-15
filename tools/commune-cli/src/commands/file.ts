@@ -23,7 +23,7 @@ import type { Command } from "commander";
 
 import { emitSuccess, runHandler, withMeta } from "./_helpers";
 import { CliError } from "../lib/errors";
-import type { CliClient } from "../lib/client";
+import type { CliClient, WithRequestId } from "../lib/client";
 import {
   cliErrorFromResponse,
   parseResponseBody,
@@ -58,13 +58,6 @@ interface AttachmentLike {
   size: number;
   contentType: string;
   url: string;
-}
-
-// All handler results carry a request id alongside the payload. Callers
-// either forward it into `emitSuccess()` or drop it.
-interface WithRequestId<T> {
-  data: T;
-  requestId: string;
 }
 
 type UploadResult = WithRequestId<{ file: AttachmentLike }>;

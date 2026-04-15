@@ -3,6 +3,7 @@
 import type { Command } from "commander";
 import { emitSuccess, runHandler, withMeta } from "./_helpers";
 import { CliError } from "../lib/errors";
+import type { CliClient, WithRequestId } from "../lib/client";
 
 interface ChannelCreateOptions {
   serverId?: string;
@@ -11,6 +12,42 @@ interface ChannelCreateOptions {
   categoryId?: string;
   topic?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Handler (exported for unit tests; register() wires it to commander)
+// ---------------------------------------------------------------------------
+
+export async function createChannel(
+  client: CliClient,
+  opts: {
+    serverId: string;
+    name: string;
+    type: "text" | "voice";
+    categoryId?: string;
+    topic?: string;
+  },
+): Promise<WithRequestId<unknown>> {
+  const body: Record<string, unknown> = {
+    name: opts.name,
+    type: opts.type,
+  };
+  if (opts.categoryId) body.categoryId = opts.categoryId;
+  if (opts.topic) body.topic = opts.topic;
+
+  const res = await client.raw<unknown>(
+    `/api/v1/servers/${encodeURIComponent(opts.serverId)}/channels`,
+    {
+      method: "POST",
+      body: JSON.stringify(body),
+      headers: { "content-type": "application/json" },
+    },
+  );
+  return { data: res.data, requestId: res.requestId };
+}
+
+// ---------------------------------------------------------------------------
+// Commander wiring
+// ---------------------------------------------------------------------------
 
 export function register(program: Command): void {
   const channel = program
@@ -37,28 +74,21 @@ export function register(program: Command): void {
             message: "--server-id and --name are required",
           });
         }
-        if (opts.type && !["text", "voice"].includes(opts.type)) {
+        const type = opts.type ?? "text";
+        if (type !== "text" && type !== "voice") {
           throw new CliError({
             code: "E_USAGE",
             message: "--type must be `text` or `voice`",
           });
         }
-        const body: Record<string, unknown> = {
+        const result = await createChannel(ctx.client, {
+          serverId: opts.serverId,
           name: opts.name,
-          type: opts.type ?? "text",
-        };
-        if (opts.categoryId) body.categoryId = opts.categoryId;
-        if (opts.topic) body.topic = opts.topic;
-
-        const res = await ctx.client.raw<unknown>(
-          `/api/v1/servers/${encodeURIComponent(opts.serverId)}/channels`,
-          {
-            method: "POST",
-            body: JSON.stringify(body),
-            headers: { "content-type": "application/json" },
-          },
-        );
-        emitSuccess(res.data, { requestId: res.requestId });
+          type,
+          ...(opts.categoryId ? { categoryId: opts.categoryId } : {}),
+          ...(opts.topic ? { topic: opts.topic } : {}),
+        });
+        emitSuccess(result.data, { requestId: result.requestId });
       }),
     );
 

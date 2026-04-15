@@ -4,6 +4,7 @@ import type { Command } from "commander";
 import { emitSuccess, runHandler, withMeta } from "./_helpers";
 import { writeStream } from "../lib/output";
 import { CliError } from "../lib/errors";
+import type { CliClient, WithRequestId } from "../lib/client";
 
 interface MessageSendOptions {
   channelId?: string;
@@ -16,6 +17,54 @@ interface MessageListOptions {
   limit?: string;
   before?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Handlers (exported for unit tests; register() wires them to commander)
+// ---------------------------------------------------------------------------
+
+export async function sendMessage(
+  client: CliClient,
+  opts: { channelId: string; content: string; nonce?: string },
+): Promise<WithRequestId<unknown>> {
+  const body: Record<string, unknown> = { content: opts.content };
+  if (opts.nonce) body.nonce = opts.nonce;
+  const res = await client.raw<unknown>(
+    `/api/v1/channels/${encodeURIComponent(opts.channelId)}/messages`,
+    {
+      method: "POST",
+      body: JSON.stringify(body),
+      headers: { "content-type": "application/json" },
+    },
+  );
+  return { data: res.data, requestId: res.requestId };
+}
+
+export async function listMessages(
+  client: CliClient,
+  opts: { channelId: string; limit: number; before?: string },
+): Promise<WithRequestId<{ items: unknown[] }>> {
+  const params = new URLSearchParams({ limit: String(opts.limit) });
+  if (opts.before) params.set("before", opts.before);
+  const res = await client.raw<unknown>(
+    `/api/v1/channels/${encodeURIComponent(opts.channelId)}/messages?${params.toString()}`,
+  );
+
+  // The gateway returns `{ messages: [...], hasMore, firstUnreadMessageId }`
+  // — not a bare array. Extract `messages` and be defensive against the
+  // legacy bare-array shape.
+  let items: unknown[] = [];
+  if (Array.isArray(res.data)) {
+    items = res.data;
+  } else if (res.data && typeof res.data === "object") {
+    const maybe = (res.data as { messages?: unknown }).messages;
+    if (Array.isArray(maybe)) items = maybe;
+  }
+  return { data: { items }, requestId: res.requestId };
+}
+
+// ---------------------------------------------------------------------------
+// Commander wiring
+// ---------------------------------------------------------------------------
 
 export function register(program: Command): void {
   const message = program
@@ -36,17 +85,12 @@ export function register(program: Command): void {
             message: "--channel-id and --content are required",
           });
         }
-        const body: Record<string, unknown> = { content: opts.content };
-        if (opts.nonce) body.nonce = opts.nonce;
-        const res = await ctx.client.raw<unknown>(
-          `/api/v1/channels/${encodeURIComponent(opts.channelId)}/messages`,
-          {
-            method: "POST",
-            body: JSON.stringify(body),
-            headers: { "content-type": "application/json" },
-          },
-        );
-        emitSuccess(res.data, { requestId: res.requestId });
+        const result = await sendMessage(ctx.client, {
+          channelId: opts.channelId,
+          content: opts.content,
+          ...(opts.nonce ? { nonce: opts.nonce } : {}),
+        });
+        emitSuccess(result.data, { requestId: result.requestId });
       }),
     );
 
@@ -80,23 +124,12 @@ export function register(program: Command): void {
             message: "--limit must be a positive integer",
           });
         }
-        const params = new URLSearchParams({ limit: String(limit) });
-        if (opts.before) params.set("before", opts.before);
-        const res = await ctx.client.raw<unknown>(
-          `/api/v1/channels/${encodeURIComponent(opts.channelId)}/messages?${params.toString()}`,
-        );
-
-        // The gateway returns `{ messages: [...], hasMore, firstUnreadMessageId }`
-        // — not a bare array. Extract `messages` and stream them as NDJSON.
-        // Be defensive against legacy array responses too.
-        let items: unknown[] = [];
-        if (Array.isArray(res.data)) {
-          items = res.data;
-        } else if (res.data && typeof res.data === "object") {
-          const maybe = (res.data as { messages?: unknown }).messages;
-          if (Array.isArray(maybe)) items = maybe;
-        }
-        writeStream(items, { requestId: res.requestId });
+        const result = await listMessages(ctx.client, {
+          channelId: opts.channelId,
+          limit,
+          ...(opts.before ? { before: opts.before } : {}),
+        });
+        writeStream(result.data.items, { requestId: result.requestId });
       }),
     );
 

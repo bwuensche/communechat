@@ -7,7 +7,7 @@ description: Drive the Commune gateway (create users, mint tokens, send messages
 
 Task-oriented recipes for using `commune-cli` to script Commune operations.
 
-**Before anything else:** run `pnpm commune-cli schema --json` once per session
+**Before anything else:** run `pnpm -s commune-cli schema --json` once per session
 to get the full machine-readable command catalog. This file only documents the
 common recipes — the schema dump is the authoritative reference.
 
@@ -62,7 +62,7 @@ The killer command. One invocation replaces the old 17-curl sequence from
 the `frontend-test` skill.
 
 ```bash
-pnpm commune-cli dev bootstrap
+pnpm -s commune-cli dev bootstrap
 ```
 
 What it does (idempotent — safe to re-run):
@@ -84,7 +84,7 @@ Re-running a provisioned env: every step should report `skipped` on stderr
 and the final envelope is `ok: true`. If you want to tear down and recreate:
 
 ```bash
-pnpm commune-cli dev bootstrap --fresh
+pnpm -s commune-cli dev bootstrap --fresh
 ```
 
 **Expected success envelope:**
@@ -113,7 +113,7 @@ the bootstrap channel id:
 
 ```bash
 CHANNEL=$(jq -r '.profiles.dev.bootstrapChannelId' .commune-cli/profile.json)
-pnpm commune-cli message send --channel-id "$CHANNEL" --content 'hello from CLI'
+pnpm -s commune-cli message send --channel-id "$CHANNEL" --content 'hello from CLI'
 ```
 
 **Expected:** `{"ok": true, "data": {"messageId": "msg_…", "createdAt": "…"}, …}`
@@ -126,7 +126,7 @@ Once you have a valid session (either via `dev bootstrap` or `auth login`),
 create a new API token scoped to the operations the target agent needs:
 
 ```bash
-pnpm commune-cli token create \
+pnpm -s commune-cli token create \
   --name my-new-agent \
   --scopes 'messages:send,messages:read,channels:read' \
   --expires-days 30
@@ -139,8 +139,8 @@ stores only the hash and there is no way to recover it later.
 List and revoke existing tokens:
 
 ```bash
-pnpm commune-cli token list
-pnpm commune-cli token revoke <tokenId>
+pnpm -s commune-cli token list
+pnpm -s commune-cli token revoke <tokenId>
 ```
 
 ## Recipe 4 — List recent messages in a channel
@@ -149,7 +149,7 @@ Streams NDJSON, one envelope per message, terminating with a `done` envelope.
 Perfect for piping into `jq`:
 
 ```bash
-pnpm commune-cli message list --channel-id "$CHANNEL" --limit 10 \
+pnpm -s commune-cli message list --channel-id "$CHANNEL" --limit 10 \
   | jq -r 'select(.done | not) | .data.content'
 ```
 
@@ -159,7 +159,7 @@ envelope's `count` field tells you how many items were streamed.
 ## Recipe 5 — Tear down and reset
 
 ```bash
-pnpm commune-cli dev reset
+pnpm -s commune-cli dev reset
 ```
 
 Deletes the bootstrap server (cascades channels + messages), revokes
@@ -217,8 +217,8 @@ pnpm -s commune-cli file delete "$FID" --yes
 Two commands useful at the start of any agent workflow:
 
 ```bash
-pnpm commune-cli status        # gateway reachable + current auth summary
-pnpm commune-cli auth whoami   # current user (requires valid token)
+pnpm -s commune-cli status        # gateway reachable + current auth summary
+pnpm -s commune-cli auth whoami   # current user (requires valid token)
 ```
 
 `status` works without a token; `auth whoami` does not.
@@ -228,7 +228,7 @@ pnpm commune-cli auth whoami   # current user (requires valid token)
 The recipes above cover ~90% of day-to-day use. For anything else, lean on:
 
 ```bash
-pnpm commune-cli schema --json
+pnpm -s commune-cli schema --json
 ```
 
 That catalog lists every command, its flags, argument types, success sample,

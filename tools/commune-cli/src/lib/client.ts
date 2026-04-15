@@ -79,6 +79,17 @@ export interface RawResponse<T = unknown> {
 }
 
 /**
+ * The envelope pure command-handler functions return to their commander
+ * wrappers: the parsed payload plus the request id, for logging
+ * correlation. Used by the `./commands/*` pure helpers that file.ts
+ * pioneered and message/status/channel/user now follow.
+ */
+export interface WithRequestId<T> {
+  data: T;
+  requestId: string;
+}
+
+/**
  * The CliClient is the one-and-only HTTP surface for the rest of the CLI.
  * It wraps hc<AppType>() and exposes a `raw()` escape hatch.
  */

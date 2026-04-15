@@ -9,6 +9,7 @@ import { getClientPasswordHash } from "@commune/utils/password";
 
 import { emitSuccess, runHandler, withMeta } from "./_helpers";
 import { CliError } from "../lib/errors";
+import type { CliClient, WithRequestId } from "../lib/client";
 
 interface UserCreateOptions {
   email?: string;
@@ -16,6 +17,55 @@ interface UserCreateOptions {
   password?: string;
   displayName?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Handler (exported for unit tests; register() wires it to commander)
+// ---------------------------------------------------------------------------
+
+export async function createDevUser(
+  client: CliClient,
+  opts: {
+    email: string;
+    username: string;
+    /** Already SHA-256 hashed. register() runs getClientPasswordHash. */
+    passwordHash: string;
+    displayName?: string;
+  },
+): Promise<WithRequestId<unknown>> {
+  const body: Record<string, unknown> = {
+    email: opts.email,
+    username: opts.username,
+    password: opts.passwordHash,
+  };
+  if (opts.displayName) body.displayName = opts.displayName;
+
+  try {
+    const res = await client.raw<unknown>("/api/v1/dev/users", {
+      method: "POST",
+      body: JSON.stringify(body),
+      headers: { "content-type": "application/json" },
+      useDevBootstrapToken: true,
+    });
+    return { data: res.data, requestId: res.requestId };
+  } catch (err) {
+    // CONFLICT is not a hard failure for idempotent callers — surface the
+    // error but include a clearer hint. The `dev bootstrap` state machine
+    // catches E_CONFLICT explicitly and proceeds.
+    if (err instanceof CliError && err.code === "E_CONFLICT") {
+      throw new CliError({
+        code: "E_CONFLICT",
+        message: err.message,
+        hint: "A user with that email or username already exists. Use `commune-cli auth login` to reuse it.",
+        ...(err.requestId ? { requestId: err.requestId } : {}),
+      });
+    }
+    throw err;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Commander wiring
+// ---------------------------------------------------------------------------
 
 export function register(program: Command): void {
   const user = program.command("user").description("Create and inspect users");
@@ -46,36 +96,19 @@ export function register(program: Command): void {
               "pass --dev-token <value> or set COMMUNE_DEV_BOOTSTRAP_TOKEN.",
           });
         }
-        const body: Record<string, unknown> = {
+        if (!opts.email || !opts.username || !opts.password) {
+          throw new CliError({
+            code: "E_USAGE",
+            message: "--email, --username, and --password are required",
+          });
+        }
+        const result = await createDevUser(ctx.client, {
           email: opts.email,
           username: opts.username,
-          password: getClientPasswordHash(opts.password ?? ""),
-        };
-        if (opts.displayName) body.displayName = opts.displayName;
-
-        try {
-          const res = await ctx.client.raw<unknown>("/api/v1/dev/users", {
-            method: "POST",
-            body: JSON.stringify(body),
-            headers: { "content-type": "application/json" },
-            useDevBootstrapToken: true,
-          });
-          emitSuccess(res.data, { requestId: res.requestId });
-        } catch (err) {
-          // CONFLICT is not a hard failure for idempotent callers — surface
-          // the error but include a clearer hint. We re-throw so the exit
-          // code is still 6; the `dev bootstrap` state machine catches it
-          // explicitly and proceeds.
-          if (err instanceof CliError && err.code === "E_CONFLICT") {
-            throw new CliError({
-              code: "E_CONFLICT",
-              message: err.message,
-              hint: "A user with that email or username already exists. Use `commune-cli auth login` to reuse it.",
-              requestId: err.requestId,
-            });
-          }
-          throw err;
-        }
+          passwordHash: getClientPasswordHash(opts.password),
+          ...(opts.displayName ? { displayName: opts.displayName } : {}),
+        });
+        emitSuccess(result.data, { requestId: result.requestId });
       }),
     );
 
