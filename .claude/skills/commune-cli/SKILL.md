@@ -13,20 +13,23 @@ common recipes — the schema dump is the authoritative reference.
 
 ## One-time setup
 
-Start the gateway with the dev-bootstrap env var set so the `/api/v1/dev/users`
-route is mounted:
-
 ```bash
 docker-compose up -d
-DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local pnpm --filter @commune/gateway dev
+pnpm --filter @commune/gateway dev   # or `pnpm dev`
 ```
 
-Then in another shell, export the matching token so the CLI can reach the
-bootstrap endpoint:
+On first startup in dev mode the gateway generates
+`.commune-cli/dev-secret` (mode 0600, gitignored) and mounts the
+`/api/v1/dev/users` route. The CLI reads the same file automatically, so
+there's nothing to export in your shell.
 
-```bash
-export COMMUNE_DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local
-```
+**Escape hatch:** `DEV_BOOTSTRAP_TOKEN` on the gateway and
+`COMMUNE_DEV_BOOTSTRAP_TOKEN` / `--dev-token` on the CLI still work and
+take precedence over the file — useful for CI or for explicit
+non-local-dev setups.
+
+Precedence for the dev bootstrap token: `--dev-token` flag > env var >
+`.commune-cli/dev-secret` file.
 
 The CLI reads profiles from `.commune-cli/profile.json` at the repo root
 (gitignored). Profile precedence for every command: `--token/--url` flag > env
@@ -68,7 +71,7 @@ pnpm -s commune-cli dev bootstrap
 What it does (idempotent — safe to re-run):
 
 1. Probes `GET /health`.
-2. Reads `COMMUNE_DEV_BOOTSTRAP_TOKEN`.
+2. Resolves the dev bootstrap token via `--dev-token` > `COMMUNE_DEV_BOOTSTRAP_TOKEN` > `.commune-cli/dev-secret`.
 3. Creates `e2e-agent@test.local` (pre-verified) via `/api/v1/dev/users`.
 4. Creates `e2e-human@test.local` (pre-verified).
 5. Logs in as e2e-agent.
@@ -103,7 +106,7 @@ pnpm -s commune-cli dev bootstrap --fresh
 
 Failure modes you should handle:
 
-- Exit `4` → missing/wrong `COMMUNE_DEV_BOOTSTRAP_TOKEN`. Hint will tell you.
+- Exit `4` → no dev bootstrap token resolvable (flag, env, or `.commune-cli/dev-secret` file). Hint will tell you — usually means the gateway isn't running.
 - Exit `8` → gateway not running. Start it, retry.
 
 ## Recipe 2 — Send a message as e2e-agent
@@ -249,8 +252,11 @@ file against the CLI maintainer.
   we rely on the profile's cached value. If you deleted the profile but not
   the token, run `dev bootstrap --fresh` to revoke + recreate.
 - **`user create` is dev-only in MVP.** It wraps `/api/v1/dev/users` and
-  requires `COMMUNE_DEV_BOOTSTRAP_TOKEN`. Normal public registration is not
-  exposed by the CLI; use the web app for that.
+  requires a dev bootstrap token — resolved in order from `--dev-token`,
+  `COMMUNE_DEV_BOOTSTRAP_TOKEN`, or `.commune-cli/dev-secret`. In local dev
+  the file is auto-generated when you run `pnpm dev` so you normally never
+  see this error. Normal public registration is not exposed by the CLI;
+  use the web app for that.
 - **`server create` uses multipart/form-data** to match the gateway contract,
   so it cannot be driven purely from stdin. Pass `--name` / `--description`
   as flags.

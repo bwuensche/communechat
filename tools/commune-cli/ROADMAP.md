@@ -130,7 +130,7 @@ end-to-end grounded verification on a live `:3100` gateway. All in `5a21c11`.
 - [x] `pnpm commune-cli …` banner broke `jq` pipes — documented `pnpm -s …` everywhere
 - [x] `auth whoami` envelope had double-nested `data.data` — unwrap gateway wrapper
 - [x] `message list` returned empty — extract `.messages` from `{messages,
-  hasMore, firstUnreadMessageId}` response
+hasMore, firstUnreadMessageId}` response
 - [x] `status` advertised `exitCodes: [0, 8]` but always exited 0 — narrowed to `[0]`
 - [x] 31 FP security-plugin lint warnings — per-package eslint override for
       `tools/commune-cli/**`
@@ -157,6 +157,85 @@ end-to-end grounded verification on a live `:3100` gateway. All in `5a21c11`.
       function + `register()` split. `WithRequestId<T>` lifted from
       `file.ts` into `lib/client.ts` as a shared export. Baseline: 74
       passing unit tests (was 56), 19 leaf commands unchanged.
+
+---
+
+## Phase 2.5 — Dev-secret auto-discovery ✅
+
+Shipped by a parallel agent alongside the phase 2 polish work. Removes the
+biggest remaining onboarding papercut: manual `DEV_BOOTSTRAP_TOKEN` /
+`COMMUNE_DEV_BOOTSTRAP_TOKEN` env var synchronization between the gateway
+and the CLI shell.
+
+### Gateway side — `apps/gateway/src/platform/dev-secret.ts`
+
+- [x] `resolveDevBootstrapSecret(logger, opts?)` runs once at gateway startup
+      from `apps/gateway/src/index.ts` and populates `process.env.DEV_BOOTSTRAP_TOKEN`
+      before `modules/dev/routes.ts` evaluates it
+- [x] Resolution precedence: `NODE_ENV === "production"` → `undefined` (hard
+      short-circuit, never touches disk) → `DEV_BOOTSTRAP_TOKEN` env var if
+      set → `.commune-cli/dev-secret` file if present and ≥16 bytes → generate
+      256 bits via `crypto.randomBytes(32).toString("base64url")` and persist
+- [x] Atomic write: `<file>.<pid>.<ts>.tmp` → `renameSync` so partial writes
+      never leave a corrupt file
+- [x] Mode 0600 on the file, 0700 on the parent directory
+- [x] `findRepoRoot()` walks up from `import.meta.url` looking for
+      `pnpm-workspace.yaml` — deterministic across turbo, bun-direct, and
+      docker bind-mount launch paths, not `process.cwd()`-dependent
+- [x] 6 unit tests covering production short-circuit, env precedence, existing-file
+      read, generation + atomic write, regeneration on short file, reuse
+- [x] `apps/gateway/CLAUDE.md` → "Env-Gated Modules" section documents the
+      mechanism end-to-end
+
+### CLI side — `tools/commune-cli/src/lib/dev-secret.ts`
+
+- [x] `readDevSecretFile(profileDir)` — read-only accessor returning `string |
+    undefined`, never creates the file
+- [x] `DEV_BOOTSTRAP_TOKEN_HINT` constant — single source of truth for the
+      error message shown when no token can be resolved, wired into
+      `commands/dev.ts`, `commands/user.ts`, `lib/bootstrap.ts`
+- [x] `buildContext()` in `lib/context.ts` consults the file lazily per CLI
+      invocation — precedence `--dev-token` > `COMMUNE_DEV_BOOTSTRAP_TOKEN`
+      env > `.commune-cli/dev-secret` file > `undefined`
+- [x] 4 unit tests: ENOENT, valid-file-with-newline, too-short, empty
+
+### Practical impact
+
+The CLI's "one-time setup" block collapses from:
+
+```bash
+DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local pnpm --filter @commune/gateway dev
+export COMMUNE_DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local
+pnpm -s commune-cli dev bootstrap
+```
+
+to:
+
+```bash
+pnpm dev                         # gateway auto-writes .commune-cli/dev-secret
+pnpm -s commune-cli dev bootstrap
+```
+
+Override paths still work — `--dev-token <value>` and
+`COMMUNE_DEV_BOOTSTRAP_TOKEN` env var still win, matching the gateway side's
+precedence so CI and remote-gateway workflows are unchanged.
+
+### Security invariants preserved
+
+- Production short-circuits untouched (`NODE_ENV === "production"` → no file,
+  dev routes unmounted unless operator explicitly exports the env var)
+- Constant-time bearer comparison in `modules/dev/routes.ts::isAuthorized` is
+  unchanged — the file is just a bearer-value source, not a new auth path
+- CSRF exemption still at exact-path `/api/v1/dev/users` (phase 2 H-001 fix)
+- `.commune-cli/` remains in both `.gitignore` and `.dockerignore`
+
+### Docs refresh (Step 0 of the next-steps plan)
+
+- [x] `ROADMAP.md` — this section
+- [x] `.claude/skills/commune-cli/SKILL.md` — drop the manual env-var export
+      from "One-time setup", add a zero-env quickstart, refresh "Gotchas"
+- [x] `tools/commune-cli/CLAUDE.md` — add `lib/dev-secret.ts` to the module
+      map, update the integration-test recipe to reflect the new default
 
 ---
 

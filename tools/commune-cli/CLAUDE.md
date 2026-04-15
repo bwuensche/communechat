@@ -34,6 +34,7 @@ tools/commune-cli/
 │   │   ├── bootstrap.ts   # `dev bootstrap` state machine
 │   │   ├── schema.ts      # walks the commander tree → JSON catalog
 │   │   ├── context.ts     # per-invocation CommandContext
+│   │   ├── dev-secret.ts  # read-only accessor for .commune-cli/dev-secret (gateway-generated)
 │   │   └── version.ts     # CLI_VERSION string
 │   ├── commands/
 │   │   ├── _helpers.ts    # runHandler(), emitSuccess(), withMeta()
@@ -117,14 +118,15 @@ These are non-negotiable. If a PR breaks any of them, it is wrong:
   by pointing it at a temp directory via `createTempProfileLocation()`.
 - **Integration**: the suite in `__integration__/bootstrap.test.ts` uses
   `it.skipIf(!process.env.COMMUNE_INTEGRATION)` so normal `pnpm test` skips
-  it. Run with:
+  it. Run with a live gateway started in dev mode (`pnpm --filter @commune/gateway dev`
+  — the gateway auto-generates `.commune-cli/dev-secret` on first startup and
+  the CLI reads from the same file):
   ```bash
-  COMMUNE_INTEGRATION=1 \
-  COMMUNE_DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local \
-    pnpm --filter @commune/cli test:integration
+  COMMUNE_INTEGRATION=1 pnpm --filter @commune/cli test:integration
   ```
-  You need a live gateway with `DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local`
-  exported in its environment.
+  If you want to force a fixed value, set both `DEV_BOOTSTRAP_TOKEN` on the
+  gateway process and `COMMUNE_DEV_BOOTSTRAP_TOKEN` in the test shell — env
+  beats file for both sides.
 
 ## Schema walker: what to do when it throws
 
