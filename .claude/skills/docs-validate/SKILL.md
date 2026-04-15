@@ -7,46 +7,46 @@ Validate the documentation system's integrity by checking for broken links, orph
 
 ## Execution Steps
 
-0. **Run the validation script first** (if available):
+1. **Run the validation script**:
    - Run `npx tsx scripts/docs-validate.ts` to get structured JSON output
-   - The script checks: broken links, orphaned docs, BACKLOG/spec status sync, and line count drift in index files
-   - Use the JSON findings as the foundation for your report
-   - Add context-aware suggestions and additional checks that the script cannot perform
+   - The script covers: broken links, orphaned docs, BACKLOG/spec status sync, and line count drift in index files
+   - Use the JSON findings as the sole foundation for your report
+   - If the script fails, fall back to manual scanning (steps 2–5 below)
 
-1. **Build documentation link graph** (supplement script findings):
+2. **[Script fallback only] Build documentation link graph**:
    - Scan all `.md` files in `docs/`, root level
    - Extract all markdown links `[text](path)`
    - Build graph of which docs link to which
 
-2. **Find broken links**:
+3. **[Script fallback only] Find broken links**:
    - Check each link target exists
    - Flag relative links that resolve to non-existent files
    - Note any external links (don't validate, just note)
 
-3. **Find orphaned documents**:
+4. **[Script fallback only] Find orphaned documents**:
    - Identify docs not linked from any other doc
    - Exception: INDEX files and templates are OK to be orphaned
    - Prioritize: orphaned feature specs or concept docs need attention
 
-4. **Check BACKLOG.md sync**:
+5. **[Script fallback only] Check BACKLOG.md sync**:
    - For each feature in BACKLOG.md, check if corresponding `docs/features/fXXX-*.md` exists
    - Compare status between BACKLOG and feature spec
    - Flag mismatches (e.g., BACKLOG says Done but spec says Ready)
 
-5. **Check WHATS_NEW.md coverage**:
-   - Look at recent commits for feature completions
+6. **[Always manual] Check WHATS_NEW.md coverage**:
+   - The script does NOT check this — always do it manually
+   - Look at recent commits for feature completions (`git log --oneline -20`)
    - Check if corresponding WHATS_NEW.md entries exist
    - Flag missing entries for significant changes
 
-6. **Generate validation report**:
+7. **Generate validation report**:
 
 ```markdown
 ## Documentation Validation Report
 
 ### Summary
 
-- Total docs scanned: [count]
-- Issues found: [X errors, Y warnings]
+- Issues found: [X errors, Y warnings, Z info]
 
 ### Errors (must fix)
 
@@ -54,10 +54,7 @@ Validate the documentation system's integrity by checking for broken links, orph
    Link: `[EVENT_FLOW.md](EVENT_FLOW.md)`
    File does not exist
 
-2. **Missing Feature Spec**
-   BACKLOG.md lists F011 (Threads) but no `docs/features/f011-*.md` exists
-
-3. **Status Mismatch**
+2. **Status Mismatch**
    - BACKLOG.md: F004 = Done
    - docs/features/f004-\*.md: Status = Ready
      Action: Update feature spec status
@@ -72,19 +69,10 @@ Validate the documentation system's integrity by checking for broken links, orph
    Commit `abc123` completed F010 but no WHATS_NEW.md entry found
    Suggestion: Add entry for Message Search feature
 
-### Sync Status
+### Info (low priority)
 
-| Feature | BACKLOG Status | Spec Status | Spec Exists    |
-| ------- | -------------- | ----------- | -------------- |
-| F001    | Done           | Done        | Yes            |
-| F004    | Done           | Ready       | Yes (MISMATCH) |
-| F011    | Draft          | -           | No             |
-
-### Link Graph Health
-
-- Docs with no outgoing links: [count]
-- Docs with no incoming links: [count]
-- Most connected doc: [name] ([count] links)
+1. **Missing Sub-ID Spec**: F021a–g have no individual spec files
+   Parent spec `docs/features/f021-*.md` covers these — OK to leave
 
 ### Recommendations
 
@@ -93,18 +81,19 @@ Validate the documentation system's integrity by checking for broken links, orph
 3. [Optional improvement]
 ```
 
-7. **Token efficiency**: Output should be ~300-450 tokens. Focus on issues, not healthy docs.
+8. **Token efficiency**: Output should be ~400-600 tokens. Focus on issues, skip healthy docs.
 
 ## Validation Rules
 
-| Check             | Severity | Condition                                            |
-| ----------------- | -------- | ---------------------------------------------------- |
-| Broken link       | Error    | Link target doesn't exist                            |
-| Missing spec      | Error    | Feature in BACKLOG but no spec file                  |
-| Status mismatch   | Error    | BACKLOG and spec status disagree                     |
-| Orphaned doc      | Warning  | Doc has no incoming links (except templates/indexes) |
-| Missing WHATS_NEW | Warning  | Recent feature completion without entry              |
-| Empty section     | Info     | Doc section with only placeholder text               |
+| Check             | Severity | Condition                                                   |
+| ----------------- | -------- | ----------------------------------------------------------- |
+| Broken link       | Error    | Link target doesn't exist                                   |
+| Status mismatch   | Error    | BACKLOG and spec status disagree                            |
+| Orphaned doc      | Warning  | Doc has no incoming links (except templates/indexes/plans)  |
+| Line count drift  | Warning  | Index file line count is >20% off from actual file length   |
+| Missing WHATS_NEW | Warning  | Recent feature completion without entry                     |
+| Missing spec      | Info     | Feature ID in BACKLOG but no spec file (normal for sub-IDs) |
+| Empty section     | Info     | Doc section with only placeholder text                      |
 
 ## Notes
 
