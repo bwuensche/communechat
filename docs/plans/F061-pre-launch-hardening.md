@@ -9,7 +9,7 @@ Six-item hardening pass across the Commune gateway, web client, and OpenClaw Com
 ## Prerequisites
 
 - [ ] Read feature spec: [docs/features/f061-pre-launch-hardening.md](../features/f061-pre-launch-hardening.md)
-- [ ] Read relevant architecture: [docs/architecture/components/backend.md](../architecture/components/backend.md), [docs/architecture/components/web.md](../architecture/components/web.md)
+- [ ] Read relevant architecture: [docs/architecture/components/gateway.md](../architecture/components/gateway.md), [docs/architecture/components/web.md](../architecture/components/web.md)
 - [ ] Check [LEARNINGS.md](../../LEARNINGS.md) — especially L024 (per-server Redis subscription) and L025 (Postgres timestamp round-trip precision)
 - [ ] Verify dependencies F004c, F045, F057 are complete
 
@@ -138,7 +138,7 @@ Six-item hardening pass across the Commune gateway, web client, and OpenClaw Com
     - **Details**: Target ≥ B overall. Security dimension must not have CRITICAL findings
 
 16. [ ] Run `/docs-touched` and update each listed doc
-    - **Details**: Expected touches: `docs/architecture/components/backend.md` (publish-retry + WS rate limit), `docs/architecture/components/web.md` (reconnect backfill), `BACKLOG.md` (mark F061 done), `WHATS_NEW.md` (summary of hardening pass)
+    - **Details**: Expected touches: `docs/architecture/components/gateway.md` (publish-retry + WS rate limit), `docs/architecture/components/web.md` (reconnect backfill), `BACKLOG.md` (mark F061 done), `WHATS_NEW.md` (summary of hardening pass)
 
 ## Test Strategy (TDD)
 
@@ -206,7 +206,7 @@ Tests are the first implementation artifact. Lead writes the failing scaffold in
 After implementation, update these docs (run `/docs-touched` to verify):
 
 - [ ] `docs/features/f061-pre-launch-hardening.md` — flip status to 🚧 In Progress then ✅ Done
-- [ ] `docs/architecture/components/backend.md` — add `publishWithRetry` to the pub/sub section, add WS rate-limit and null-origin rejection to the WS section, add content-disposition rules to the file-serving section
+- [ ] `docs/architecture/components/gateway.md` — add `publishWithRetry` to the pub/sub section, add WS rate-limit and null-origin rejection to the WS section, add content-disposition rules to the file-serving section
 - [ ] `docs/architecture/components/web.md` — add reconnect backfill to the WS store description
 - [ ] `BACKLOG.md` — mark F061 ✅ Done, check all acceptance criteria
 - [ ] `WHATS_NEW.md` — entry: "Pre-launch hardening (F061): publish retry, reconnect backfill, WS rate limit, SVG XSS defense, OpenClaw outbound throttle"

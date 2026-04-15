@@ -275,4 +275,4 @@ Configuration:
 
 ## ADR References
 
-- [ADR-012: Permission Bitmap Redesign](../adr/012-permission-bitmap-redesign.md) — projection-based permission caching architecture
+- [ADR-012: Permission Bitmap Redesign](../adr/012-permission-bitmap-projection-architecture.md) — projection-based permission caching architecture

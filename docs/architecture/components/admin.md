@@ -184,4 +184,4 @@ const report = await api.api.v1.feedback[":id"].$patch({
 
 - [Admin Gateway Component](admin-gateway.md)
 - [Web App Component](web.md) (public web client)
-- [Design System](../../packages/design-system/DESIGN_SYSTEM.md) — same rules as apps/web
+- [Design System](../../../packages/design-system/DESIGN_SYSTEM.md) — same rules as apps/web

@@ -9,7 +9,7 @@ Close the latent nonce-dedup bug in Commune's channel and DM message POST paths 
 ## Prerequisites
 
 - [ ] Read feature spec: [docs/features/f062-message-nonce-idempotency.md](../features/f062-message-nonce-idempotency.md)
-- [ ] Read relevant architecture: [docs/architecture/components/backend.md](../architecture/components/backend.md), [docs/architecture/data-model/messaging.md](../architecture/data-model/messaging.md), [docs/architecture/data-model/dm.md](../architecture/data-model/dm.md)
+- [ ] Read relevant architecture: [docs/architecture/components/gateway.md](../architecture/components/gateway.md), [docs/architecture/data-model/messaging.md](../architecture/data-model/messaging.md), [docs/architecture/data-model/dm.md](../architecture/data-model/dm.md)
 - [ ] Check [LEARNINGS.md](../../LEARNINGS.md) — especially L033 (cursor precision) which is unrelated but in the same neighborhood
 - [ ] Read F061 spec at [docs/features/f061-pre-launch-hardening.md](../features/f061-pre-launch-hardening.md) to understand the plugin-side landmine this feature closes
 - [ ] Verify next migration number is 0046 by listing `packages/db/migrations/`
@@ -176,7 +176,7 @@ Close the latent nonce-dedup bug in Commune's channel and DM message POST paths 
     - **Details**: target ≥ B. Security dimension must not have CRITICAL findings. Data integrity is a core check here
 
 19. [ ] Run `/docs-touched` and update each listed doc
-    - **Details**: expected touches: `docs/architecture/data-model/messaging.md` (new table), `docs/architecture/data-model/dm.md` (nonce flow for DMs), `docs/architecture/components/backend.md` (nonce dedup helper + cleanup job), `BACKLOG.md` (mark F062 done), `WHATS_NEW.md` (entry), `docs/features/f061-pre-launch-hardening.md` (cross-reference to F062 as the follow-up that closes the HIGH-1 landmine)
+    - **Details**: expected touches: `docs/architecture/data-model/messaging.md` (new table), `docs/architecture/data-model/dm.md` (nonce flow for DMs), `docs/architecture/components/gateway.md` (nonce dedup helper + cleanup job), `BACKLOG.md` (mark F062 done), `WHATS_NEW.md` (entry), `docs/features/f061-pre-launch-hardening.md` (cross-reference to F062 as the follow-up that closes the HIGH-1 landmine)
 
 ## Test Strategy (TDD)
 
@@ -274,7 +274,7 @@ After implementation, update these docs (run `/docs-touched` to verify):
 - [ ] `docs/features/f061-pre-launch-hardening.md` — add a cross-reference note that the HIGH-1 landmine is now closed by F062
 - [ ] `docs/architecture/data-model/messaging.md` — new `message_nonces` table section
 - [ ] `docs/architecture/data-model/dm.md` — note that DM dedup uses the same shared `message_nonces` table with `scope_type="dm"`
-- [ ] `docs/architecture/components/backend.md` — add `nonceDedup.ts` helper, mention the cleanup job
+- [ ] `docs/architecture/components/gateway.md` — add `nonceDedup.ts` helper, mention the cleanup job
 - [ ] `BACKLOG.md` — mark F062 ✅ Done
 - [ ] `WHATS_NEW.md` — entry: "Message idempotency (F062): retried POSTs now dedupe via a new `message_nonces` table and return the original row on 201. Closes the F061 plugin landmine; future write-path retry work is now safe"
 - [ ] `openclaw-commune/src/outbound.ts` — update the `ensureNonce` doc comment (Phase 5)
