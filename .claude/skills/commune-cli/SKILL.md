@@ -170,6 +170,48 @@ To wipe the profile file entirely without touching the server state, delete
 `.commune-cli/profile.json` by hand — there is no CLI command for that (by
 design; losing state should be explicit).
 
+## Recipe 6 — Upload an artifact as the agent
+
+Files live at the channel level — upload once, then reference the returned
+file id from messages or F063 artifact flows. The CLI wraps the multipart
+upload route so skills no longer need hand-rolled `curl -F file=@…` blocks.
+
+```bash
+CHANNEL=$(jq -r '.profiles.dev.bootstrapChannelId' .commune-cli/profile.json)
+
+# 1. Upload a local file. Response carries the generated file id + URL.
+pnpm -s commune-cli file upload \
+  --channel-id "$CHANNEL" \
+  --path ./artifact.png \
+  | tee /tmp/upload.json
+FID=$(jq -r '.data.file.id' /tmp/upload.json)
+
+# 2. Inspect metadata at any time without downloading the bytes.
+pnpm -s commune-cli file get "$FID" --metadata-only
+
+# 3. Download bytes to a local path. The command emits a metadata envelope
+#    (fileId, path, size, contentType) — never raw bytes on stdout.
+pnpm -s commune-cli file get "$FID" --output /tmp/roundtrip.png
+
+# 4. Delete when done. --yes is mandatory (destructive op).
+pnpm -s commune-cli file delete "$FID" --yes
+```
+
+**Gotchas:**
+
+- **CSRF.** `file upload` only works when the active profile uses a
+  `cmc_*` API token (what `dev bootstrap` mints). JWT session tokens from
+  `auth login` fail CSRF today; Phase 3.1 (cookie jar) fixes that.
+- **Permissions.** The authenticated user needs `ATTACH_FILES` on the
+  channel's server. The bootstrap `@everyone` role grants it by default.
+- **Size cap.** 25 MB per file. Larger uploads return a `413` from the
+  gateway and the CLI surfaces it as a non-zero exit with a structured
+  error message.
+- **`file get` requires exactly one of `--output <path>` or
+  `--metadata-only`.** Passing neither is `E_USAGE` (exit 2) — the CLI
+  refuses to stream binary to stdout so JSON/NDJSON parseability is
+  always preserved.
+
 ## Health check / whoami
 
 Two commands useful at the start of any agent workflow:
@@ -212,8 +254,9 @@ file against the CLI maintainer.
 - **`server create` uses multipart/form-data** to match the gateway contract,
   so it cannot be driven purely from stdin. Pass `--name` / `--description`
   as flags.
-- **File upload / DM / webhook / admin commands are phase 2.** The schema
-  dump will not list them until they ship. Don't ask the CLI to do them yet.
+- **DM / webhook / admin commands are phase 2.** The schema dump will not
+  list them until they ship. Don't ask the CLI to do them yet. (File
+  commands now ship — see Recipe 6.)
 
 ## Related skills
 

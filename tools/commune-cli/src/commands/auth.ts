@@ -26,6 +26,11 @@ import { getClientPasswordHash } from "@commune/utils/password";
 import { emitSuccess, runHandler, withMeta } from "./_helpers";
 import { saveProfile } from "../lib/profile";
 import { CliError } from "../lib/errors";
+import {
+  cliErrorFromResponse,
+  parseResponseBody,
+  requestIdFromResponse,
+} from "../lib/client";
 
 interface LoginOptions {
   email?: string;
@@ -72,23 +77,14 @@ export function register(program: Command): void {
         });
 
         const setCookies = extractSetCookies(response);
-        const text = await response.text();
-        let body: Record<string, unknown> | null = null;
-        if (text.length > 0) {
-          try {
-            body = JSON.parse(text) as Record<string, unknown>;
-          } catch {
-            body = { raw: text };
-          }
-        }
+        const requestId = requestIdFromResponse(response);
+        const body = (await parseResponseBody(response)) as Record<
+          string,
+          unknown
+        > | null;
 
         if (!response.ok) {
-          throw new CliError({
-            code: mapAuthStatus(response.status),
-            message:
-              (body?.message as string | undefined) ??
-              `Login failed with status ${response.status}`,
-          });
+          throw cliErrorFromResponse(response.status, body, requestId);
         }
 
         const accessToken = extractCookie(setCookies, "access_token");
@@ -111,12 +107,15 @@ export function register(program: Command): void {
           ...(user?.email ? { email: user.email } : {}),
         });
 
-        emitSuccess({
-          profile: profileName,
-          user,
-          tokenStored: true,
-          note: "Access token (JWT) stored. For long-lived CLI use, run `commune-cli token create`.",
-        });
+        emitSuccess(
+          {
+            profile: profileName,
+            user,
+            tokenStored: true,
+            note: "Access token (JWT) stored. For long-lived CLI use, run `commune-cli token create`.",
+          },
+          { requestId },
+        );
       }),
     );
 
@@ -221,12 +220,4 @@ function extractCookie(setCookies: string[], name: string): string | undefined {
     if (key === name) return value;
   }
   return undefined;
-}
-
-function mapAuthStatus(status: number) {
-  if (status === 401 || status === 403) return "E_AUTH" as const;
-  if (status === 429) return "E_RATE_LIMITED" as const;
-  if (status >= 500) return "E_SERVER" as const;
-  if (status === 404) return "E_NOT_FOUND" as const;
-  return "E_VALIDATION" as const;
 }

@@ -26,6 +26,12 @@ import {
 } from "../src/lib/profile";
 import { runBootstrap, E2E_AGENT_EMAIL } from "../src/lib/bootstrap";
 import { CliClient } from "../src/lib/client";
+import {
+  uploadFile,
+  downloadFile,
+  deleteFile,
+  getFileMetadata,
+} from "../src/commands/file";
 
 const runIntegration = !!process.env.COMMUNE_INTEGRATION;
 const API_URL = process.env.COMMUNE_API_URL ?? "http://localhost:3000";
@@ -108,5 +114,57 @@ describe.skipIf(!runIntegration)("dev bootstrap (integration)", () => {
       )}/messages?limit=5`,
     );
     expect(Array.isArray(listRes.data)).toBe(true);
+  });
+
+  it("supports the file upload → metadata → download → delete round-trip", async () => {
+    const profile = await loadProfile("dev", loc);
+    expect(profile?.entry.token).toBeTruthy();
+    expect(profile?.entry.bootstrapChannelId).toBeTruthy();
+
+    const client = new CliClient({
+      apiUrl: API_URL,
+      token: profile!.entry.token!,
+    });
+
+    // Create a tiny fixture on disk so uploadFile has something to read.
+    const fixtureDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "commune-cli-file-int-"),
+    );
+    const fixturePath = path.join(fixtureDir, "hello.txt");
+    const payload = "hello commune-cli integration";
+    await fs.writeFile(fixturePath, payload);
+
+    try {
+      // 1. Upload
+      const uploaded = await uploadFile(client, {
+        channelId: profile!.entry.bootstrapChannelId!,
+        path: fixturePath,
+      });
+      const fileId = uploaded.data.file.id;
+      expect(fileId).toBeTruthy();
+      expect(uploaded.data.file.filename).toBe("hello.txt");
+      expect(uploaded.data.file.size).toBe(Buffer.byteLength(payload));
+
+      // 2. Metadata fetch by ID
+      const meta = await getFileMetadata(client, fileId);
+      expect(meta.data.file.id).toBe(fileId);
+
+      // 3. Download content to a tmp file and verify bytes round-trip
+      const downloadPath = path.join(fixtureDir, "downloaded.txt");
+      const downloaded = await downloadFile(client, fileId, downloadPath);
+      expect(downloaded.data.size).toBe(Buffer.byteLength(payload));
+      const onDisk = await fs.readFile(downloadPath, "utf8");
+      expect(onDisk).toBe(payload);
+
+      // 4. Delete and verify metadata now 404s
+      const deleted = await deleteFile(client, fileId);
+      expect(deleted.data.success).toBe(true);
+
+      await expect(getFileMetadata(client, fileId)).rejects.toMatchObject({
+        code: "E_NOT_FOUND",
+      });
+    } finally {
+      await fs.rm(fixtureDir, { recursive: true, force: true });
+    }
   });
 });

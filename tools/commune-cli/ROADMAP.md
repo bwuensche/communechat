@@ -1,0 +1,352 @@
+# commune-cli — Roadmap
+
+Checkbox-tracked plan for the CLI. Ship one phase at a time, keep the
+[first principles](./DESIGN.md) intact, and re-verify the bootstrap
+integration test after every merge.
+
+Legend: ✅ done · 🟡 in progress · ⬜️ planned · ❄️ deferred (explicit)
+
+---
+
+## Phase 0 — Gateway unblockers ✅
+
+Merged in commit `5a21c11` (feat(commune-cli): add agent + human friendly CLI
+with dev bootstrap).
+
+- [x] New module `apps/gateway/src/modules/dev/` with `POST /api/v1/dev/users`
+- [x] Env-gated via `DEV_BOOTSTRAP_TOKEN` (runtime check in a pre-validator
+      middleware, so the route appears to not exist when unset)
+- [x] Constant-time bearer compare with length-padding (no timing oracle)
+- [x] CSRF exempt at exact path (`/api/v1/dev/users`, not prefix)
+- [x] Route-security policy entry with rationale
+- [x] `createApiToken` branch: find-or-create user + mint fresh `cmc_*` token
+      atomically (201 on create, 200 on existing)
+- [x] Token dedup: revoke existing tokens with the same name on the same user
+      before minting
+- [x] 17 unit tests covering happy path, auth variants, validation, conflicts,
+      createApiToken, find-or-create, INVALID_SCOPE propagation, dedup
+- [x] `DEV_BOOTSTRAP_TOKEN` documented in `.env.example`
+- [x] `apps/gateway/CLAUDE.md` — Env-Gated Modules section with mounting rules
+- [x] **dev route mount in `apps/gateway/src/index.ts`** — landed alongside
+      the F063 artifact-metrics changes; `.route("/api/v1", devRoutes)` is
+      positioned before the broad `/api/v1` catch-alls so Hono's prefix
+      precedence keeps the dev path from being intercepted.
+
+---
+
+## Phase 1 — CLI MVP ✅
+
+Merged in `5a21c11`.
+
+### Package scaffold
+
+- [x] `tools/commune-cli/` as pnpm workspace package (`@commune/cli`, `bin: commune-cli`)
+- [x] `tools/*` added to `pnpm-workspace.yaml`
+- [x] Root `pnpm commune-cli` script
+- [x] `moduleResolution: "bundler"` tsconfig; NOT `"type": "module"` (CJS/ESM quirk)
+- [x] `.commune-cli/` in `.gitignore` AND `.dockerignore`
+
+### Core library (`src/lib/`)
+
+- [x] `client.ts` — `hc<AppType>()` wrapper, bearer injection, `x-request-id`
+      extraction, timeout, HTTP→exit-code mapping, `raw()`/`rawResponse()` escape hatch
+- [x] `profile.ts` — repo-local `.commune-cli/profile.json`, atomic write, `proper-lockfile`,
+      0600 perms, 0700 dir, Zod schema validation, gitignore self-test
+- [x] `output.ts` — envelope, NDJSON streamer, TTY pretty renderer, progress
+      emitter (stderr), the ONLY stdout/stderr writer
+- [x] `errors.ts` — `CliError` class, HTTP→exit-code table, default hints
+- [x] `bootstrap.ts` — 8-step state machine, NDJSON progress, incremental profile
+      writes
+- [x] `schema.ts` — commander tree walker, throws on missing metadata
+- [x] `context.ts` — per-invocation `CommandContext` construction
+
+### MVP commands (16)
+
+- [x] `auth login/logout/whoami`
+- [x] `token create/list/revoke`
+- [x] `user create` (dev-mode only, wraps `/api/v1/dev/users`)
+- [x] `server create`
+- [x] `channel create`
+- [x] `message send/list` (list is NDJSON)
+- [x] `dev bootstrap/reset/impersonate` (impersonate is a template-only stub)
+- [x] `schema` (JSON catalog dump)
+- [x] `status` (gateway reachability + auth summary)
+
+### Shared helper extraction
+
+- [x] `packages/utils/src/password.ts` — canonical `getClientPasswordHash()`
+- [x] `packages/test-utils/src/factories/user-factory.ts` — now delegates to `@commune/utils/password`
+
+### Docs
+
+- [x] `README.md` — human quickstart
+- [x] `CLAUDE.md` — maintainer playbook
+- [x] `DESIGN.md` — first principles (this doc's sibling)
+- [x] `ROADMAP.md` — you are here
+- [x] `.claude/skills/commune-cli/SKILL.md` — task recipes for using the CLI
+- [x] `.claude/skills/frontend-test/SKILL.md` — rewritten around `dev bootstrap`
+- [x] Root `CLAUDE.md` — commune-cli command row
+- [x] Project memory entry `project_commune_cli.md` + MEMORY.md link
+
+### Tests
+
+- [x] 41 unit tests (errors, output, profile, client, schema walker)
+- [x] `__integration__/bootstrap.test.ts` gated on `COMMUNE_INTEGRATION=1`
+- [x] Typecheck clean (gateway + CLI)
+- [x] CLI lint clean (0 warnings after per-package override for FP security advisories)
+
+---
+
+## Phase 2 — Hardening ✅
+
+Addressed the security review (1 High + 4 Medium) plus bugs caught during
+end-to-end grounded verification on a live `:3100` gateway. All in `5a21c11`.
+
+### Security review findings
+
+- [x] **H-001** CSRF prefix over-match — tightened from `/api/v1/dev` to
+      exact-path `/api/v1/dev/users`
+- [x] **M-001** Length-mismatch timing oracle in `isAuthorized` — padded to
+      equal length before `timingSafeEqual`, final AND with length comparison
+- [x] **M-002** `.commune-cli/` missing from `.dockerignore` — added
+- [x] **M-003** `--token` / `--dev-token` argv leak via `ps aux` — help text
+      now warns and points at env vars as preferred
+- [x] **M-004** Token pollution on idempotent re-runs — dev endpoint now lists
+      user's tokens by name and revokes stale ones before minting; dedicated
+      unit test asserts the revoke-then-create order
+
+### Bugs caught during grounded verification
+
+- [x] Bootstrap blocked by CSRF middleware on the real gateway (Phase 0 unit
+      tests bypassed the full stack)
+- [x] Dev route intercepted by `/api/v1` catch-all `authMiddleware` — moved
+      from imperative post-chain mount to in-chain mount before catch-alls
+- [x] `POST /api/v1/tokens` via JWT bearer blocked by CSRF — replaced with
+      atomic `/dev/users + createApiToken` path
+- [x] Bootstrap token scopes insufficient to create server/channel — added
+      `server:manage`, `channels:manage`, `members:manage`
+- [x] Schema walker reported every option as `required: true` — fixed to use
+      `o.mandatory` (commander semantics)
+- [x] `pnpm commune-cli …` banner broke `jq` pipes — documented `pnpm -s …` everywhere
+- [x] `auth whoami` envelope had double-nested `data.data` — unwrap gateway wrapper
+- [x] `message list` returned empty — extract `.messages` from `{messages,
+    hasMore, firstUnreadMessageId}` response
+- [x] `status` advertised `exitCodes: [0, 8]` but always exited 0 — narrowed to `[0]`
+- [x] 31 FP security-plugin lint warnings — per-package eslint override for
+      `tools/commune-cli/**`
+
+### Deferred (explicit, documented rationale)
+
+- [ ] ❄️ **L-001** Diagnostic log at startup reveals DEV_BOOTSTRAP_TOKEN is set
+      — intentional operator hint, no token material logged
+- [ ] ❄️ **L-002** `devBootstrapToken` held in CliClient instance memory for
+      process lifetime — process exits, non-issue until a daemon mode exists
+- [ ] ❄️ **L-003** Gitignore self-test is advisory-only — promote to pre-commit
+      hook if/when the CLI ships standalone
+
+### Remaining phase 2 polish
+
+- [ ] ⬜️ `code-simplifier` pass on the CLI package (never ran in Phase 2;
+      optional, not blocking)
+
+---
+
+## Phase 3 — Surface expansion
+
+One noun per PR. Each PR must: (a) pass the schema walker, (b) add unit
+tests, (c) add an integration assertion where mutating, (d) add a recipe to
+`SKILL.md`, (e) leave the envelope shape unchanged.
+
+Rough priority order — ship the one that unlocks the most agent value next.
+
+### 3.1 Cookie jar + CSRF header support
+
+Unblocks general-purpose auth flows (`auth login` → `token create` →
+everything) currently only reachable via `dev bootstrap`.
+
+- [ ] ⬜️ Add a cookie store to `CliClient` (in-memory per-invocation)
+- [ ] ⬜️ Capture `Set-Cookie` on every response, especially `csrf_token`
+- [ ] ⬜️ Inject `Cookie:` header on subsequent requests to the same origin
+- [ ] ⬜️ Inject `X-CSRF-Token:` header on state-changing requests when a
+      `csrf_token` cookie is present
+- [ ] ⬜️ Fallback: bearer-only requests (cmc\_\* tokens) skip cookies entirely
+- [ ] ⬜️ Unit tests for cookie parsing, header injection, CSRF double-submit
+- [ ] ⬜️ Integration test: `auth login` → `token create` end-to-end against
+      a real gateway
+- [ ] ⬜️ Update `auth.ts` docstring to note the cookie flow
+- [ ] ⬜️ Update `DESIGN.md` section 8 to retire the "known limit"
+
+### 3.2 File commands ✅
+
+Highest-value phase 3 noun — removes the raw-curl artifact upload from the
+frontend-test skill. Shipped in this PR.
+
+- [x] `file upload --channel-id --path [--name]` — multipart upload via
+      `rawResponse()` (FormData bypasses `hc<AppType>()` type inference)
+- [x] `file get <fileId> [--output <path> | --metadata-only]` — binary
+      download to disk OR metadata-only envelope; never writes bytes to
+      stdout (I11)
+- [x] `file delete <fileId> --yes` — destructive op gated on `--yes` (I10)
+- [x] Unit tests — 13 tests covering happy paths, `resolveGetMode`
+      validation, missing-file E_USAGE, 403/404 error mapping, and
+      filesystem round-trip for download
+- [x] Integration test — upload → metadata → download → delete chain
+      added to `__integration__/bootstrap.test.ts`
+- [x] SKILL.md Recipe 6 — "upload an artifact as the agent"
+
+### 3.3 DM commands
+
+- [ ] ⬜️ `dm create --user-ids` — find-or-create 1:1 or group DM
+- [ ] ⬜️ `dm list` — NDJSON stream of conversations
+- [ ] ⬜️ `dm send --conversation-id --content`
+- [ ] ⬜️ `dm messages --conversation-id [--limit] [--before]` — NDJSON
+
+### 3.4 Role commands
+
+Would let `dev bootstrap` auto-grant `UPLOAD_ARTIFACTS` and remove the manual
+post-bootstrap permission step in `frontend-test` skill.
+
+- [ ] ⬜️ `role list --server-id`
+- [ ] ⬜️ `role create --server-id --name --permissions`
+- [ ] ⬜️ `role patch --role-id --permissions <bigint-string>`
+- [ ] ⬜️ `role assign --server-id --user-id --role-id`
+- [ ] ⬜️ `role permissions --describe <bit>` — decodes permission bits to names
+- [ ] ⬜️ Optional `dev bootstrap --grant-artifacts` flag that patches
+      `@everyone` with `VIEW_ARTIFACTS | UPLOAD_ARTIFACTS`
+
+### 3.5 Webhook commands
+
+- [ ] ⬜️ `webhook create --server-id --name [--scopes]`
+- [ ] ⬜️ `webhook list --server-id`
+- [ ] ⬜️ `webhook rotate <webhook-id>`
+- [ ] ⬜️ `webhook test <webhook-id>`
+- [ ] ⬜️ `webhook deliveries <webhook-id>` (NDJSON)
+
+### 3.6 Events tail (WebSocket)
+
+- [ ] ⬜️ Native `ws` client in `CliClient` (not `hc`)
+- [ ] ⬜️ `events tail --channel-id` — streams message events as NDJSON
+- [ ] ⬜️ `events tail --server-id` — all channels in a server
+- [ ] ⬜️ Clean shutdown on SIGINT with a final `done` envelope
+- [ ] ⬜️ Reconnection policy (at most 3 retries with exponential backoff)
+
+### 3.7 Admin commands (hits `:3005`)
+
+- [ ] ⬜️ `--admin-url` flag + `adminUrl` in profile entry, precedence matches P10
+- [ ] ⬜️ Admin auth spike — what's the canonical way for a CLI to auth against
+      admin-gateway in dev? JWT via admin login? Separate admin bootstrap token?
+- [ ] ⬜️ `admin user list/get/suspend/unsuspend/delete`
+- [ ] ⬜️ `admin server list/get`
+- [ ] ⬜️ `admin audit --since --action`
+- [ ] ⬜️ `admin settings get/set`
+- [ ] ⬜️ Document in README that admin commands fail fast outside the VPN
+
+---
+
+## Phase 4 — Distribution & hygiene
+
+Lower priority than surface expansion. Ship when someone has a concrete reason.
+
+### 4.1 Standalone install
+
+- [ ] ⬜️ `bun build --target=bun --compile` the CLI to a single binary
+- [ ] ⬜️ Homebrew tap OR a one-liner `curl | sh` install script
+- [ ] ⬜️ Post-install smoke: `commune-cli schema --json | jq '.data.commands | length'`
+
+### 4.2 ESM migration for `@commune/utils`
+
+- [ ] ⬜️ Add `"type": "module"` to `packages/utils/package.json`
+- [ ] ⬜️ Rewrite imports / exports to pure ESM
+- [ ] ⬜️ Re-enable `"type": "module"` in `tools/commune-cli/package.json`
+- [ ] ⬜️ Verify `hc<AppType>()` + commander + zod imports still work
+- [ ] ⬜️ Update `DESIGN.md` section 8 to retire the CJS/ESM note
+
+### 4.3 Schema catalog as a published artifact
+
+- [ ] ⬜️ `pnpm commune-cli schema --json > docs/commune-cli-schema.json` as a
+      build step (gitignored or committed?)
+- [ ] ⬜️ Reference from SKILL.md so agents know to read the file if the CLI
+      isn't invokable locally
+
+### 4.4 Telemetry opt-in (maybe)
+
+- [ ] ❄️ Deliberately deferred. Any telemetry would need to be (a) opt-in,
+      (b) local-only by default, (c) structured JSON to stderr. Non-goal
+      until there's a real debugging need.
+
+### 4.5 Shell completion
+
+- [ ] ⬜️ `commune-cli completion bash` / `zsh` / `fish` — commander has
+      plugins for this. Low effort, nice for humans.
+
+### 4.6 Pre-commit hook for `.commune-cli/` gitignore
+
+- [ ] ⬜️ Husky pre-commit hook greps the staged tree for `.commune-cli/` and
+      blocks the commit if anything slipped in
+
+---
+
+## Phase 5 — Observability and DX polish
+
+### 5.1 Verbose error diagnostics
+
+- [ ] ⬜️ `--debug` flag — emits the full HTTP request (method, URL, headers
+      minus Authorization, redacted body) to stderr before the envelope
+- [ ] ⬜️ `--trace` flag — also dumps the response headers + body
+
+### 5.2 Performance budget for `commune-cli schema`
+
+- [ ] ⬜️ Schema dump must complete in < 100 ms cold (no tsx warmup counted)
+- [ ] ⬜️ CI check that fails if regression > 50 ms
+
+### 5.3 Error code coverage sweep
+
+- [ ] ⬜️ For each command, assert via unit test that at least one case hits
+      every exit code in its `withMeta({exitCodes})` list — catches "I claimed
+      E_CONFLICT but never return it" drift
+
+### 5.4 `commune-cli doctor`
+
+- [ ] ⬜️ A diagnostic subcommand that checks: gateway reachable, profile
+      valid, token not expired, DEV_BOOTSTRAP_TOKEN env wired, `.commune-cli/`
+      in `.gitignore`. Single JSON envelope summary.
+
+---
+
+## Invariants to maintain across ALL phases
+
+Copied from [DESIGN.md](./DESIGN.md) section 4 because they apply forever:
+
+- [x] I1 — No `console.*` outside `lib/output.ts`
+- [x] I2 — No raw `fetch` outside `lib/client.ts`
+- [x] I3 — No `@commune/db` import
+- [x] I4 — Type-only import of `AppType`
+- [x] I5 — Every leaf command has `withMeta()`
+- [x] I6 — Every declared exit code is reachable
+- [x] I7 — Profile writes are atomic + locked
+- [x] I8 — Bootstrap is idempotent
+- [x] I9 — Commands throw `CliError`, never `process.exit()`
+- [x] I10 — Destructive ops require `--yes`
+- [x] I11 — stdout is valid JSON / NDJSON when piped
+- [x] I12 — `schema --json` parses cleanly after every change
+
+Any PR that breaks one of these is rejected regardless of the feature it adds.
+
+---
+
+## How to pick the next task
+
+1. Check the **🚧 BLOCKING** item in Phase 0 — if it's still there, land it first.
+2. If Phase 2 polish (`code-simplifier` pass) hasn't run, do that next — it's
+   low effort and compounds future work.
+3. Between Phase 3 nouns, prefer the one that removes the most curl from the
+   most skills. Right now that's **3.1 Cookie jar + CSRF** (unblocks real
+   `auth login` workflows) or **3.2 File commands** (removes curl from the
+   frontend-test artifact scenario). Either is defensible as the next PR.
+4. Before starting: run the full baseline (`pnpm --filter @commune/cli test
+&& pnpm --filter @commune/cli exec tsc --noEmit && pnpm --filter @commune/cli lint`)
+   and spin up a local gateway with `DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local`
+   to verify the existing bootstrap loop still works end-to-end. If it
+   doesn't, fix that first.
+5. Ship one PR per checkbox group (not per checkbox). Each PR gets a recipe
+   in SKILL.md and updates the corresponding phase in this file.

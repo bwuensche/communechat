@@ -5,6 +5,14 @@ can take a fresh gateway from nothing to a fully provisioned e2e environment;
 the JSON envelope on every call is stable across versions so agents can
 pipe output straight into `jq`.
 
+> **Reading order**
+>
+> - Humans just getting started: keep reading this README.
+> - Agents using the CLI for a task: [`.claude/skills/commune-cli/SKILL.md`](../../.claude/skills/commune-cli/SKILL.md).
+> - Agents changing the CLI: read [`DESIGN.md`](./DESIGN.md) (first principles) _first_, then [`CLAUDE.md`](./CLAUDE.md) (maintainer playbook).
+> - Anyone planning the next PR: [`ROADMAP.md`](./ROADMAP.md).
+> - Full machine-readable command reference: `pnpm -s commune-cli schema --json`.
+
 ## Quickstart (human)
 
 ```bash

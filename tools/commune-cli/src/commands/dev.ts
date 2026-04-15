@@ -6,6 +6,7 @@
 import type { Command } from "commander";
 import { emitSuccess, runHandler, withMeta } from "./_helpers";
 import { CliError } from "../lib/errors";
+import type { CliClient } from "../lib/client";
 import { runBootstrap, BOOTSTRAP_TOKEN_NAME } from "../lib/bootstrap";
 import { clearProfile, loadProfile } from "../lib/profile";
 
@@ -46,7 +47,7 @@ export function register(program: Command): void {
         }
         const profileName = opts.profile ?? ctx.profile.name ?? "dev";
         if (opts.fresh) {
-          await runResetState(ctx, profileName);
+          await runResetState(ctx.client, profileName);
         }
         const result = await runBootstrap({
           devBootstrapToken: ctx.devBootstrapToken,
@@ -77,7 +78,7 @@ export function register(program: Command): void {
     .action(
       runHandler<DevResetOptions>(async (opts, ctx) => {
         const profileName = opts.profile ?? ctx.profile.name ?? "dev";
-        const summary = await runResetState(ctx, profileName);
+        const summary = await runResetState(ctx.client, profileName);
         emitSuccess(summary);
       }),
     );
@@ -134,19 +135,12 @@ export function register(program: Command): void {
 }
 
 /**
- * Best-effort teardown of bootstrap state. We:
- *   1. Look up the bootstrap server in the profile and DELETE it if found.
- *   2. Revoke any `commune-cli-bootstrap` API token.
- *   3. Clear the profile entry so subsequent commands default to anon.
- *
- * None of these steps are fatal individually — if the server is already
- * gone, we continue.
+ * Best-effort teardown of bootstrap state: delete the server, revoke the
+ * bootstrap token(s), clear the profile. Any single failure is swallowed so
+ * partial state (e.g. server already gone) still drains cleanly.
  */
 async function runResetState(
-  ctx: {
-    client: import("../lib/client").CliClient;
-    profile: { apiUrl: string };
-  },
+  client: CliClient,
   profileName: string,
 ): Promise<{
   profile: string;
@@ -160,45 +154,40 @@ async function runResetState(
 
   if (loaded?.entry.bootstrapServerId) {
     try {
-      await ctx.client.raw<unknown>(
+      await client.raw<unknown>(
         `/api/v1/servers/${encodeURIComponent(loaded.entry.bootstrapServerId)}`,
         { method: "DELETE" },
       );
       deletedServer = loaded.entry.bootstrapServerId;
-    } catch (err) {
-      if (!(err instanceof CliError && err.code === "E_NOT_FOUND")) {
-        // Non-fatal — continue.
-      }
+    } catch {
+      // Non-fatal — server may already be gone.
     }
   }
 
-  // Revoke any matching API token.
   if (loaded?.entry.token) {
     try {
-      const list = await ctx.client.raw<{
+      const list = await client.raw<{
         value?: Array<{ id: string; name: string }>;
       }>("/api/v1/tokens");
       const candidates = list.data?.value ?? [];
       for (const t of candidates) {
-        if (t.name === BOOTSTRAP_TOKEN_NAME) {
-          try {
-            await ctx.client.raw<unknown>(
-              `/api/v1/tokens/${encodeURIComponent(t.id)}`,
-              { method: "DELETE" },
-            );
-            revokedTokens.push(t.id);
-          } catch {
-            // Non-fatal
-          }
+        if (t.name !== BOOTSTRAP_TOKEN_NAME) continue;
+        try {
+          await client.raw<unknown>(
+            `/api/v1/tokens/${encodeURIComponent(t.id)}`,
+            { method: "DELETE" },
+          );
+          revokedTokens.push(t.id);
+        } catch {
+          // Non-fatal — token may have already been revoked.
         }
       }
     } catch {
-      // No token list access (probably because the stored token was
-      // already revoked) — continue to clear the profile.
+      // No token list access (probably because the stored token was already
+      // revoked) — continue to clear the profile.
     }
   }
 
-  // Clear the profile entirely.
   await clearProfile(profileName);
 
   return {

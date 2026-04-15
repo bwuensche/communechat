@@ -1,17 +1,19 @@
 // `commune-cli server create` — create a server.
 //
-// The gateway's create-server endpoint accepts multipart/form-data because
-// it supports uploading an icon in the same call. For MVP the CLI sends
-// name and description as form fields and leaves icons out (phase 2).
-//
-// We build the multipart body manually with the Web platform FormData and
-// pipe it through `client.raw` — note that we do NOT set content-type ourselves,
-// fetch will set `multipart/form-data; boundary=…` automatically when body
-// is a FormData.
+// The gateway's create-server endpoint takes multipart/form-data so it can
+// accept an icon upload in the same call. The CLI currently sends just
+// name/description and relies on fetch's auto-boundary by passing the
+// FormData through `rawResponse()` — a typed `hc<AppType>()` call would
+// force application/json and corrupt the body.
 
 import type { Command } from "commander";
 import { emitSuccess, runHandler, withMeta } from "./_helpers";
 import { CliError } from "../lib/errors";
+import {
+  cliErrorFromResponse,
+  parseResponseBody,
+  requestIdFromResponse,
+} from "../lib/client";
 
 interface ServerCreateOptions {
   name?: string;
@@ -40,33 +42,18 @@ export function register(program: Command): void {
         form.set("name", opts.name);
         if (opts.description) form.set("description", opts.description);
 
-        // Use rawResponse so fetch can auto-set the multipart content-type
-        // boundary. The regular `raw()` helper would force application/json.
-        // fetch auto-sets content-type (with boundary) when body is a FormData.
         const response = await ctx.client.rawResponse("/api/v1/servers", {
           method: "POST",
           body: form,
           headers: {},
         });
 
-        const text = await response.text();
-        let body: unknown = null;
-        if (text.length > 0) {
-          try {
-            body = JSON.parse(text);
-          } catch {
-            body = text;
-          }
-        }
+        const requestId = requestIdFromResponse(response);
+        const body = await parseResponseBody(response);
         if (!response.ok) {
-          throw new CliError({
-            code: statusToErrorCode(response.status),
-            message:
-              (body as { message?: string } | null)?.message ??
-              `Create server failed with status ${response.status}`,
-          });
+          throw cliErrorFromResponse(response.status, body, requestId);
         }
-        emitSuccess(body);
+        emitSuccess(body, { requestId });
       }),
     );
 
@@ -76,7 +63,7 @@ export function register(program: Command): void {
       'commune-cli server create --name "commune-cli dev"',
       'commune-cli server create --name "e2e" --description "test rig"',
     ],
-    exitCodes: [0, 2, 3, 4, 7, 8, 9],
+    exitCodes: [0, 2, 3, 4, 5, 6, 7, 8, 9],
   });
 
   withMeta(server, {
@@ -84,13 +71,4 @@ export function register(program: Command): void {
     examples: ['commune-cli server create --name "hello"'],
     exitCodes: [0, 1],
   });
-}
-
-function statusToErrorCode(status: number) {
-  if (status === 401 || status === 403) return "E_AUTH" as const;
-  if (status === 404) return "E_NOT_FOUND" as const;
-  if (status === 409) return "E_CONFLICT" as const;
-  if (status === 429) return "E_RATE_LIMITED" as const;
-  if (status >= 500) return "E_SERVER" as const;
-  return "E_VALIDATION" as const;
 }

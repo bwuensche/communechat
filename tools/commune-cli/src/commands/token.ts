@@ -16,10 +16,6 @@ interface TokenCreateOptions {
   expiresDays?: string;
 }
 
-interface TokenRevokeArgs {
-  tokenId: string;
-}
-
 export function register(program: Command): void {
   const token = program
     .command("token")
@@ -110,22 +106,20 @@ export function register(program: Command): void {
     .description("Revoke an API token by ID (soft-deletes it)")
     .argument("<tokenId>", "ID of the token to revoke")
     .action(
-      runHandler<{ tokenId: string } & TokenRevokeArgs>(
-        async (_opts, ctx, cmd) => {
-          const tokenId = cmd.args[0];
-          if (!tokenId) {
-            throw new CliError({
-              code: "E_USAGE",
-              message: "Token ID is required",
-            });
-          }
-          const res = await ctx.client.raw<unknown>(
-            `/api/v1/tokens/${encodeURIComponent(tokenId)}`,
-            { method: "DELETE" },
-          );
-          emitSuccess(res.data, { requestId: res.requestId });
-        },
-      ),
+      runHandler(async (_opts, ctx, cmd) => {
+        const tokenId = cmd.args[0];
+        if (!tokenId) {
+          throw new CliError({
+            code: "E_USAGE",
+            message: "Token ID is required",
+          });
+        }
+        const res = await ctx.client.raw<unknown>(
+          `/api/v1/tokens/${encodeURIComponent(tokenId)}`,
+          { method: "DELETE" },
+        );
+        emitSuccess(res.data, { requestId: res.requestId });
+      }),
     );
 
   withMeta(revokeCmd, {

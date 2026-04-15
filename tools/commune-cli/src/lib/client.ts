@@ -162,17 +162,7 @@ export class CliClient {
 
     const requestId =
       response.headers.get("x-request-id") ?? generateRequestId();
-
-    let parsed: unknown = null;
-    const text = await response.text();
-    if (text.length > 0) {
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        // Non-JSON response — fall through; errors below will still fire.
-        parsed = text;
-      }
-    }
+    const parsed = await parseResponseBody(response);
 
     if (!response.ok) {
       throw cliErrorFromResponse(response.status, parsed, requestId);
@@ -196,16 +186,7 @@ export class CliClient {
   ): Promise<{ data: T; requestId: string }> {
     const requestId =
       response.headers.get("x-request-id") ?? generateRequestId();
-
-    let parsed: unknown = null;
-    const text = await response.text();
-    if (text.length > 0) {
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        parsed = text;
-      }
-    }
+    const parsed = await parseResponseBody(response);
 
     if (!response.ok) {
       throw cliErrorFromResponse(response.status, parsed, requestId);
@@ -283,11 +264,39 @@ export class CliClient {
 }
 
 /**
+ * Read a response body as JSON, falling back to the raw text if it isn't
+ * parseable and to `null` if the body is empty. Exported so commands using
+ * `rawResponse()` (multipart uploads, binary downloads) parse body shapes
+ * consistently with `raw()` / `handle()`.
+ */
+export async function parseResponseBody(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (text.length === 0) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+/**
+ * Extract the `x-request-id` header if present, falling back to a fresh
+ * generated id. Mirrors the behavior baked into `raw()` / `handle()` so
+ * callers of `rawResponse()` stay consistent.
+ */
+export function requestIdFromResponse(response: Response): string {
+  return response.headers.get("x-request-id") ?? generateRequestId();
+}
+
+/**
  * Extract a CliError from a non-2xx gateway response. The gateway's
  * convention is to return `{ code, message }` for errors, but we fall back
  * to generic messages if the body is empty or unstructured.
+ *
+ * Exported so commands that use `rawResponse()` (multipart uploads, binary
+ * downloads) can map error bodies the same way as `raw()` does internally.
  */
-function cliErrorFromResponse(
+export function cliErrorFromResponse(
   status: number,
   parsed: unknown,
   requestId: string,

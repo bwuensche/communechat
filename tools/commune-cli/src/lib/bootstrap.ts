@@ -23,7 +23,7 @@
 
 import { getClientPasswordHash } from "@commune/utils/password";
 
-import { CliClient } from "./client";
+import { CliClient, parseResponseBody } from "./client";
 import { CliError } from "./errors";
 import { writeProgress } from "./output";
 import {
@@ -291,32 +291,28 @@ async function ensureDevUser(
     }),
     headers: { "content-type": "application/json" },
   });
-  const text = await res.text();
-  let parsed: Record<string, unknown> = {};
-  try {
-    parsed = text ? (JSON.parse(text) as Record<string, unknown>) : {};
-  } catch {
-    // fall through
-  }
+  const body = (await parseResponseBody(res)) as {
+    user?: { id?: string };
+    existing?: { id?: string };
+  } | null;
 
   if (res.status === 201 || res.status === 200) {
-    const user = (parsed as { user?: { id?: string } }).user;
-    if (!user?.id) {
+    if (!body?.user?.id) {
       throw new CliError({
         code: "E_BOOTSTRAP",
         message: `dev/users returned no user id (status ${res.status})`,
       });
     }
-    return { created: res.status === 201, id: user.id };
+    return { created: res.status === 201, id: body.user.id };
   }
-  if (res.status === 409) {
-    const existing = (parsed as { existing?: { id?: string } }).existing;
-    if (existing?.id) return { created: false, id: existing.id };
+  if (res.status === 409 && body?.existing?.id) {
+    return { created: false, id: body.existing.id };
   }
   throw new CliError({
     code: "E_BOOTSTRAP",
-    message:
-      `dev/users ${input.email}: HTTP ${res.status} ${text || ""}`.trim(),
+    message: `dev/users ${input.email}: HTTP ${res.status} ${
+      typeof body === "string" ? body : JSON.stringify(body ?? {})
+    }`.trim(),
   });
 }
 
@@ -351,27 +347,23 @@ async function ensureDevUserWithToken(
     }),
     headers: { "content-type": "application/json" },
   });
-  const text = await res.text();
-  if (res.status !== 200 && res.status !== 201) {
-    throw new CliError({
-      code: "E_BOOTSTRAP",
-      message:
-        `dev/users+token ${input.email}: HTTP ${res.status} ${text || ""}`.trim(),
-    });
-  }
-  let parsed: {
+  const body = (await parseResponseBody(res)) as {
     user?: { id?: string };
     created?: boolean;
     apiToken?: { id?: string; token?: string };
-  } = {};
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    // fall through — caught below
+  } | null;
+
+  if (res.status !== 200 && res.status !== 201) {
+    throw new CliError({
+      code: "E_BOOTSTRAP",
+      message: `dev/users+token ${input.email}: HTTP ${res.status} ${
+        typeof body === "string" ? body : JSON.stringify(body ?? {})
+      }`.trim(),
+    });
   }
-  const userId = parsed.user?.id;
-  const apiToken = parsed.apiToken?.token;
-  const tokenId = parsed.apiToken?.id;
+  const userId = body?.user?.id;
+  const apiToken = body?.apiToken?.token;
+  const tokenId = body?.apiToken?.id;
   if (!userId || !apiToken || !tokenId) {
     throw new CliError({
       code: "E_BOOTSTRAP",
@@ -380,7 +372,7 @@ async function ensureDevUserWithToken(
     });
   }
   return {
-    created: res.status === 201 || parsed.created === true,
+    created: res.status === 201 || body?.created === true,
     userId,
     apiToken,
     tokenId,
@@ -412,18 +404,14 @@ async function ensureBootstrapServer(
     method: "POST",
     body: form,
   });
-  const text = await response.text();
+  const parsed = await parseResponseBody(response);
   if (!response.ok) {
     throw new CliError({
       code: "E_BOOTSTRAP",
-      message: `Failed to create bootstrap server: HTTP ${response.status} ${text}`,
+      message: `Failed to create bootstrap server: HTTP ${response.status} ${
+        typeof parsed === "string" ? parsed : JSON.stringify(parsed ?? {})
+      }`,
     });
-  }
-  let parsed: unknown = null;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    // fall through
   }
   const id = extractServerId(parsed);
   if (!id) {

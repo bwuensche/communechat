@@ -1,8 +1,18 @@
 # commune-cli — Maintainer Guide
 
-This file is for agents working **on** the CLI. Users read
-[README.md](./README.md); task-oriented agents read
-[.claude/skills/commune-cli/SKILL.md](../../.claude/skills/commune-cli/SKILL.md).
+This file is for agents working **on** the CLI. The reading order matters:
+
+1. **[DESIGN.md](./DESIGN.md)** — first principles, architecture, invariants.
+   **Read this before making any non-trivial change.** If a change violates a
+   principle, either the principle is wrong (fix the doc + the enforcement)
+   or the change is wrong (fix the change). Don't silently drift.
+2. **CLAUDE.md** (this file) — the "how to add a command" playbook. Concrete
+   steps, test patterns, ownership rules.
+3. **[ROADMAP.md](./ROADMAP.md)** — what's done, what's next, what's deferred.
+   Pick a checkbox before you start.
+4. **[README.md](./README.md)** — human-facing quickstart (not for you).
+5. **[.claude/skills/commune-cli/SKILL.md](../../.claude/skills/commune-cli/SKILL.md)** — task recipes for agents _using_ the CLI (also not for you, but it's what
+   your changes will be graded against).
 
 ## Directory map
 
@@ -33,6 +43,7 @@ tools/commune-cli/
 │   │   ├── server.ts
 │   │   ├── channel.ts
 │   │   ├── message.ts
+│   │   ├── file.ts
 │   │   ├── dev.ts
 │   │   ├── status.ts
 │   │   └── schema.ts
@@ -137,7 +148,6 @@ the missing metadata via `withMeta()` in the command file and re-run.
 
 Not in MVP; do not implement without a new plan:
 
-- `file upload/get/delete` — multipart upload, binary download.
 - `dm create/list/send`.
 - `role list/create/assign/permissions`.
 - `webhook create/list/rotate/test/deliveries`.
