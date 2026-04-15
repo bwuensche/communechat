@@ -7,6 +7,9 @@ dist
 .git
 .env*
 !.env.example
+
+# commune-cli repo-local profile directory — contains live cmc_* API tokens
+.commune-cli/
 *.md
 .vscode
 .idea

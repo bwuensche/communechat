@@ -1,0 +1,146 @@
+# commune-cli — Maintainer Guide
+
+This file is for agents working **on** the CLI. Users read
+[README.md](./README.md); task-oriented agents read
+[.claude/skills/commune-cli/SKILL.md](../../.claude/skills/commune-cli/SKILL.md).
+
+## Directory map
+
+```
+tools/commune-cli/
+├── README.md              # human quickstart
+├── CLAUDE.md              # you are here
+├── package.json           # name: @commune/cli, bin: commune-cli
+├── tsconfig.json          # bundler resolution + DOM lib (for fetch types)
+├── vitest.config.ts       # unit suite
+├── vitest.integration.config.ts  # __integration__/**, gated on COMMUNE_INTEGRATION
+├── src/
+│   ├── cli.ts             # entry point, commander wiring, top-level dispatcher
+│   ├── lib/
+│   │   ├── client.ts      # CliClient — the ONLY fetch surface in the package
+│   │   ├── profile.ts     # repo-local .commune-cli/profile.json with lock + atomic write
+│   │   ├── output.ts      # envelope + NDJSON + TTY renderer — the ONLY stdout/stderr surface
+│   │   ├── errors.ts      # CliError class + HTTP→exit-code table
+│   │   ├── bootstrap.ts   # `dev bootstrap` state machine
+│   │   ├── schema.ts      # walks the commander tree → JSON catalog
+│   │   ├── context.ts     # per-invocation CommandContext
+│   │   └── version.ts     # CLI_VERSION string
+│   ├── commands/
+│   │   ├── _helpers.ts    # runHandler(), emitSuccess(), withMeta()
+│   │   ├── auth.ts
+│   │   ├── token.ts
+│   │   ├── user.ts
+│   │   ├── server.ts
+│   │   ├── channel.ts
+│   │   ├── message.ts
+│   │   ├── dev.ts
+│   │   ├── status.ts
+│   │   └── schema.ts
+│   └── lib/**/*.test.ts   # unit tests (co-located)
+└── __integration__/
+    └── bootstrap.test.ts  # live-gateway e2e, gated on COMMUNE_INTEGRATION
+```
+
+## How to add a new command (5 steps)
+
+1. **Create `src/commands/<noun>.ts`.** Copy the shape of `message.ts` — one
+   `register(program: Command)` export, one command per action. Use
+   `runHandler<OptionsInterface>()` from `_helpers.ts` so errors flow through
+   the envelope writer automatically.
+
+2. **Call the gateway via `ctx.client.rpc.*` wherever possible.** That path
+   gives you compile-time safety against gateway drift via `hc<AppType>()`.
+   Only fall back to `ctx.client.raw()` / `ctx.client.rawResponse()` if the
+   route is NOT in `AppType` (the env-gated `/api/v1/dev/users` endpoint is
+   the only such case today).
+
+3. **Register the command in `src/cli.ts`.** Add the import near the top and
+   a `xxxCmd.register(program)` line alongside the others.
+
+4. **Attach schema metadata.** Every command must go through `withMeta(cmd, …)`
+   with a `summary`, at least one `example`, and the list of `exitCodes` it
+   can legitimately produce. The schema walker throws at runtime if any
+   leaf command is missing meta — this is the forcing function.
+
+5. **Add tests.** Unit test the happy path AND at least one error path in
+   `src/lib/<something>.test.ts` or `src/commands/<noun>.test.ts`. If your
+   command touches the bootstrap state machine, add an assertion to the
+   integration test in `__integration__/bootstrap.test.ts` too.
+
+Run `pnpm --filter @commune/cli typecheck`, `test`, and `lint` before
+committing. Then `pnpm commune-cli schema --json | jq '.commands[].name'`
+to confirm the walker picked up your new command.
+
+## Output contract invariants
+
+These are non-negotiable. If a PR breaks any of them, it is wrong:
+
+- **All stdout/stderr writes go through `lib/output.ts`.** No other file is
+  allowed to call `process.stdout.write`, `console.log`, or `console.error`.
+  Every command emits results via `emitSuccess` / `writeStream` and errors
+  via a thrown `CliError` that the dispatcher converts.
+
+- **All HTTP goes through `lib/client.ts`.** `fetch` is called in exactly
+  one place — the `CliClient.customFetch` private method. Commands access
+  the network via `ctx.client.rpc.*`, `ctx.client.raw()`, or
+  `ctx.client.rawResponse()`.
+
+- **No direct `@commune/db` imports.** The CLI is a pure HTTP client. If you
+  need to query the DB, the right answer is to add a gateway route.
+
+- **Type-only import of `AppType`.** Use
+  `import type { AppType } from "@commune/gateway"`. A value-import would
+  pull the entire gateway runtime into the CLI bundle.
+
+- **Errors always carry a code and (where possible) a hint.** Users who see
+  `E_AUTH` should also see "Run `commune-cli auth login`". Hints are the
+  difference between a good error and a bad one.
+
+- **Exit codes are stable.** Do not change the mapping in `errors.ts` without
+  a major version bump. Agents branch on these integers.
+
+## Test patterns
+
+- **Unit**: mock `fetch` by passing a `fetch:` option into `new CliClient(…)`
+  (see `client.test.ts` for the canonical example). Mock the profile store
+  by pointing it at a temp directory via `createTempProfileLocation()`.
+- **Integration**: the suite in `__integration__/bootstrap.test.ts` uses
+  `it.skipIf(!process.env.COMMUNE_INTEGRATION)` so normal `pnpm test` skips
+  it. Run with:
+  ```bash
+  COMMUNE_INTEGRATION=1 \
+  COMMUNE_DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local \
+    pnpm --filter @commune/cli test:integration
+  ```
+  You need a live gateway with `DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local`
+  exported in its environment.
+
+## Schema walker: what to do when it throws
+
+If `commune-cli schema` fails with "command X has no examples" or similar:
+**fix the command, not the walker.** The walker is deliberately strict so
+that every command the user can invoke is also machine-describable. Attach
+the missing metadata via `withMeta()` in the command file and re-run.
+
+## Ownership split vs the rest of the repo
+
+- **The CLI package owns everything under `tools/commune-cli/`.**
+- **It does not own** `apps/gateway/src/modules/dev/` — that's the backend
+  agent's territory. If the CLI needs a new gateway route (e.g., to support
+  a command in phase 2), file a request against the backend agent first and
+  let that land separately.
+- **It does not own** `packages/utils/src/password.ts` either, technically —
+  but it is the sole non-test consumer. Treat changes there as breaking for
+  the CLI until proven otherwise.
+
+## Phase 2 roadmap (reference only)
+
+Not in MVP; do not implement without a new plan:
+
+- `file upload/get/delete` — multipart upload, binary download.
+- `dm create/list/send`.
+- `role list/create/assign/permissions`.
+- `webhook create/list/rotate/test/deliveries`.
+- `agent memory get/set/list`, `agent context`, `agent status`.
+- `admin user/server/audit/settings` (hits `:3005` — needs the admin URL wired).
+- `events tail` (WebSocket stream, NDJSON output).

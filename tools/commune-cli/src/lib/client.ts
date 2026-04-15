@@ -1,0 +1,315 @@
+// Typed API client wrapper for commune-cli.
+//
+// All HTTP traffic in the CLI goes through this file. Every other module
+// either receives a CliClient instance (via the command context) or throws
+// a CliError. Nothing else is allowed to reach for `fetch` directly.
+//
+// Two surfaces:
+//
+//   1. `client.rpc` — the `hc<AppType>()` proxy from hono/client. Use this
+//      for every route that is part of the gateway's exported AppType. You
+//      get compile-time breakage if a route changes signature, which is
+//      exactly the safety net the plan wants.
+//
+//   2. `client.raw(path, init)` — escape hatch for routes that are not in
+//      AppType. Today the only such route is the env-gated `/api/v1/dev/users`
+//      endpoint — it is mounted imperatively in gateway/src/index.ts and
+//      therefore does not contribute to AppType. If you need another raw
+//      call, first ask whether the route SHOULD be in AppType.
+//
+// Both surfaces go through the same custom fetch, which:
+//   - Prepends the configured base URL to relative paths.
+//   - Injects Authorization: Bearer <token>.
+//   - Attaches an X-Request-Id header (generated if the caller did not
+//     provide one) so requests can be correlated with gateway logs.
+//   - Enforces a request timeout via AbortController.
+//   - Translates every non-2xx response into a CliError with the correct
+//     exit code, pulling `code`/`message`/`hint` out of the JSON body when
+//     present.
+//   - Translates network failures (ECONNREFUSED, ETIMEDOUT, AbortError) into
+//     E_NETWORK.
+
+import { hc } from "hono/client";
+import type { AppType } from "@commune/gateway";
+import { customAlphabet } from "nanoid";
+
+import { CliError, cliErrorCodeFromStatus } from "./errors";
+
+const REQUEST_TIMEOUT_MS = 15_000;
+
+// Request id generator: matches the gateway's convention of
+// `req_` + URL-safe chars. This is only used when the gateway doesn't echo
+// an x-request-id back — normally we prefer whatever the gateway sent.
+const nanoid = customAlphabet("0123456789abcdefghijklmnopqrstuvwxyz", 14);
+function generateRequestId(): string {
+  return `req_${nanoid()}`;
+}
+
+export interface ClientOptions {
+  /** Base URL of the gateway, e.g. "http://localhost:3000". */
+  apiUrl: string;
+  /** Bearer token — API token (cmc_*) or JWT. Optional for public routes. */
+  token?: string;
+  /** DEV_BOOTSTRAP_TOKEN — used ONLY by the raw `/api/v1/dev/users` call. */
+  devBootstrapToken?: string;
+  /** Optional custom fetch (dependency injection for tests). */
+  fetch?: typeof fetch;
+  /** Override the per-request timeout. Mostly for tests. */
+  timeoutMs?: number;
+}
+
+export interface RawRequestInit {
+  method?: string;
+  headers?: Record<string, string>;
+  body?: BodyInit;
+  /**
+   * If true, use devBootstrapToken instead of the normal bearer token.
+   * Routes that accept DEV_BOOTSTRAP_TOKEN should set this.
+   */
+  useDevBootstrapToken?: boolean;
+  /** Skip the timeout (rare; mainly for long-lived streams). */
+  noTimeout?: boolean;
+}
+
+export interface RawResponse<T = unknown> {
+  status: number;
+  ok: boolean;
+  data: T;
+  requestId: string;
+}
+
+/**
+ * The CliClient is the one-and-only HTTP surface for the rest of the CLI.
+ * It wraps hc<AppType>() and exposes a `raw()` escape hatch.
+ */
+export class CliClient {
+  readonly apiUrl: string;
+  readonly rpc: ReturnType<typeof hc<AppType>>;
+  private readonly token?: string;
+  private readonly devBootstrapToken?: string;
+  private readonly fetchImpl: typeof fetch;
+  private readonly timeoutMs: number;
+
+  constructor(opts: ClientOptions) {
+    this.apiUrl = opts.apiUrl.replace(/\/+$/, "");
+    this.token = opts.token;
+    this.devBootstrapToken = opts.devBootstrapToken;
+    this.fetchImpl = opts.fetch ?? fetch;
+    this.timeoutMs = opts.timeoutMs ?? REQUEST_TIMEOUT_MS;
+
+    // hc() uses the base URL and our custom fetch. We bind `customFetch` so
+    // the closure captures `this`.
+    this.rpc = hc<AppType>(this.apiUrl, {
+      fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+        this.customFetch(input, init, false),
+    });
+  }
+
+  /**
+   * Fire a request and return the untouched `Response` object so the caller
+   * can inspect headers (Set-Cookie, ETag, etc.). This is the escape hatch
+   * used by `auth login`, which needs to read the access_token cookie.
+   *
+   * Unlike `raw()`, this method does NOT throw on non-2xx — you get the
+   * response object and can decide what to do with it. It still throws on
+   * network/transport failure, with the usual E_NETWORK mapping.
+   */
+  async rawResponse(
+    path: string,
+    init: RawRequestInit = {},
+  ): Promise<Response> {
+    const url = path.startsWith("http")
+      ? path
+      : `${this.apiUrl}${path.startsWith("/") ? "" : "/"}${path}`;
+    return this.customFetch(
+      url,
+      {
+        method: init.method ?? "GET",
+        headers: init.headers,
+        body: init.body,
+      },
+      init.useDevBootstrapToken === true,
+      init.noTimeout === true,
+    );
+  }
+
+  /**
+   * Fire a raw request at the gateway. Returns parsed JSON in a small
+   * envelope with status + requestId. Throws CliError on non-2xx or
+   * network failure.
+   *
+   * Only use this for routes that aren't in AppType. Prefer `client.rpc.*`
+   * wherever possible.
+   */
+  async raw<T = unknown>(
+    path: string,
+    init: RawRequestInit = {},
+  ): Promise<RawResponse<T>> {
+    const url = path.startsWith("http")
+      ? path
+      : `${this.apiUrl}${path.startsWith("/") ? "" : "/"}${path}`;
+
+    const response = await this.customFetch(
+      url,
+      {
+        method: init.method ?? "GET",
+        headers: init.headers,
+        body: init.body,
+      },
+      init.useDevBootstrapToken === true,
+      init.noTimeout === true,
+    );
+
+    const requestId =
+      response.headers.get("x-request-id") ?? generateRequestId();
+
+    let parsed: unknown = null;
+    const text = await response.text();
+    if (text.length > 0) {
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        // Non-JSON response — fall through; errors below will still fire.
+        parsed = text;
+      }
+    }
+
+    if (!response.ok) {
+      throw cliErrorFromResponse(response.status, parsed, requestId);
+    }
+
+    return {
+      status: response.status,
+      ok: true,
+      data: parsed as T,
+      requestId,
+    };
+  }
+
+  /**
+   * Convert an `hc<AppType>()` response into the same envelope shape the raw
+   * path returns, translating errors along the way. Most commands invoke
+   * `client.rpc.*` directly and then pass the Response here.
+   */
+  async handle<T = unknown>(
+    response: Response,
+  ): Promise<{ data: T; requestId: string }> {
+    const requestId =
+      response.headers.get("x-request-id") ?? generateRequestId();
+
+    let parsed: unknown = null;
+    const text = await response.text();
+    if (text.length > 0) {
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        parsed = text;
+      }
+    }
+
+    if (!response.ok) {
+      throw cliErrorFromResponse(response.status, parsed, requestId);
+    }
+    return { data: parsed as T, requestId };
+  }
+
+  // -------------------------------------------------------------------------
+  // Private: the one place in the package that actually calls fetch.
+  // -------------------------------------------------------------------------
+  private async customFetch(
+    input: RequestInfo | URL,
+    init: RequestInit | undefined,
+    useDevBootstrapToken: boolean,
+    noTimeout = false,
+  ): Promise<Response> {
+    const headers = new Headers(init?.headers);
+
+    // Authorization: dev-bootstrap routes use a different token.
+    if (useDevBootstrapToken) {
+      if (!this.devBootstrapToken) {
+        throw new CliError({
+          code: "E_AUTH",
+          message: "DEV_BOOTSTRAP_TOKEN is not set",
+          hint: "Export DEV_BOOTSTRAP_TOKEN on your gateway AND pass --dev-token or set COMMUNE_DEV_BOOTSTRAP_TOKEN for the CLI.",
+        });
+      }
+      headers.set("Authorization", `Bearer ${this.devBootstrapToken}`);
+    } else if (this.token) {
+      headers.set("Authorization", `Bearer ${this.token}`);
+    }
+
+    // Always include a request id so gateway logs can correlate.
+    if (!headers.has("x-request-id")) {
+      headers.set("x-request-id", generateRequestId());
+    }
+
+    // JSON bodies get a content-type unless the caller already set one.
+    if (
+      init?.body &&
+      typeof init.body === "string" &&
+      !headers.has("content-type")
+    ) {
+      headers.set("content-type", "application/json");
+    }
+
+    const controller = new AbortController();
+    const timeout = noTimeout
+      ? null
+      : setTimeout(() => controller.abort(), this.timeoutMs);
+
+    try {
+      const response = await this.fetchImpl(input, {
+        ...init,
+        headers,
+        signal: controller.signal,
+      });
+      return response;
+    } catch (err) {
+      // AbortError + network errors both land here.
+      const message =
+        (err as Error).name === "AbortError"
+          ? `Request timed out after ${this.timeoutMs}ms`
+          : (err as Error).message || "Network failure";
+      throw new CliError({
+        code: "E_NETWORK",
+        message,
+        hint: `Is the gateway running at ${this.apiUrl}? Try \`commune-cli status\`.`,
+        cause: err,
+      });
+    } finally {
+      if (timeout) clearTimeout(timeout);
+    }
+  }
+}
+
+/**
+ * Extract a CliError from a non-2xx gateway response. The gateway's
+ * convention is to return `{ code, message }` for errors, but we fall back
+ * to generic messages if the body is empty or unstructured.
+ */
+function cliErrorFromResponse(
+  status: number,
+  parsed: unknown,
+  requestId: string,
+): CliError {
+  const code = cliErrorCodeFromStatus(status);
+  let message = `Gateway returned ${status}`;
+  let hint: string | undefined;
+
+  if (parsed && typeof parsed === "object") {
+    const body = parsed as {
+      code?: string;
+      message?: string;
+      error?: { code?: string; message?: string; hint?: string };
+    };
+    if (body.error && typeof body.error === "object") {
+      if (body.error.message) message = body.error.message;
+      if (body.error.hint) hint = body.error.hint;
+    } else {
+      if (body.message) message = body.message;
+      if (body.code) message = `${body.code}: ${message}`;
+    }
+  }
+
+  return new CliError({ code, message, hint, requestId });
+}

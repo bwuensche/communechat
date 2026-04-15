@@ -1,0 +1,223 @@
+---
+name: commune-cli
+description: Drive the Commune gateway (create users, mint tokens, send messages, bootstrap a full dev environment) via a typed, agent-friendly CLI with stable JSON output and deterministic exit codes.
+---
+
+# commune-cli Skill
+
+Task-oriented recipes for using `commune-cli` to script Commune operations.
+
+**Before anything else:** run `pnpm commune-cli schema --json` once per session
+to get the full machine-readable command catalog. This file only documents the
+common recipes — the schema dump is the authoritative reference.
+
+## One-time setup
+
+Start the gateway with the dev-bootstrap env var set so the `/api/v1/dev/users`
+route is mounted:
+
+```bash
+docker-compose up -d
+DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local pnpm --filter @commune/gateway dev
+```
+
+Then in another shell, export the matching token so the CLI can reach the
+bootstrap endpoint:
+
+```bash
+export COMMUNE_DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local
+```
+
+The CLI reads profiles from `.commune-cli/profile.json` at the repo root
+(gitignored). Profile precedence for every command: `--token/--url` flag > env
+var > active profile > defaults (`http://localhost:3000`).
+
+## Output contract (read once, rely on forever)
+
+Every command emits one of three shapes on stdout:
+
+```json
+// single success
+{"ok": true, "data": {…}, "requestId": "…", "warnings": []}
+
+// single failure
+{"ok": false, "error": {"code": "E_…", "message": "…", "hint": "…"}, "requestId": "…"}
+
+// NDJSON stream (message list, dev bootstrap progress)
+{"ok": true, "seq": 0, "data": {…}}
+{"ok": true, "seq": 1, "data": {…}}
+{"ok": true, "done": true, "seq": 2, "count": 2}
+```
+
+Progress events during long ops go to **stderr** as NDJSON; suppress with `--quiet`.
+
+Exit codes (stable): `0` ok · `1` generic · `2` usage · `3` validation · `4` auth
+· `5` not found · `6` conflict · `7` rate limited · `8` network · `9` server.
+
+Agents can branch on exit code without parsing message strings.
+
+## Recipe 1 — Bootstrap a fresh dev environment
+
+The killer command. One invocation replaces the old 17-curl sequence from
+the `frontend-test` skill.
+
+```bash
+pnpm commune-cli dev bootstrap
+```
+
+What it does (idempotent — safe to re-run):
+
+1. Probes `GET /health`.
+2. Reads `COMMUNE_DEV_BOOTSTRAP_TOKEN`.
+3. Creates `e2e-agent@test.local` (pre-verified) via `/api/v1/dev/users`.
+4. Creates `e2e-human@test.local` (pre-verified).
+5. Logs in as e2e-agent.
+6. Creates an API token named `commune-cli-bootstrap` with scopes
+   `messages:send`, `messages:read`, `channels:read`, `ws:connect`.
+7. Creates a server named `commune-cli dev`.
+8. Creates a `#general` channel in it.
+9. Writes profile.json atomically (bootstrapServerId, bootstrapChannelId,
+   token for `dev` profile, token for `dev-human`).
+10. Smoke-tests with `GET /users/@me` using the fresh token.
+
+Re-running a provisioned env: every step should report `skipped` on stderr
+and the final envelope is `ok: true`. If you want to tear down and recreate:
+
+```bash
+pnpm commune-cli dev bootstrap --fresh
+```
+
+**Expected success envelope:**
+
+```json
+{
+  "ok": true,
+  "data": {
+    "profile": "dev",
+    "bootstrapServerId": "srv_…",
+    "bootstrapChannelId": "ch_…"
+  },
+  "warnings": []
+}
+```
+
+Failure modes you should handle:
+
+- Exit `4` → missing/wrong `COMMUNE_DEV_BOOTSTRAP_TOKEN`. Hint will tell you.
+- Exit `8` → gateway not running. Start it, retry.
+
+## Recipe 2 — Send a message as e2e-agent
+
+After bootstrap, the default `dev` profile already holds a valid API token and
+the bootstrap channel id:
+
+```bash
+CHANNEL=$(jq -r '.profiles.dev.bootstrapChannelId' .commune-cli/profile.json)
+pnpm commune-cli message send --channel-id "$CHANNEL" --content 'hello from CLI'
+```
+
+**Expected:** `{"ok": true, "data": {"messageId": "msg_…", "createdAt": "…"}, …}`
+
+To send into any other channel, pass `--channel-id` directly.
+
+## Recipe 3 — Mint a scoped token for a new agent
+
+Once you have a valid session (either via `dev bootstrap` or `auth login`),
+create a new API token scoped to the operations the target agent needs:
+
+```bash
+pnpm commune-cli token create \
+  --name my-new-agent \
+  --scopes 'messages:send,messages:read,channels:read' \
+  --expires-days 30
+```
+
+**Expected:** The raw token is returned **only once** in the envelope's
+`data.token` field (format: `cmc_…`). Save it immediately — the gateway
+stores only the hash and there is no way to recover it later.
+
+List and revoke existing tokens:
+
+```bash
+pnpm commune-cli token list
+pnpm commune-cli token revoke <tokenId>
+```
+
+## Recipe 4 — List recent messages in a channel
+
+Streams NDJSON, one envelope per message, terminating with a `done` envelope.
+Perfect for piping into `jq`:
+
+```bash
+pnpm commune-cli message list --channel-id "$CHANNEL" --limit 10 \
+  | jq -r 'select(.done | not) | .data.content'
+```
+
+Paginate backwards through history with `--before <messageId>`. The `done`
+envelope's `count` field tells you how many items were streamed.
+
+## Recipe 5 — Tear down and reset
+
+```bash
+pnpm commune-cli dev reset
+```
+
+Deletes the bootstrap server (cascades channels + messages), revokes
+bootstrap tokens, and empties the `dev` profile. Safe to call on an already-reset
+environment (idempotent).
+
+To wipe the profile file entirely without touching the server state, delete
+`.commune-cli/profile.json` by hand — there is no CLI command for that (by
+design; losing state should be explicit).
+
+## Health check / whoami
+
+Two commands useful at the start of any agent workflow:
+
+```bash
+pnpm commune-cli status        # gateway reachable + current auth summary
+pnpm commune-cli auth whoami   # current user (requires valid token)
+```
+
+`status` works without a token; `auth whoami` does not.
+
+## When to fall back to the schema dump
+
+The recipes above cover ~90% of day-to-day use. For anything else, lean on:
+
+```bash
+pnpm commune-cli schema --json
+```
+
+That catalog lists every command, its flags, argument types, success sample,
+and the exit codes it can legitimately emit. Read it once per session; it's
+the single source of truth. If a command you need isn't there, it's either
+a phase 2 feature (see `tools/commune-cli/CLAUDE.md` roadmap) or a bug to
+file against the CLI maintainer.
+
+## Gotchas
+
+- **`auth login` stores a session JWT (from the `access_token` cookie), not a
+  `cmc_*` API token.** For long-lived CLI sessions, immediately follow
+  login with `token create` and store the returned token — or just use
+  `dev bootstrap`, which handles this automatically.
+- **`dev bootstrap` step 6 (API token) is only partially idempotent.** If the
+  `commune-cli-bootstrap` token already exists we cannot recover its raw
+  value (the gateway stores only the hash). The step reports `skipped` and
+  we rely on the profile's cached value. If you deleted the profile but not
+  the token, run `dev bootstrap --fresh` to revoke + recreate.
+- **`user create` is dev-only in MVP.** It wraps `/api/v1/dev/users` and
+  requires `COMMUNE_DEV_BOOTSTRAP_TOKEN`. Normal public registration is not
+  exposed by the CLI; use the web app for that.
+- **`server create` uses multipart/form-data** to match the gateway contract,
+  so it cannot be driven purely from stdin. Pass `--name` / `--description`
+  as flags.
+- **File upload / DM / webhook / admin commands are phase 2.** The schema
+  dump will not list them until they ship. Don't ask the CLI to do them yet.
+
+## Related skills
+
+- `.claude/skills/frontend-test/SKILL.md` — the E2E browser test skill. Phase 2
+  will rewrite its manual user-setup block around `dev bootstrap`.
+- `tools/commune-cli/CLAUDE.md` — maintainer guide for agents working **on**
+  the CLI (adding commands, invariants, test patterns).

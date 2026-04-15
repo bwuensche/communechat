@@ -88,4 +88,18 @@ export default tseslint.config(
       "security/detect-pseudoRandomBytes": "error",
     },
   },
+  // commune-cli: disable FS-path and object-injection security advisories.
+  // The CLI owns its filesystem paths (profile location derived from repo
+  // root + known filenames — not user input), its pretty-renderer iterates
+  // controlled object keys, and the schema walker stores metadata on a
+  // symbol key by design. These rules fire on every file and none of the
+  // hits are real — silencing them at the package level is cleaner than
+  // scattering per-line eslint-disable comments across the package.
+  {
+    files: ["tools/commune-cli/**/*.ts"],
+    rules: {
+      "security/detect-non-literal-fs-filename": "off",
+      "security/detect-object-injection": "off",
+    },
+  },
 );

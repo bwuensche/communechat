@@ -35,7 +35,8 @@
     "audit": "pnpm audit --audit-level=moderate",
     "audit:fix": "pnpm audit --fix",
     "security": "pnpm audit && pnpm lint",
-    "backlog": "node --import tsx scripts/backlog.ts"
+    "backlog": "node --import tsx scripts/backlog.ts",
+    "commune-cli": "tsx tools/commune-cli/src/cli.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",

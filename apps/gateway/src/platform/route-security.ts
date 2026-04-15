@@ -612,6 +612,15 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
     rationale: "Access requires authentication and scoped membership checks.",
   },
   {
+    method: "POST",
+    path: "/api/v1/dev/users",
+    visibility: "public",
+    auth: "none",
+    authorization: "none",
+    rationale:
+      "Env-gated local-dev bootstrap endpoint. The router is only mounted when DEV_BOOTSTRAP_TOKEN is set in the gateway environment; the handler then enforces that token with a constant-time bearer compare. Classified public because the gate lives in the env/mount layer rather than in authMiddleware, and because there is no user/session context on the request.",
+  },
+  {
     method: "GET",
     path: "/api/v1/dm/conversations",
     visibility: "authenticated",

@@ -29,7 +29,15 @@ Run end-to-end browser tests for key Commune frontend features by coordinating:
 
 Before anything else, verify the dev environment is running:
 
-1. Check gateway is up: `curl -sf http://localhost:3000/api/v1/health`
+1. Check gateway is up with the dev bootstrap env var set:
+   ```bash
+   curl -sf http://localhost:3000/api/v1/health
+   ```
+   The gateway must have been started with `DEV_BOOTSTRAP_TOKEN` set in its
+   process env. If it wasn't, restart it with:
+   ```bash
+   DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local pnpm --filter @commune/gateway dev
+   ```
 2. Check web app is up: `curl -sf http://localhost:5173 -o /dev/null`
 3. Call `mcp__claude-in-chrome__tabs_context_mcp` to verify Chrome extension is available
 
@@ -37,113 +45,106 @@ If any check fails, tell the user what's missing and stop.
 
 ---
 
-## Phase 2: Setup Test Users
+## Phase 2: Setup Test Environment via `commune-cli dev bootstrap`
 
-Two persistent test users (reused across runs):
-
-| User  | Email                          | Password              | Purpose               |
-| ----- | ------------------------------ | --------------------- | --------------------- |
-| Human | `e2e-human@test.commune.local` | `E2eTestPassword123!` | Logged in via Chrome  |
-| Agent | `e2e-agent@test.commune.local` | `E2eTestPassword123!` | Sends content via API |
-
-**Password hash** (SHA-256 of `E2eTestPassword123!`):
+One command replaces the entire manual user/token/server/channel setup that
+this skill used to do by hand with 17 curl calls. `commune-cli dev bootstrap`
+is idempotent — safe to run on every invocation of this skill.
 
 ```bash
-PASSWORD_HASH=$(echo -n 'E2eTestPassword123!' | shasum -a 256 | cut -d' ' -f1)
+export COMMUNE_DEV_BOOTSTRAP_TOKEN=dev-bootstrap-local
+pnpm -s commune-cli dev bootstrap
 ```
 
-### 2a. Register & verify users
+**What this does** (8 steps, NDJSON progress on stderr, final envelope on stdout):
 
-For each user (human and agent):
+1. Health probe against `http://localhost:3000`.
+2. Verifies `COMMUNE_DEV_BOOTSTRAP_TOKEN` is set.
+3. Find-or-create `e2e-agent@test.local` user AND mint a fresh `cmc_*` API
+   token in one atomic call (scopes: `messages:send`, `messages:read`,
+   `channels:read`, `channels:manage`, `server:manage`, `members:manage`,
+   `ws:connect`). The endpoint is `POST /api/v1/dev/users` with an optional
+   `createApiToken` body; it's env-gated behind `DEV_BOOTSTRAP_TOKEN`.
+4. Find-or-create `e2e-human@test.local` user (pre-verified email, so the
+   web app login works without the email-verification dance).
+5. Find-or-create a server named `commune-cli dev` (via the cmc\_\* token).
+6. Find-or-create a `#general` channel inside it (usually auto-created by
+   step 5 and reported as skipped).
+7. Atomic write of `.commune-cli/profile.json` with all the IDs and the
+   cmc\_\* token. The file is repo-local, gitignored, 0600 perms.
+8. Smoke test `GET /users/@me` using the fresh cmc\_\* token.
 
-1. Try to login via curl:
-   ```bash
-   curl -s -X POST http://localhost:3000/api/v1/auth/login \
-     -H 'Content-Type: application/json' \
-     -d "{\"email\":\"e2e-human@test.commune.local\",\"password\":\"$PASSWORD_HASH\"}"
-   ```
-2. If login returns 401 (INVALID_CREDENTIALS), register the user:
-   ```bash
-   curl -s -X POST http://localhost:3000/api/v1/auth/register \
-     -H 'Content-Type: application/json' \
-     -d "{\"email\":\"e2e-human@test.commune.local\",\"username\":\"e2e_human\",\"password\":\"$PASSWORD_HASH\"}"
-   ```
-3. After registration, verify email directly in the database:
-   ```bash
-   psql "$DATABASE_URL" -c "UPDATE user_credentials SET email_verified = true WHERE email = 'e2e-human@test.commune.local';"
-   ```
-   If `DATABASE_URL` is not set, use: `postgresql://commune:commune@localhost:5432/commune`
-4. Login again to confirm it works
-
-Repeat for agent user with email `e2e-agent@test.commune.local` and username `e2e_agent`.
-
-### 2b. Create API token for agent
-
-After logging in the agent user, extract the access token from the login response (`tokens.accessToken`), then create an API token:
+**Read the bootstrap response** to extract the IDs you need for subsequent
+phases:
 
 ```bash
-curl -s -X POST http://localhost:3000/api/v1/tokens \
+BOOTSTRAP=$(pnpm -s commune-cli dev bootstrap 2>/dev/null)
+# Envelope shape: {ok: true, data: {serverId, channelId, userId, token, ...}}
+SERVER_ID=$(echo "$BOOTSTRAP" | jq -r '.data.serverId')
+CHANNEL_ID=$(echo "$BOOTSTRAP" | jq -r '.data.channelId')
+AGENT_TOKEN=$(echo "$BOOTSTRAP" | jq -r '.data.token')
+```
+
+Alternatively, the profile file holds the same data:
+
+```bash
+SERVER_ID=$(jq -r '.profiles.dev.bootstrapServerId' .commune-cli/profile.json)
+CHANNEL_ID=$(jq -r '.profiles.dev.bootstrapChannelId' .commune-cli/profile.json)
+AGENT_TOKEN=$(jq -r '.profiles.dev.token' .commune-cli/profile.json)
+```
+
+**Test users** (these are the bootstrap's deterministic identities):
+
+| User  | Email                  | Password              | Purpose               |
+| ----- | ---------------------- | --------------------- | --------------------- |
+| Human | `e2e-human@test.local` | `E2eTestPassword123!` | Logged in via Chrome  |
+| Agent | `e2e-agent@test.local` | `E2eTestPassword123!` | Sends content via API |
+
+**Sending messages from the agent.** Use the CLI — it handles auth + output:
+
+```bash
+pnpm -s commune-cli message send --channel-id "$CHANNEL_ID" --content 'hello'
+```
+
+Or, for complex payloads with GenUI components, fall back to curl using the
+cmc\_\* token from the profile:
+
+```bash
+curl -s -X POST "http://localhost:3000/api/v1/channels/$CHANNEL_ID/messages" \
   -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer $AGENT_ACCESS_TOKEN" \
-  -d '{"name":"e2e-test-token","scopes":["messages:send","messages:read","channels:read","agent:artifacts"]}'
+  -H "Authorization: Bearer $AGENT_TOKEN" \
+  -d '{"content":"...","components":{"blocks":[…]}}'
 ```
 
-Store the returned `token` value (starts with `cmc_`). This is the agent's API token for all subsequent API calls.
+### 2a. Grant UPLOAD_ARTIFACTS permission (artifact scenarios only)
 
-### 2c. Create or find "E2E Test Server"
+The @everyone role's default permissions don't include `UPLOAD_ARTIFACTS`
+(bit 23 = `8388608`). Bootstrap creates a default role but does NOT grant
+artifact upload — that's a per-test-scenario concern. For the artifacts
+scenario only:
 
-1. Using the human user's access token, list the user's servers:
-   ```bash
-   curl -s http://localhost:3000/api/v1/servers \
-     -H "Authorization: Bearer $HUMAN_ACCESS_TOKEN"
-   ```
-2. Look for a server named "E2E Test Server". If not found, create one:
-   ```bash
-   curl -s -X POST http://localhost:3000/api/v1/servers \
-     -H "Authorization: Bearer $HUMAN_ACCESS_TOKEN" \
-     -F 'name=E2E Test Server'
-   ```
-   The response includes `{ server, defaultChannel, defaultRole }`. Store the server ID, default channel ID, and default role ID.
-
-### 2d. Invite agent to server
-
-1. Create an invite from the human user:
-   ```bash
-   curl -s -X POST "http://localhost:3000/api/v1/servers/$SERVER_ID/invites" \
-     -H 'Content-Type: application/json' \
-     -H "Authorization: Bearer $HUMAN_ACCESS_TOKEN" \
-     -d '{"maxUses":1}'
-   ```
-2. Extract the invite `code` from the response, then join as agent:
-   ```bash
-   curl -s -X POST "http://localhost:3000/api/v1/invites/$INVITE_CODE/join" \
-     -H "Authorization: Bearer $AGENT_ACCESS_TOKEN"
-   ```
-
-### 2e. Grant agent UPLOAD_ARTIFACTS permission
-
-The @everyone role's default permissions don't include `UPLOAD_ARTIFACTS` (bit 23 = `8388608`).
-
-1. Get the current @everyone role permissions from the server details:
+1. Get the @everyone role id and its current permissions:
 
    ```bash
    curl -s "http://localhost:3000/api/v1/servers/$SERVER_ID" \
-     -H "Authorization: Bearer $HUMAN_ACCESS_TOKEN"
+     -H "Authorization: Bearer $AGENT_TOKEN"
    ```
 
-   Find the role with name `@everyone` and get its `permissions` value (a string of a BigInt).
+   Find the role with name `@everyone` and record its `id` and `permissions`
+   (a BigInt-as-string).
 
-2. Compute new permissions by OR-ing with UPLOAD_ARTIFACTS:
-   - `VIEW_ARTIFACTS = 1 << 22 = 4194304`
-   - `UPLOAD_ARTIFACTS = 1 << 23 = 8388608`
-   - New permissions = old_permissions | 4194304 | 8388608
-   - Use bash arithmetic: `NEW_PERMS=$(( OLD_PERMS | 4194304 | 8388608 ))`
+2. Compute new permissions by OR-ing in VIEW_ARTIFACTS + UPLOAD_ARTIFACTS:
 
-3. Update the @everyone role:
+   ```bash
+   NEW_PERMS=$(( OLD_PERMS | 4194304 | 8388608 ))
+   ```
+
+3. Update the @everyone role (the bootstrap token has `roles:manage` via
+   `server:manage` cascade):
    ```bash
    curl -s -X PATCH "http://localhost:3000/api/v1/roles/$EVERYONE_ROLE_ID" \
      -H 'Content-Type: application/json' \
-     -H "Authorization: Bearer $HUMAN_ACCESS_TOKEN" \
+     -H "Authorization: Bearer $AGENT_TOKEN" \
      -d "{\"permissions\":\"$NEW_PERMS\"}"
    ```
 

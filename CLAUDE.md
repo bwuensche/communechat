@@ -15,6 +15,7 @@ pnpm test                         # Run tests
 pnpm lint                         # Check style
 docker-compose up -d              # Start PostgreSQL + Redis + LiveKit
 pnpm backlog <command>            # Manage BACKLOG.md (reserve, status, show, list, check, add)
+pnpm commune-cli <command>        # Agent-friendly CLI (see tools/commune-cli/CLAUDE.md)
 ```
 
 ## Documentation Commands

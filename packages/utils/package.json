@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./redis": "./src/redis.ts",
     "./logger": "./src/logger.ts",
-    "./validation": "./src/validation.ts"
+    "./validation": "./src/validation.ts",
+    "./password": "./src/password.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

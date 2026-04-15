@@ -90,3 +90,36 @@ Two layers ensure every route has explicit auth:
 - ONE Redis subscription per server (not per user) — see LEARNINGS L024
 - Broadcast helpers: `broadcastToChannel()`, `broadcastToServer()`, `broadcastToUser()`
 - Events publish on successful DB write, not on route handler
+
+## Env-Gated Modules
+
+Some modules are only usable when a specific environment variable is set at
+gateway startup. They still live under `src/modules/` like any other module.
+
+| Module         | Env var               | Purpose                                                                                                     |
+| -------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `modules/dev/` | `DEV_BOOTSTRAP_TOKEN` | `POST /api/v1/dev/users` — find-or-create pre-verified users (+ optional cmc\_\* API token) for commune-cli |
+
+**Mounting pattern.** These modules are mounted **unconditionally** in the
+main `.route()` chain, positioned BEFORE any broad `/api/v1` catch-alls
+(channels, messages, etc.) so that Hono's prefix precedence keeps their paths
+from being intercepted by the catch-alls' `.use("*", authMiddleware)` stacks.
+The handler enforces the env check itself, short-circuiting to 404 via a
+middleware that runs before any body validation — so when the env var is
+unset, the route appears to not exist at all. Never check the env inside the
+business logic; do it in a pre-validator middleware.
+
+**Auth.** Env-gated dev routes use a constant-time comparison against
+`process.env.DEV_BOOTSTRAP_TOKEN` (`crypto.timingSafeEqual`) and are exempt
+from CSRF (added to `EXEMPT_PATHS` in `apps/gateway/src/platform/csrf.ts`)
+because bearer-only callers have no cookie jar. Never enable these env vars
+in staging or production.
+
+**Why not conditional mount?** Earlier the dev routes were mounted in an
+imperative `if` block after the chain. That works for Hono dispatch but
+loses the route from `AppType` and — more importantly — the broad `/api/v1`
+catch-alls registered earlier in the chain captured the path via their own
+`.use("*", authMiddleware)` and returned 401 before the dev handler could
+run. Mounting in the chain at a specific prefix gives the dev route prefix
+precedence and keeps it in `AppType` so commune-cli's `hc<AppType>()` client
+can call it type-safely.

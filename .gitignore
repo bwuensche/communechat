@@ -42,6 +42,9 @@ schema.sql
 # Change manifests (temporary planning files)
 .changes/
 
+# commune-cli repo-local profile directory
+.commune-cli/
+
 # Database
 *.sqlite
 *.db

@@ -4,7 +4,11 @@
 import { testDb } from "../db";
 import { actors, userCredentials, type UserRecord } from "@commune/db";
 import argon2 from "argon2";
-import { createHash } from "crypto";
+import { getClientPasswordHash } from "@commune/utils/password";
+
+// Re-export so existing callers (tests, auth-client) keep working after the
+// canonical implementation moved into @commune/utils/password.
+export { getClientPasswordHash };
 
 // Default test password (plaintext)
 export const DEFAULT_TEST_PASSWORD = "TestPassword123!";
@@ -14,12 +18,11 @@ let userCounter = 0;
 
 /**
  * Hash a password using the same double-hash scheme as the app:
- * 1. Client hashes with SHA-256 (simulated here)
+ * 1. Client hashes with SHA-256 (via @commune/utils/password)
  * 2. Server hashes with Argon2id
  */
 export async function hashTestPassword(plaintext: string): Promise<string> {
-  // Simulate client-side SHA-256 hash
-  const sha256Hash = createHash("sha256").update(plaintext).digest("hex");
+  const sha256Hash = getClientPasswordHash(plaintext);
 
   // Server-side Argon2id hash (same as apps/gateway/src/lib/password.ts)
   return argon2.hash(sha256Hash, {
@@ -28,13 +31,6 @@ export async function hashTestPassword(plaintext: string): Promise<string> {
     timeCost: 3,
     parallelism: 4,
   });
-}
-
-/**
- * Get the SHA-256 hash of a password (what the client sends to the server)
- */
-export function getClientPasswordHash(plaintext: string): string {
-  return createHash("sha256").update(plaintext).digest("hex");
 }
 
 export interface CreateTestUserOptions {

@@ -1,0 +1,117 @@
+// `commune-cli message {send,list}` — post and retrieve messages.
+
+import type { Command } from "commander";
+import { emitSuccess, runHandler, withMeta } from "./_helpers";
+import { writeStream } from "../lib/output";
+import { CliError } from "../lib/errors";
+
+interface MessageSendOptions {
+  channelId?: string;
+  content?: string;
+  nonce?: string;
+}
+
+interface MessageListOptions {
+  channelId?: string;
+  limit?: string;
+  before?: string;
+}
+
+export function register(program: Command): void {
+  const message = program
+    .command("message")
+    .description("Post messages and list channel history");
+
+  const sendCmd = message
+    .command("send")
+    .description("Post a message to a channel")
+    .requiredOption("--channel-id <id>", "Target channel")
+    .requiredOption("--content <text>", "Message body (1-2000 chars)")
+    .option("--nonce <nonce>", "Client dedup nonce")
+    .action(
+      runHandler<MessageSendOptions>(async (opts, ctx) => {
+        if (!opts.channelId || !opts.content) {
+          throw new CliError({
+            code: "E_USAGE",
+            message: "--channel-id and --content are required",
+          });
+        }
+        const body: Record<string, unknown> = { content: opts.content };
+        if (opts.nonce) body.nonce = opts.nonce;
+        const res = await ctx.client.raw<unknown>(
+          `/api/v1/channels/${encodeURIComponent(opts.channelId)}/messages`,
+          {
+            method: "POST",
+            body: JSON.stringify(body),
+            headers: { "content-type": "application/json" },
+          },
+        );
+        emitSuccess(res.data, { requestId: res.requestId });
+      }),
+    );
+
+  withMeta(sendCmd, {
+    summary: "Post a message to a channel",
+    examples: [
+      "commune-cli message send --channel-id ch_abc --content 'hello'",
+      "commune-cli message send --channel-id ch_abc --content 'hi' --nonce deadbeef",
+    ],
+    exitCodes: [0, 2, 3, 4, 5, 7, 8, 9],
+  });
+
+  const listCmd = message
+    .command("list")
+    .description("List recent messages in a channel (NDJSON stream)")
+    .requiredOption("--channel-id <id>", "Target channel")
+    .option("--limit <n>", "How many messages to return (default: 50)", "50")
+    .option("--before <id>", "Return messages older than this message ID")
+    .action(
+      runHandler<MessageListOptions>(async (opts, ctx) => {
+        if (!opts.channelId) {
+          throw new CliError({
+            code: "E_USAGE",
+            message: "--channel-id is required",
+          });
+        }
+        const limit = Number.parseInt(opts.limit ?? "50", 10);
+        if (!Number.isFinite(limit) || limit <= 0) {
+          throw new CliError({
+            code: "E_USAGE",
+            message: "--limit must be a positive integer",
+          });
+        }
+        const params = new URLSearchParams({ limit: String(limit) });
+        if (opts.before) params.set("before", opts.before);
+        const res = await ctx.client.raw<unknown>(
+          `/api/v1/channels/${encodeURIComponent(opts.channelId)}/messages?${params.toString()}`,
+        );
+
+        // The gateway returns `{ messages: [...], hasMore, firstUnreadMessageId }`
+        // — not a bare array. Extract `messages` and stream them as NDJSON.
+        // Be defensive against legacy array responses too.
+        let items: unknown[] = [];
+        if (Array.isArray(res.data)) {
+          items = res.data;
+        } else if (res.data && typeof res.data === "object") {
+          const maybe = (res.data as { messages?: unknown }).messages;
+          if (Array.isArray(maybe)) items = maybe;
+        }
+        writeStream(items, { requestId: res.requestId });
+      }),
+    );
+
+  withMeta(listCmd, {
+    summary: "List recent messages in a channel (NDJSON stream)",
+    examples: [
+      "commune-cli message list --channel-id ch_abc --limit 20",
+      "commune-cli message list --channel-id ch_abc --before msg_xyz",
+    ],
+    exitCodes: [0, 2, 4, 5, 8, 9],
+  });
+
+  withMeta(message, {
+    summary: "Post messages and list channel history",
+    examples: ["commune-cli message send --channel-id … --content '…'"],
+    exitCodes: [0, 1],
+  });
+}
