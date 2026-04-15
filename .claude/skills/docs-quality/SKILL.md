@@ -32,7 +32,7 @@ Optional:
 | How are permissions computed?        | f005, `data-model/permissions.md`                           | Yes/Partial/No |
 | How do I add a new service?          | ADR-001, DEPENDENCIES                                       | Yes/Partial/No |
 | What's the deployment process?       | [should be in docs]                                         | Yes/Partial/No |
-| How do I run tests?                  | CLAUDE.md, CONVENTIONS                                      | Yes/Partial/No |
+| How do I run tests?                  | CLAUDE.md                                                   | Yes/Partial/No |
 | Where is auth handled?               | f001, `components/gateway.md` (auth section)                | Yes/Partial/No |
 | How do WebSocket events work?        | `components/gateway.md` (WebSocket section)                 | Yes/Partial/No |
 | Can agent find the right split file? | COMPONENTS.md index, DATA_MODEL.md index                    | Yes/Partial/No |

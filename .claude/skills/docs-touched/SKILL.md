@@ -63,7 +63,7 @@ Based on changes: [scope description]
   - Add Implementation Notes if behavior differs from spec
 
 - [ ] **docs/architecture/components/[service].md** (pick relevant service file from [index](docs/architecture/COMPONENTS.md))
-      Changes detected: `services/chat/src/routes/threads.ts`
+      Changes detected: `apps/gateway/src/modules/messages/routes.ts`
   - [ ] Add thread REST endpoints to relevant service file
   - [ ] Add thread WebSocket events to `components/gateway.md`
 

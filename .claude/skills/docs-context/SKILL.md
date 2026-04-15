@@ -19,7 +19,7 @@ The user should provide a feature ID in one of these formats:
 2. **Load the feature spec** from `docs/features/fXXX-*.md`:
    - Extract acceptance criteria
    - Extract components affected
-   - Extract dependencies (Requires/Blocks fields)
+   - Extract dependencies (**Dependencies**: field in spec header)
    - Extract any open questions
 
 3. **Identify related documentation** by:
@@ -82,7 +82,7 @@ Based on components affected, these CLAUDE.md files provide detailed rules:
 
 Based on components affected:
 
-- `services/[service]/src/` - [what to look at]
+- `apps/gateway/src/modules/[module]/` - [what to look at]
 - `apps/web/src/components/` - [what to look at]
 - `packages/types/src/` - [what to look at]
 

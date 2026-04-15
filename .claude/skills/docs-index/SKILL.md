@@ -14,7 +14,6 @@ Generate a comprehensive documentation index for the Commune project. This helps
    - `docs/concepts/` - Implementation patterns
    - `docs/plans/` - Active implementation plans
    - `docs/guides/` - How-to guides (adding services, testing, visual effects)
-   - `docs/research/` - Research notes
    - `docs/reviews/` - Feature review reports
    - Root level: `CLAUDE.md`, `BACKLOG.md`, `LEARNINGS.md`, `WHATS_NEW.md`, etc.
    - Module-level: `apps/*/CLAUDE.md`, `packages/*/CLAUDE.md` - Per-module rules (lazy-loaded)
@@ -45,10 +44,10 @@ Generated: [date]
 **Architecture** ([count] files)
 
 - [OVERVIEW.md](docs/architecture/OVERVIEW.md) - System architecture (~[lines] lines)
-- [COMPONENTS.md](docs/architecture/COMPONENTS.md) - Component index → 10 per-service files in `components/`
-  - gateway.md, chat-service.md, media-service.md, web.md, plugins.md, agent-apis.md, bomberman.md, settlers.md, shared-types.md
-- [DATA_MODEL.md](docs/architecture/DATA_MODEL.md) - Data model index → 9 per-domain files in `data-model/`
-  - core.md, messaging.md, dm.md, admin.md, plugins.md, agents.md, games.md, redis.md, permissions.md
+- [COMPONENTS.md](docs/architecture/COMPONENTS.md) - Component index → 8 per-service files in `components/`
+  - gateway.md, chat-service.md, media-service.md, web.md, agent-apis.md, shared-types.md, admin.md, admin-gateway.md
+- [DATA_MODEL.md](docs/architecture/DATA_MODEL.md) - Data model index → 8 per-domain files in `data-model/`
+  - core.md, messaging.md, dm.md, admin.md, agents.md, redis.md, permissions.md, webhooks.md
 - [INTEGRATIONS.md](docs/architecture/INTEGRATIONS.md) - External services
 - [DEPENDENCIES.md](docs/architecture/DEPENDENCIES.md) - Module dependencies
 
