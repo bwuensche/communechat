@@ -43,6 +43,22 @@ Implication for CI:
 - merge request pipelines should at least prove the package can be packed cleanly
 - protected default-branch or tag pipelines should publish the package to GitLab's npm registry
 
+### commune-cli package contract
+
+The Commune gateway CLI is a first-class package deliverable alongside the OpenClaw plugin:
+
+- package: `@commune/cli`
+- source directory in this repo: [tools/commune-cli](/Users/boris.wuensche/workspace/ai/private/better-chat/tools/commune-cli)
+- binary: `commune-cli` → `dist/cli.mjs` (bundled by tsup, ESM, Node 20+)
+
+The CLI is the agent- and human-friendly surface for driving the gateway (create users, mint tokens, send messages, bootstrap dev environments) with stable JSON output and deterministic exit codes. It is consumed both in-repo (via `pnpm commune-cli`) and by external operators who want to automate against a Commune instance.
+
+Implication for CI:
+
+- merge request pipelines should build the CLI (`pnpm --filter @commune/cli build`), verify the binary runs (`node dist/cli.js --version`), and prove the package can be packed cleanly (`npm pack --dry-run`)
+- merge request pipelines should additionally run the CLI integration smoke test (`pnpm --filter @commune/cli test:integration` with `COMMUNE_INTEGRATION=1`) against a live gateway — this exercises the bootstrap state machine and catches CLI↔gateway runtime drift that the compile-time `AppType` check cannot
+- protected default-branch or tag pipelines should publish the package to GitLab's npm registry, mirroring the OpenClaw plugin publishing model
+
 ## GitLab Variables to Use
 
 ### Predefined variables for image naming
@@ -84,7 +100,7 @@ These are job-scoped. Do not copy them into long-lived project variables.
 
 ### Predefined variables for npm package publish
 
-Use these for publishing `@commune/openclaw-plugin` to GitLab's npm registry:
+Use these for publishing `@commune/openclaw-plugin` and `@commune/cli` to GitLab's npm registry:
 
 | Variable         | Use                                             |
 | ---------------- | ----------------------------------------------- |
@@ -188,15 +204,33 @@ The package needs to contain the runtime files OpenClaw actually installs:
 
 It should not ship unrelated local workspace state such as `.claude/`, test scratch logs, or other editor/agent leftovers.
 
+### Required commune-cli package output
+
+The pipeline should produce a clean package artifact for `tools/commune-cli`:
+
+- merge request pipelines: `pnpm --filter @commune/cli build && cd tools/commune-cli && npm pack --dry-run` must succeed
+- protected default-branch or tag pipelines: `npm pack` (retained as a 30-day artifact) then `npm publish`
+
+The package must contain **only** the bundled runtime output:
+
+- `dist/cli.mjs` (tsup-bundled ESM, Node 20+, with `#!/usr/bin/env node` shebang)
+- `package.json`
+- `README.md`
+
+It must not ship `src/`, `__integration__/`, `vitest*.config.ts`, `tsup.config.ts`, or any `.commune-cli/` runtime state. The `files` field in `tools/commune-cli/package.json` enforces this — do not widen it.
+
+Workspace-local TypeScript dependencies (`@commune/gateway`, `@commune/types`, `@commune/permissions`) are type-only imports and are erased by esbuild during `pnpm --filter @commune/cli build`. `@commune/utils` is bundled into `dist/cli.mjs` via tsup's `noExternal` setting so consumers do not need to resolve it. The `.mjs` extension lets Node load the bundle as ESM without requiring a `"type": "module"` field in `package.json`.
+
 ## Recommended Review Artifacts
 
 These are not required for production deploy, but they are useful to humans and agents reviewing the pipeline output:
 
-| Artifact                                | Command                           |
-| --------------------------------------- | --------------------------------- |
-| `docs/api-reference.html`               | `pnpm docs:api`                   |
-| `scripts/db-schema-report.html`         | `pnpm db:schema-report`           |
-| `commune-openclaw-plugin-<version>.tgz` | `cd openclaw-commune && npm pack` |
+| Artifact                                | Command                                                                |
+| --------------------------------------- | ---------------------------------------------------------------------- |
+| `docs/api-reference.html`               | `pnpm docs:api`                                                        |
+| `scripts/db-schema-report.html`         | `pnpm db:schema-report`                                                |
+| `commune-openclaw-plugin-<version>.tgz` | `cd openclaw-commune && npm pack`                                      |
+| `commune-cli-<version>.tgz`             | `pnpm --filter @commune/cli build && cd tools/commune-cli && npm pack` |
 
 Use these as job artifacts on merge requests or manual review pipelines. They improve inspectability without turning CI into the deployment system.
 
@@ -228,6 +262,16 @@ Treat the plugin as its own deliverable:
 - publish it only on protected default-branch or release-tag pipelines
 - keep the package version explicit and update infra if the pinned version changes
 
+### commune-cli packaging jobs
+
+Treat the CLI as its own deliverable, with the same rule shape as the OpenClaw plugin:
+
+- validate it with `commune-cli-check` (runs the tsup build, smoke-invokes the binary, then `npm pack --dry-run`)
+- `pack-commune-cli` (stage `package`) runs `pnpm --filter @commune/cli build && cd tools/commune-cli && npm pack` on protected default-branch or tag pipelines and retains the `.tgz` as a 30-day artifact
+- `publish-commune-cli` (stage `package`) consumes the `pack-commune-cli` artifact via `needs: [{ job: pack-commune-cli, artifacts: true }]` and runs `npm publish commune-cli-*.tgz` against the tarball — **do not** rebuild from source in the publish job, publish the exact artifact that was packed
+- all three jobs are change-filtered to `tools/commune-cli/**/*`; `publish-commune-cli` auto-publishes on tags and is `when: manual` / `allow_failure: true` on the default branch
+- the CLI is also exercised end-to-end by the `integration-tests` job, which runs `pnpm --filter @commune/cli test:integration` against the live gateway after the health check (no extra token plumbing needed — the gateway writes `.commune-cli/dev-secret` on first dev startup and the CLI reads the same file)
+
 ### Downstream deploy trigger
 
 Trigger `mycoflux/infrastructure` declaratively by `MYCOFLUX_INFRA_PROJECT_PATH`, pass only the five `COMMUNE_*_IMAGE` values plus explicit release metadata such as `COMMUNE_RELEASE_SHA`, and let the downstream infra pipeline keep the protected manual `deploy_commune_release` gate plus its own deploy-only secrets. If your GitLab instance scopes multi-project CI job tokens, allow `mycoflux/commune/app` to start downstream pipelines in `mycoflux/infrastructure`.
@@ -238,11 +282,11 @@ Do not push Terraform, Ansible, or host secrets into the Commune app pipeline.
 
 The pipeline uses 7 stages (jobs within each stage run in parallel):
 
-1. `validate` — lint, typecheck, unit tests, migration validation, security audit, openclaw plugin check
-2. `integration` — integration tests with Postgres + Redis service containers
+1. `validate` — lint, typecheck, unit tests, migration validation, security audit, openclaw plugin check, commune-cli check
+2. `integration` — integration tests with Postgres + Redis service containers (gateway integration suite plus commune-cli bootstrap smoke test)
 3. `build-images` — 5 parallel Kaniko builds (unprivileged, registry-cached)
 4. `scan` — SAST, secret detection, dependency scanning, Trivy container scanning
-5. `package` — release manifest, OpenClaw plugin pack/publish, review artifacts
+5. `package` — release manifest, OpenClaw plugin pack/publish, commune-cli pack/publish, review artifacts
 6. `notify` — protected-ref Commune summary trigger into `mycoflux/commune-webhooks`
 7. `deploy` — manual downstream trigger into the infrastructure repo
 
@@ -289,6 +333,7 @@ Key decisions:
 - The final production rollout stays behind the infrastructure repo's protected manual `deploy_commune_release` job
 - OpenClaw plugin publishes automatically on tags, manually on default branch
 - Protected default-branch and tag pipelines keep a real `npm pack` artifact for the OpenClaw plugin
+- commune-cli (`@commune/cli`) uses the same publish cadence as the OpenClaw plugin (auto on tag, manual on default branch), is bundled to a single `dist/cli.js` via tsup, and is exercised end-to-end inside the `integration-tests` job
 - Trivy blocks on CRITICAL CVEs, reports HIGH as informational (two-tier approach)
 - Bun installed from GitHub releases with version pin (not curl-pipe-bash from bun.sh)
 - pnpm cache uses `key:files` based on lockfile hash for proper invalidation

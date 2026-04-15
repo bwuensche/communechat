@@ -204,6 +204,25 @@ openclaw-plugin-check:
       changes:
         - openclaw-commune/**/*
 
+commune-cli-check:
+  extends: .node-base
+  stage: validate
+  script:
+    - pnpm --filter @commune/cli build
+    - node tools/commune-cli/dist/cli.mjs --version
+    - cd tools/commune-cli
+    - npm pack --dry-run
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - tools/commune-cli/**/*
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - tools/commune-cli/**/*
+    - if: $CI_COMMIT_TAG
+      changes:
+        - tools/commune-cli/**/*
+
 detect-pipeline-surface:
   stage: validate
   image: python:3.12-slim
@@ -249,6 +268,8 @@ detect-pipeline-surface:
       for file_path in changed_files:
           if file_path.startswith("openclaw-commune/"):
               detected.append("openclaw-plugin")
+          if file_path.startswith("tools/commune-cli/"):
+              detected.append("tooling")
           if file_path.startswith(("apps/", "packages/", "scripts/")) or file_path in {
               "package.json",
               "pnpm-lock.yaml",
@@ -280,6 +301,7 @@ detect-pipeline-surface:
           "runtime": "Review the image build, container scan, and downstream infrastructure handoff.",
           "schema": "Confirm the migration validation job and image handoff before triggering production deploy.",
           "openclaw-plugin": "Inspect the OpenClaw plugin pack/publish jobs and the npm package output.",
+          "tooling": "Review the commune-cli pack/publish jobs and the npm package output.",
           "ci": "Review the GitLab pipeline contract and downstream integration triggers.",
           "docs-only": "No production artifact or deploy action is recommended.",
       }
@@ -350,6 +372,10 @@ integration-tests:
         sleep 2
       done
     - pnpm test:integration
+    # CLI bootstrap smoke test against the live gateway.
+    # The gateway writes .commune-cli/dev-secret on first startup and the CLI
+    # reads the same file — no token plumbing needed. See tools/commune-cli/CLAUDE.md.
+    - pnpm --filter @commune/cli test:integration 2>&1 | tee commune-cli-integration.log
     # Verify gateway didn't crash during tests
     - |
       if ! kill -0 $GW_PID 2>/dev/null; then
@@ -359,10 +385,12 @@ integration-tests:
       fi
   after_script:
     - cat gateway.log 2>/dev/null || true
+    - cat commune-cli-integration.log 2>/dev/null || true
   artifacts:
     when: on_failure
     paths:
       - gateway.log
+      - commune-cli-integration.log
     expire_in: 3 days
   needs:
     - lint
@@ -374,6 +402,7 @@ integration-tests:
         - apps/**/*
         - packages/**/*
         - scripts/**/*
+        - tools/**/*
         - pnpm-lock.yaml
         - turbo.json
         - tsconfig.base.json
@@ -593,6 +622,49 @@ pack-openclaw-plugin:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes:
         - openclaw-commune/**/*
+
+pack-commune-cli:
+  extends: .node-base
+  stage: package
+  script:
+    - pnpm --filter @commune/cli build
+    - cd tools/commune-cli
+    - npm pack
+  artifacts:
+    paths:
+      - tools/commune-cli/*.tgz
+    expire_in: 30 days
+  rules:
+    - if: $CI_COMMIT_TAG
+      changes:
+        - tools/commune-cli/**/*
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - tools/commune-cli/**/*
+
+publish-commune-cli:
+  stage: package
+  image: node:20-slim
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - job: pack-commune-cli
+      artifacts: true
+  script:
+    - cd tools/commune-cli
+    - echo "@commune:registry=${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/npm/" > .npmrc
+    - echo "//${CI_SERVER_HOST}/api/v4/projects/${CI_PROJECT_ID}/packages/npm/:_authToken=${CI_JOB_TOKEN}" >> .npmrc
+    # Publish the tarball produced by pack-commune-cli (fetched via needs: artifacts).
+    - npm publish commune-cli-*.tgz
+  rules:
+    - if: $CI_COMMIT_TAG
+      changes:
+        - tools/commune-cli/**/*
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - tools/commune-cli/**/*
+      when: manual
+      allow_failure: true
 
 generate-review-artifacts:
   extends: .node-base

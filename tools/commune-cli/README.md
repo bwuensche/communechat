@@ -13,6 +13,25 @@ pipe output straight into `jq`.
 > - Anyone planning the next PR: [`ROADMAP.md`](./ROADMAP.md).
 > - Full machine-readable command reference: `pnpm -s commune-cli schema --json`.
 
+## Installation
+
+Inside this repo: nothing to install — `pnpm commune-cli` is already wired in the workspace.
+
+Outside this repo (e.g. on a CI worker or an OpenClaw host) the CLI is published to the GitLab npm registry on protected default-branch or tag pipelines as `@commune/cli`. To install it, configure the `@commune` scope against GitLab's package endpoint and run a standard install:
+
+```bash
+# Point the @commune scope at the GitLab project registry.
+# Requires a GitLab personal-access or deploy token with `read_api` scope.
+npm config set @commune:registry "https://<gitlab-host>/api/v4/projects/<project-id>/packages/npm/"
+npm config set "//<gitlab-host>/api/v4/projects/<project-id>/packages/npm/:_authToken" "$GITLAB_TOKEN"
+
+# Install as a dev dependency or globally.
+npm install -g @commune/cli
+commune-cli --version
+```
+
+The published package is a single bundled `dist/cli.mjs` (ESM, Node 20+) with a `commune-cli` bin. It has no workspace-local peer dependencies — everything the CLI needs at runtime is either an npm dependency (`commander`, `hono`, `nanoid`, `proper-lockfile`, `zod`) or inlined into the bundle.
+
 ## Quickstart (human)
 
 ```bash
