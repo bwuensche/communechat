@@ -118,35 +118,30 @@ curl -s -X POST "http://localhost:3000/api/v1/channels/$CHANNEL_ID/messages" \
 
 ### 2a. Grant UPLOAD_ARTIFACTS permission (artifact scenarios only)
 
-The @everyone role's default permissions don't include `UPLOAD_ARTIFACTS`
-(bit 23 = `8388608`). Bootstrap creates a default role but does NOT grant
-artifact upload — that's a per-test-scenario concern. For the artifacts
-scenario only:
+The `@everyone` role's default permissions don't include `UPLOAD_ARTIFACTS`.
+For the artifacts scenario, collapse the three-step manual curl sequence
+below into a single flag on `dev bootstrap`:
 
-1. Get the @everyone role id and its current permissions:
+```bash
+pnpm -s commune-cli dev bootstrap --grant-artifacts
+```
 
-   ```bash
-   curl -s "http://localhost:3000/api/v1/servers/$SERVER_ID" \
-     -H "Authorization: Bearer $AGENT_TOKEN"
-   ```
+Bootstrap's new step 6.5 finds the `@everyone` role via `isDefault: true`,
+reads its current permissions, and PATCHes the bitmap only if the
+artifact bits are missing. Idempotent — re-running reports
+`step 6.5/grant-artifacts: skipped` and exits 0.
 
-   Find the role with name `@everyone` and record its `id` and `permissions`
-   (a BigInt-as-string).
+To inspect or adjust a role's permissions manually afterwards, the CLI
+exposes `role list / create / patch / assign / add / permissions`:
 
-2. Compute new permissions by OR-ing in VIEW_ARTIFACTS + UPLOAD_ARTIFACTS:
+```bash
+# Inspect @everyone's current permissions
+pnpm -s commune-cli role list --server-id "$SERVER_ID" \
+  | jq '.data.roles[] | select(.isDefault == true)'
 
-   ```bash
-   NEW_PERMS=$(( OLD_PERMS | 4194304 | 8388608 ))
-   ```
-
-3. Update the @everyone role (the bootstrap token has `roles:manage` via
-   `server:manage` cascade):
-   ```bash
-   curl -s -X PATCH "http://localhost:3000/api/v1/roles/$EVERYONE_ROLE_ID" \
-     -H 'Content-Type: application/json' \
-     -H "Authorization: Bearer $AGENT_TOKEN" \
-     -d "{\"permissions\":\"$NEW_PERMS\"}"
-   ```
+# Decode a permission bitmap into its catalog entries
+pnpm -s commune-cli role permissions --describe 15337169
+```
 
 ---
 

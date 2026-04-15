@@ -35,6 +35,7 @@ tools/commune-cli/
 │   │   ├── schema.ts      # walks the commander tree → JSON catalog
 │   │   ├── context.ts     # per-invocation CommandContext
 │   │   ├── dev-secret.ts  # read-only accessor for .commune-cli/dev-secret (gateway-generated)
+│   │   ├── permissions.ts # CLI-side BigInt permission helpers (parse/format/decode/resolve names)
 │   │   └── version.ts     # CLI_VERSION string
 │   ├── commands/
 │   │   ├── _helpers.ts    # runHandler(), emitSuccess(), withMeta()
@@ -45,6 +46,7 @@ tools/commune-cli/
 │   │   ├── channel.ts
 │   │   ├── message.ts
 │   │   ├── file.ts
+│   │   ├── role.ts
 │   │   ├── dev.ts
 │   │   ├── status.ts
 │   │   └── schema.ts
@@ -146,13 +148,20 @@ the missing metadata via `withMeta()` in the command file and re-run.
   but it is the sole non-test consumer. Treat changes there as breaking for
   the CLI until proven otherwise.
 
-## Phase 2 roadmap (reference only)
+## Phase 2+ roadmap (reference only)
 
-Not in MVP; do not implement without a new plan:
+Not in MVP; do not implement without a new plan. Check
+[ROADMAP.md](./ROADMAP.md) for the authoritative state.
 
 - `dm create/list/send`.
-- `role list/create/assign/permissions`.
 - `webhook create/list/rotate/test/deliveries`.
 - `agent memory get/set/list`, `agent context`, `agent status`.
 - `admin user/server/audit/settings` (hits `:3005` — needs the admin URL wired).
 - `events tail` (WebSocket stream, NDJSON output).
+
+Shipped since the original roadmap:
+
+- `role list/create/patch/assign/add/permissions` + `dev bootstrap
+--grant-artifacts` (Phase 3.4).
+- `file upload/get/delete` (Phase 3.2).
+- Dev-secret auto-discovery (Phase 2.5).

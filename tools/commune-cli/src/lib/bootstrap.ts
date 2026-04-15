@@ -28,6 +28,11 @@ import { DEV_BOOTSTRAP_TOKEN_HINT } from "./dev-secret";
 import { CliError } from "./errors";
 import { writeProgress } from "./output";
 import {
+  parsePermissionBits,
+  formatPermissionBits,
+  resolvePermissionNames,
+} from "./permissions";
+import {
   checkGitignore,
   getProfileLocation,
   saveProfile,
@@ -40,6 +45,13 @@ export interface BootstrapOptions {
   profileName?: string;
   fresh?: boolean;
   location?: ProfileLocation;
+  /**
+   * If true, after creating the bootstrap channel (step 6), find the
+   * `@everyone` role on the bootstrap server and grant it `VIEW_ARTIFACTS
+   * | UPLOAD_ARTIFACTS`. Idempotent: if the bits are already set, the
+   * step reports `skipped` and no PATCH is issued.
+   */
+  grantArtifacts?: boolean;
 }
 
 export interface BootstrapResult {
@@ -64,17 +76,28 @@ export const E2E_HUMAN_PASSWORD = "E2eTestPassword123!";
 export const BOOTSTRAP_SERVER_NAME = "commune-cli dev";
 export const BOOTSTRAP_CHANNEL_NAME = "general";
 export const BOOTSTRAP_TOKEN_NAME = "commune-cli-bootstrap";
-// Bootstrap token scopes — must include `server:manage` and `channels:manage`
-// so steps 5/6 can create a server and channel via the cmc_* token (which is
-// CSRF-exempt, unlike the JWT bearer that /auth/login would return).
+// Bootstrap token scopes. This is the single source of truth for what the
+// bootstrap API token can do — every addition is a scope-creep decision,
+// every removal risks breaking an existing step. Keep this list aligned
+// with the steps that use `tokenClient` below and document the reason
+// for each scope inline so a future "why is this scope here?" review has
+// an obvious answer. When adding a new scope, ask: does the bootstrap
+// need this for an idempotent setup step? If no, the scope belongs on
+// a different token.
 export const BOOTSTRAP_TOKEN_SCOPES = [
-  "messages:send",
-  "messages:read",
-  "channels:read",
-  "channels:manage",
-  "server:manage",
-  "members:manage",
-  "ws:connect",
+  "messages:send", // smoke tests / SKILL.md recipe 2
+  "messages:read", // smoke tests / SKILL.md recipe 4
+  "channels:read", // ensureBootstrapChannel list check (step 6 idempotency)
+  "channels:manage", // ensureBootstrapChannel create (step 6)
+  "server:manage", // ensureBootstrapServer create (step 5)
+  "members:manage", // future / parity with role:assign flow, also --grant-artifacts
+  // Always included (not conditional on --grant-artifacts): conditional scopes
+  // keyed to flags are fragile and create a re-mint-on-flag-toggle footgun.
+  // The bootstrap token is dev-only (NODE_ENV!=production short-circuits the
+  // dev-secret resolver — see apps/gateway/src/platform/dev-secret.ts), and
+  // blast radius is a single e2e-agent user on localhost.
+  "roles:manage",
+  "ws:connect", // events tail (Phase 3.6, not shipped yet)
 ];
 
 export async function runBootstrap(
@@ -211,6 +234,23 @@ export async function runBootstrap(
   });
   if (channel.created) completed.push(6);
   else skipped.push(6);
+
+  // Step 6.5 — optional: grant @everyone VIEW_ARTIFACTS | UPLOAD_ARTIFACTS.
+  // Only runs when `--grant-artifacts` is passed. Idempotent: if the bits
+  // are already set, the PATCH is skipped entirely. This removes the last
+  // manual step from the frontend-test skill (it used to tell humans to
+  // grant UPLOAD_ARTIFACTS via the web UI after bootstrap).
+  if (opts.grantArtifacts) {
+    writeProgress({ step: "6.5/grant-artifacts", status: "started" });
+    const result = await grantArtifactsToEveryone(tokenClient, server.id);
+    writeProgress({
+      step: "6.5/grant-artifacts",
+      status: result.patched ? "ok" : "skipped",
+      details: { everyoneRoleId: result.everyoneRoleId },
+    });
+    if (result.patched) completed.push(6.5);
+    else skipped.push(6.5);
+  }
 
   // Step 7 — final profile write.
   writeProgress({ step: "7/profile", status: "started" });
@@ -508,4 +548,58 @@ function extractChannelId(data: unknown): string | undefined {
   const nested = obj.channel as Record<string, unknown> | undefined;
   if (nested && typeof nested.id === "string") return nested.id;
   return undefined;
+}
+
+interface ArtifactsGrantResult {
+  patched: boolean;
+  everyoneRoleId: string;
+}
+
+/**
+ * Find the @everyone role on a server and ensure it has the artifact
+ * visibility + upload bits set. Idempotent: no PATCH is issued if the
+ * bits are already present. The @everyone role is identified by
+ * `isDefault: true` (see `packages/db/src/schema.ts::roles.isDefault`) —
+ * name matching is fragile because the display string can be localized
+ * or customized.
+ */
+async function grantArtifactsToEveryone(
+  client: CliClient,
+  serverId: string,
+): Promise<ArtifactsGrantResult> {
+  const listRes = await client.raw<{
+    roles: Array<{
+      id: string;
+      permissions: string;
+      isDefault: boolean;
+    }>;
+  }>(`/api/v1/servers/${encodeURIComponent(serverId)}/roles`);
+  const roles = listRes.data.roles ?? [];
+  const everyone = roles.find((r) => r.isDefault === true);
+  if (!everyone) {
+    throw new CliError({
+      code: "E_BOOTSTRAP",
+      message: `@everyone role not found on server ${serverId}`,
+      hint: "This should never happen — every server has a default role. File a bug.",
+    });
+  }
+
+  // Compute `current | VIEW_ARTIFACTS | UPLOAD_ARTIFACTS`. If no change,
+  // skip the PATCH — preserving idempotency.
+  const current = parsePermissionBits(everyone.permissions);
+  const desired =
+    current | resolvePermissionNames(["VIEW_ARTIFACTS", "UPLOAD_ARTIFACTS"]);
+  if (desired === current) {
+    return { patched: false, everyoneRoleId: everyone.id };
+  }
+
+  await client.raw<{ role: unknown }>(
+    `/api/v1/roles/${encodeURIComponent(everyone.id)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ permissions: formatPermissionBits(desired) }),
+      headers: { "content-type": "application/json" },
+    },
+  );
+  return { patched: true, everyoneRoleId: everyone.id };
 }

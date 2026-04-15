@@ -14,6 +14,7 @@ import { clearProfile, loadProfile } from "../lib/profile";
 interface DevBootstrapOptions {
   fresh?: boolean;
   profile?: string;
+  grantArtifacts?: boolean;
 }
 
 interface DevResetOptions {
@@ -37,6 +38,10 @@ export function register(program: Command): void {
       "--profile <name>",
       "Profile to write credentials into (default: dev)",
     )
+    .option(
+      "--grant-artifacts",
+      "After provisioning, grant VIEW_ARTIFACTS | UPLOAD_ARTIFACTS to @everyone on the bootstrap server (idempotent)",
+    )
     .action(
       runHandler<DevBootstrapOptions>(async (opts, ctx) => {
         if (!ctx.devBootstrapToken) {
@@ -55,6 +60,7 @@ export function register(program: Command): void {
           apiUrl: ctx.profile.apiUrl,
           profileName,
           fresh: opts.fresh,
+          grantArtifacts: opts.grantArtifacts === true,
         });
         emitSuccess(result);
       }),
@@ -66,6 +72,7 @@ export function register(program: Command): void {
     examples: [
       "commune-cli dev bootstrap",
       "commune-cli dev bootstrap --fresh",
+      "commune-cli dev bootstrap --grant-artifacts",
     ],
     exitCodes: [0, 1, 4, 8, 9],
   });

@@ -215,6 +215,76 @@ pnpm -s commune-cli file delete "$FID" --yes
   refuses to stream binary to stdout so JSON/NDJSON parseability is
   always preserved.
 
+## Recipe 7 — Manage server roles and grant permissions
+
+Six leaf commands expose role management. The primary assignment verb is
+`role assign --role-ids` (SET semantics, atomic). `role add --role-id` is
+a convenience read-modify-write wrapper that emits a race warning when
+the member has other existing roles.
+
+```bash
+SRV=$(jq -r '.profiles.dev.bootstrapServerId' .commune-cli/profile.json)
+
+# List every role (ordered by position desc — @everyone is always last)
+pnpm -s commune-cli role list --server-id "$SRV"
+
+# Create a role with a specific bitmap (decimal string)
+pnpm -s commune-cli role create --server-id "$SRV" --name viewers \
+  --permissions 8388608   # UPLOAD_ARTIFACTS only
+
+# Add symbolic permissions to an existing role (read-modify-write)
+pnpm -s commune-cli role patch --role-id <role-id> \
+  --add VIEW_ARTIFACTS,UPLOAD_ARTIFACTS
+
+# Remove symbolic permissions
+pnpm -s commune-cli role patch --role-id <role-id> \
+  --remove UPLOAD_ARTIFACTS
+
+# Replace a member's role set atomically (SET — use this in scripts)
+pnpm -s commune-cli role assign --server-id "$SRV" --user-id <uid> \
+  --role-ids r_mod,r_writer
+
+# Add ONE role without clobbering (convenience — warns on non-trivial race)
+pnpm -s commune-cli role add --server-id "$SRV" --user-id <uid> \
+  --role-id r_writer
+
+# Decode a permission bitmap locally (no HTTP call)
+pnpm -s commune-cli role permissions --describe 15337169
+```
+
+**Bootstrap fast-path for artifact scenarios.** `dev bootstrap` takes a
+`--grant-artifacts` flag that patches `@everyone` with `VIEW_ARTIFACTS |
+UPLOAD_ARTIFACTS` as a new idempotent step 6.5:
+
+```bash
+pnpm -s commune-cli dev bootstrap --grant-artifacts
+```
+
+Re-running reports `step 6.5/grant-artifacts: skipped` once the bits are
+set. This replaces the three-step manual curl dance documented in the
+`frontend-test` skill (section 2a).
+
+**Gotchas:**
+
+- **Permissions travel as decimal strings over the wire.** Never hand a
+  raw `BigInt` to `JSON.stringify` — the gateway serializes permissions
+  via `.toString()`, and the CLI parses them back via `lib/permissions.ts`.
+  Every envelope field the CLI emits is a primitive string/number.
+- **`role assign` replaces; `role add` merges.** Two parallel `role add`
+  calls can race and silently drop one of the roles. For bulk scripted
+  assignments use `role assign --role-ids` with the full desired list.
+  `role add` emits a `warnings` envelope field when the member had
+  existing non-trivial roles, so agents can branch on it.
+- **Symbolic names in `--add` / `--remove` are case-sensitive.**
+  `UPLOAD_ARTIFACTS` works, `upload_artifacts` is rejected with
+  `E_USAGE` (exit 2). Unknown names fail closed — never silently
+  contribute `0n`.
+- **`role permissions --describe 0` returns an empty entries list.**
+  That's correct (0 bits = 0 entries); there's no `--all` flag to dump
+  the full catalog. Use the gateway's `GET /api/v1/permissions/catalog`
+  endpoint or read `packages/permissions/src/catalog.ts` if you need
+  every entry.
+
 ## Health check / whoami
 
 Two commands useful at the start of any agent workflow:

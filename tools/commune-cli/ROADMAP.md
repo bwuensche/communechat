@@ -190,7 +190,7 @@ and the CLI shell.
 ### CLI side — `tools/commune-cli/src/lib/dev-secret.ts`
 
 - [x] `readDevSecretFile(profileDir)` — read-only accessor returning `string |
-    undefined`, never creates the file
+  undefined`, never creates the file
 - [x] `DEV_BOOTSTRAP_TOKEN_HINT` constant — single source of truth for the
       error message shown when no token can be resolved, wired into
       `commands/dev.ts`, `commands/user.ts`, `lib/bootstrap.ts`
@@ -289,18 +289,55 @@ frontend-test skill. Shipped in this PR.
 - [ ] ⬜️ `dm send --conversation-id --content`
 - [ ] ⬜️ `dm messages --conversation-id [--limit] [--before]` — NDJSON
 
-### 3.4 Role commands
+### 3.4 Role commands ✅
 
-Would let `dev bootstrap` auto-grant `UPLOAD_ARTIFACTS` and remove the manual
-post-bootstrap permission step in `frontend-test` skill.
+Shipped. Removes the last manual curl from `frontend-test` skill (the
+`UPLOAD_ARTIFACTS` grant collapsed into a single `--grant-artifacts`
+flag on `dev bootstrap`).
 
-- [ ] ⬜️ `role list --server-id`
-- [ ] ⬜️ `role create --server-id --name --permissions`
-- [ ] ⬜️ `role patch --role-id --permissions <bigint-string>`
-- [ ] ⬜️ `role assign --server-id --user-id --role-id`
-- [ ] ⬜️ `role permissions --describe <bit>` — decodes permission bits to names
-- [ ] ⬜️ Optional `dev bootstrap --grant-artifacts` flag that patches
-      `@everyone` with `VIEW_ARTIFACTS | UPLOAD_ARTIFACTS`
+- [x] `role list --server-id` → `GET /api/v1/servers/:serverId/roles`
+- [x] `role create --server-id --name [--color] [--permissions]` → `POST /api/v1/servers/:serverId/roles`
+- [x] `role patch --role-id [--name] [--color] [--permissions] [--add NAMES] [--remove NAMES]`
+      → `GET /api/v1/roles/:roleId` + `PATCH /api/v1/roles/:roleId`. `--add` /
+      `--remove` do a read-modify-write with symbolic name resolution via
+      `lib/permissions.ts::resolvePermissionNames` (fails closed on unknown names).
+- [x] `role assign --server-id --user-id --role-ids <ids,...>` —
+      **primary SET verb**. Exposes the gateway's replace-all semantics
+      honestly; safe for parallel/scripted workflows.
+- [x] `role add --server-id --user-id --role-id <one>` — **convenience
+      read-modify-write** wrapper that emits a `warnings` envelope entry
+      when the member had existing non-trivial roles (race window is
+      non-zero; the warning tells agents to reach for `role assign`
+      instead).
+- [x] `role permissions --describe <decimal>` — **local-only** catalog
+      decode using `@commune/permissions::PERMISSION_CATALOG`. Never
+      hits the network, exit codes `[0, 2, 3]`.
+- [x] `dev bootstrap --grant-artifacts` — new idempotent step 6.5 that
+      finds `@everyone` via `isDefault: true`, computes `current |
+    VIEW_ARTIFACTS | UPLOAD_ARTIFACTS`, and PATCHes only if the bits
+      differ. Re-running reports `step 6.5/grant-artifacts: skipped`.
+- [x] `BOOTSTRAP_TOKEN_SCOPES` annotated inline and extended with
+      `roles:manage` (unconditional, documented reason — the bootstrap
+      token is dev-only and ephemeral, conditional scopes on a flag are
+      fragile).
+- [x] `tools/commune-cli/src/lib/permissions.ts` — new 4-function helper
+      module: `parsePermissionBits`, `formatPermissionBits`,
+      `decodePermissions`, `resolvePermissionNames`. Wraps
+      `@commune/permissions::PERMISSION_CATALOG_BY_KEY` with
+      `hasOwnProperty` name resolution and range-checked bigint parsing
+      (0 ≤ x ≤ 2^64-1, mirrors the gateway's `permissionBitmapSchema`).
+- [x] 47 new unit tests (23 permissions + 24 role commands). Baseline
+      goes from 78 → 125. Schema walker: 19 → 25 leaf commands.
+- [x] Grounded verification: ran `dev bootstrap --grant-artifacts`
+      against a live gateway; `@everyone` permissions went from
+      `6948561` → `15337169`; idempotent re-run reported 6.5 as skipped.
+- [x] SKILL.md Recipe 7 (role management) + `frontend-test` skill
+      section 2a rewritten to use `--grant-artifacts`.
+- [ ] ❄️ `role delete` — exists on the gateway (DELETE /roles/:id) but
+      deferred because it isn't on any skill's critical path today.
+- [ ] ❄️ `role positions --reorder` — bulk reorder exists on the gateway
+      but deferred; the @everyone-at-position-0 invariant makes reorder
+      user-facing rather than a CLI convenience.
 
 ### 3.5 Webhook commands
 
