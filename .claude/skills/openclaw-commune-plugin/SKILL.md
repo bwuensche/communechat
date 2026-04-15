@@ -24,7 +24,8 @@ channels, tools, CLI commands, services, and hooks.
 
 Commune mirrors Discord's core concepts (servers, channels, DMs, threads, voice) but adds
 unique capabilities: **streaming GenUI via SSE** with block coalescing (25+ block types including
-interactive maps), an **artifact viewer** (HTML/Markdown/JSON), **visual effects broadcast**
+interactive maps), a live-editable **artifact system** (text/markdown/json/html with
+F063 versioning, soft locks, and `saveNonce` retry idempotency), **visual effects broadcast**
 (e.g. fireworks), **audio file playback**, **interactive maps** (OpenStreetMap with markers,
 routes, and click interactions via GenUI `map` blocks), and **sendWithEffect** (message +
 visual effect in one action).
@@ -403,35 +404,49 @@ export function registerArtifactsTool(api: PluginAPI) {
   api.registerTool({
     name: "commune_upload_artifact",
     description:
-      "Upload an artifact (HTML or Markdown) to a Commune channel. " +
-      "The artifact is displayed in the Commune artifact viewer and saved to the artifact list.",
+      "Create or update an artifact in Commune. Pass `artifactId` to edit an " +
+      "existing artifact (F063 — requires EDIT_ARTIFACTS permission server-side " +
+      "and the `agent:artifacts` edit opt-in on the agent record). Omit `artifactId` " +
+      "to create a new artifact. The artifact is displayed in the Commune artifact " +
+      "viewer and saved to the artifact list with versioning.",
     parameters: Type.Object({
       target: Type.String({
         description: "Commune channel target (channel:ID or dm:userID)",
       }),
+      artifactId: Type.Optional(
+        Type.String({
+          description:
+            "If provided, update (PUT) the existing artifact; otherwise create (POST). " +
+            "Editable types: text, markdown, json. html/image are read-only.",
+        }),
+      ),
       title: Type.String({ description: "Artifact title" }),
       content: Type.String({
-        description: "Artifact content (HTML or Markdown)",
+        description: "Artifact content (max 5MB)",
       }),
       contentType: Type.String({
         description: "Content type",
-        enum: ["text/html", "text/markdown"],
-        default: "text/html",
+        enum: ["text/html", "text/markdown", "text/plain", "application/json"],
+        default: "text/markdown",
       }),
     }),
     async execute(_id, params) {
       const runtime = getCommuneRuntime();
-      const result = await runtime.artifacts.upload({
+      // Nonce lives inside runtime.artifacts so retries can reuse it.
+      // F063 PUT dedupes on saveNonce; POST uses the message nonce.
+      const result = await runtime.artifacts.upsert({
         target: params.target,
+        artifactId: params.artifactId,
         title: params.title,
         content: params.content,
         contentType: params.contentType,
       });
+      const verb = params.artifactId ? "updated" : "uploaded";
       return {
         content: [
           {
             type: "text",
-            text: `Artifact "${params.title}" uploaded: ${result.artifactUrl}`,
+            text: `Artifact "${params.title}" ${verb}: ${result.artifactUrl}`,
           },
         ],
       };
@@ -587,11 +602,28 @@ Where hash16 = first 16 chars of SHA256(`commune:{accountId}:{conversationId}`).
    also set as `content`) to handle the interaction. See `inbound.ts` for the
    `extractComponentInteraction()` function.
 
-6. **Artifacts endpoint**: `POST /api/v1/artifacts` creates artifacts (HTML/Markdown/JSON).
-   CRUD via `GET/PUT/DELETE /api/v1/artifacts/{id}`. Render via `GET /api/v1/artifacts/{id}/render`.
-   These appear in the artifact viewer and are persisted in an artifact list.
-   Messages can reference artifacts via `artifactIds` field (F058, max 10 refs per message).
-   Exposed via the `commune_upload_artifact` and `commune_list_artifacts` agent tools.
+6. **Artifacts endpoint (F063-aware)**: `POST /api/v1/artifacts` creates artifacts
+   (text/markdown/json/html). CRUD via `GET/PUT/DELETE /api/v1/artifacts/{id}`. Render
+   via `GET /api/v1/artifacts/{id}/render`. These appear in the artifact viewer and
+   are persisted in an artifact list. Messages can reference artifacts via
+   `artifactIds` field (F058, max 10 refs per message). Exposed via the
+   `commune_upload_artifact` and `commune_list_artifacts` agent tools.
+
+   **F063 editing surface (Phase A, shipped):** `PUT /artifacts/:id` now requires
+   `EDIT_ARTIFACTS` (bit 28) or author fallback, accepts a `saveNonce` UUID for
+   retry idempotency, and writes a new row to `artifact_versions` on every accepted
+   save. Only `text`, `markdown`, and `json` are editable (`html` and `image` remain
+   read-only). Rate limited to 1 save per artifact per 2s. Soft-lock surface via
+   `POST/DELETE /artifacts/:id/lock` (60s TTL, Redis-backed, advisory only — saves
+   without the lock still succeed). Version history via `GET /artifacts/:id/versions`
+   and `POST /artifacts/:id/versions/:versionId/restore` (copy-forward, non-destructive).
+   New WS events: `artifact:lock_acquired`, `artifact:lock_released`, and
+   `artifact:updated` now fires on every save with `{ artifact, editorId, versionNumber }`.
+   Plugin agents using the edit path need the `agent:artifacts` token scope **and**
+   explicit edit opt-in at agent creation (new agents default to upload-only). See
+   `references/commune-platform.md#editing-artifacts-f063` for the full contract.
+   Phase B (CRDT real-time co-editing, gated on `collaboration_mode='realtime'`)
+   is **not yet shipped** — plugin code should not assume it.
 
 7. **Visual effects & sendWithEffect**: Effects are **WebSocket-only** — send
    `effect:trigger` with `{channelId, effectType}` via WS. 5s per-user cooldown.

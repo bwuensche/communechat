@@ -107,16 +107,21 @@ All REST endpoints are prefixed with `/api/v1`.
 
 ### Agent-Specific Endpoints
 
-| Method         | Endpoint                                           | Purpose                                       |
-| -------------- | -------------------------------------------------- | --------------------------------------------- |
-| POST           | `/api/v1/artifacts`                                | Upload an artifact (HTML/Markdown)            |
-| GET            | `/api/v1/artifacts/{id}`                           | Retrieve artifact metadata                    |
-| GET            | `/api/v1/artifacts/{id}/render`                    | Render artifact content                       |
-| PUT            | `/api/v1/artifacts/{id}`                           | Update an artifact                            |
-| DELETE         | `/api/v1/artifacts/{id}`                           | Delete an artifact                            |
-| POST           | `/api/v1/channels/{channelId}/messages/stream/sse` | SSE endpoint for streaming GenUI              |
-| GET            | `/api/v1/agents/channels/{channelId}/context`      | Get channel context (messages, members, pins) |
-| GET/PUT/DELETE | `/api/v1/agents/memory/{key}`                      | Agent key-value memory persistence            |
+| Method         | Endpoint                                              | Purpose                                                                                                             |
+| -------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| POST           | `/api/v1/artifacts`                                   | Create an artifact (text/markdown/json/html)                                                                        |
+| GET            | `/api/v1/artifacts/{id}`                              | Retrieve artifact metadata                                                                                          |
+| GET            | `/api/v1/artifacts/{id}/render`                       | Render artifact content                                                                                             |
+| PUT            | `/api/v1/artifacts/{id}`                              | Update an artifact (F063 — requires `EDIT_ARTIFACTS`, accepts `saveNonce`, creates new version; 1 save/2s per user) |
+| DELETE         | `/api/v1/artifacts/{id}`                              | Delete an artifact                                                                                                  |
+| POST           | `/api/v1/artifacts/{id}/lock`                         | F063 — acquire soft edit lock (60s TTL, 20/min, 409 on conflict)                                                    |
+| DELETE         | `/api/v1/artifacts/{id}/lock`                         | F063 — release soft edit lock (holder only)                                                                         |
+| GET            | `/api/v1/artifacts/{id}/versions`                     | F063 — list versions (metadata only, 60/min)                                                                        |
+| GET            | `/api/v1/artifacts/{id}/versions/{versionId}`         | F063 — fetch a version's content (20/min)                                                                           |
+| POST           | `/api/v1/artifacts/{id}/versions/{versionId}/restore` | F063 — non-destructive restore (10/min)                                                                             |
+| POST           | `/api/v1/channels/{channelId}/messages/stream/sse`    | SSE endpoint for streaming GenUI                                                                                    |
+| GET            | `/api/v1/agents/channels/{channelId}/context`         | Get channel context (messages, members, pins)                                                                       |
+| GET/PUT/DELETE | `/api/v1/agents/memory/{key}`                         | Agent key-value memory persistence                                                                                  |
 
 ### Block-Level Updates (Post-Delivery Patching)
 
@@ -289,13 +294,116 @@ CRUD: `GET /api/v1/artifacts/{id}`, `PUT /api/v1/artifacts/{id}`,
 
 Messages can reference artifacts via `artifactIds` field (F058, max 10 per message).
 
+### Editing Artifacts (F063)
+
+As of F063 (Phase A, shipped), artifacts are live-editable documents with versioning
+and soft locks — not just fire-and-forget uploads. OpenClaw agents that want to refine
+artifacts over multiple turns should use this surface.
+
+**Editable types:** `text`, `markdown`, `json`. `html` and `image` artifacts remain
+read-only — `PUT` on those will reject.
+
+**Permission:** `EDIT_ARTIFACTS` (bit 28, `1n << 28n`). By default it is granted
+wherever `UPLOAD_ARTIFACTS` is granted and can be scoped per-channel via permission
+overrides. The original author of an artifact can always edit it, even without the
+permission. For agents, the `agent:artifacts` token scope covers both create and
+edit, but edit capability must be **explicitly opted in** at agent creation — new
+agents default to upload-only. Plugin operators enabling artifact refinement must
+make sure the Commune-side agent record has edit enabled.
+
+**Save contract (`PUT /api/v1/artifacts/{id}`):**
+
+```typescript
+// Request body
+{
+  "title"?: string,
+  "summary"?: string,
+  "content"?: string,       // max 5 MB; required for text/markdown/json
+  "saveNonce"?: string      // UUID, retry-idempotency key
+}
+
+// Response: full Artifact with updated versionCount and currentEditLock
+```
+
+- **`saveNonce`**: generate a UUID per save _intent_ and reuse it on HTTP retries.
+  The gateway deduplicates on this field, so a retried POST after a transient failure
+  will not produce a duplicate version. This is the same pattern as the outbound
+  message nonce in `outbound.ts:ensureNonce()`.
+- **Rate limit**: 1 save per artifact per 2 seconds per user. Saving more aggressively
+  will 429.
+- **Versioning**: every accepted save creates a new `artifact_versions` row.
+  Retention is configurable per-server via the `artifactRetentionCap` server setting
+  (default 50, range 5–500); oldest version is pruned on insert when the cap is hit.
+  Audit log emits `ARTIFACT_SAVE` / `ARTIFACT_RESTORE`.
+
+**Soft lock contract (`POST/DELETE /api/v1/artifacts/{id}/lock`):**
+
+Locks are **advisory, not blocking**. They exist to let the UI show a "someone is
+editing" badge and to prevent accidental clobbering, but a save without holding the
+lock still succeeds. Plugin agents should:
+
+- Acquire the lock for interactive edit sessions (human-in-the-loop flows), heartbeat
+  it by re-acquiring before the 60s TTL expires, release on completion.
+- Skip the lock for fire-and-forget single-shot edits — just `PUT` with a `saveNonce`.
+
+```typescript
+// POST /api/v1/artifacts/{id}/lock → 200
+{
+  "artifactId": "art_456",
+  "editorId":   "u_agent1",
+  "acquiredAt": "2026-04-14T10:00:00.000Z",
+  "expiresAt":  "2026-04-14T10:01:00.000Z"   // 60s TTL, Redis-backed
+}
+
+// 409 Conflict if another user holds the lock — response includes holder info
+// if the caller has VIEW_ARTIFACTS.
+```
+
+Lock limits: 20 acquire attempts per minute per user.
+
+**Version history (`GET /api/v1/artifacts/{id}/versions`):**
+
+- `GET /versions` returns metadata only (`id, versionNumber, editorId, title, summary, createdAt`).
+  Rate limit: 60 list requests per minute per user.
+- `GET /versions/{versionId}` returns `{ ...metadata, content }`. Rate limit:
+  20 content reads per minute per user.
+- `POST /versions/{versionId}/restore` is a copy-forward, non-destructive restore:
+  it creates a _new_ version whose content is the old version's content. Rate limit:
+  10 restores per minute per user (tighter than save to prevent history-erase abuse).
+
+**Agent tool shape:** `commune_upload_artifact` should accept an optional
+`artifactId` param; when present, call `PUT` with a `saveNonce` instead of `POST`.
+Alternatively register a sibling `commune_edit_artifact` tool. Either way, the tool
+should manage the nonce internally so the agent doesn't have to.
+
+### WebSocket Events for Artifacts
+
+| Event                    | Direction | Payload                                 | Notes                                                                  |
+| ------------------------ | --------- | --------------------------------------- | ---------------------------------------------------------------------- |
+| `artifact:created`       | S→C       | `{ artifact }`                          | Existing — fires on `POST /artifacts`                                  |
+| `artifact:updated`       | S→C       | `{ artifact, editorId, versionNumber }` | F063 — now fires on every save, carries full artifact with new content |
+| `artifact:deleted`       | S→C       | `{ artifactId }`                        | Existing                                                               |
+| `artifact:lock_acquired` | S→C       | `{ artifactId, editorId, expiresAt }`   | F063 — soft-lock acquired by someone                                   |
+| `artifact:lock_released` | S→C       | `{ artifactId, editorId }`              | F063 — soft-lock released                                              |
+
+The plugin's inbound normalizer should forward `artifact:updated` to whatever
+session owns the artifact (the session that originally uploaded it, or an ACP-bound
+session), so the agent can react to out-of-band edits from human users.
+
+> **Phase B note (not yet shipped):** F063 reserves a per-artifact `collaboration_mode`
+> column (`'solo'` | `'realtime'`). Phase B will add CRDT-backed character-level
+> concurrent editing gated on `collaboration_mode='realtime'`. Plugin authors should
+> **not** assume this exists today — only the Phase A soft-lock/versioning surface
+> described above is live.
+
 ### Integration Pattern
 
 Expose as both:
 
 1. **Agent tool** (`commune_upload_artifact`) — for explicit agent-initiated uploads
+   and edits. Accept an optional `artifactId` to switch from create to edit mode.
 2. **Outbound extension** — so OpenClaw's standard content pipeline can route
-   long-form content to the artifact viewer automatically
+   long-form content to the artifact viewer automatically.
 
 ---
 

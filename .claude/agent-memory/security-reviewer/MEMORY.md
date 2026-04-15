@@ -192,6 +192,10 @@ Reviewed all F053 implementation files fully. Key findings:
 
 - [Gateway API audit](project_gateway_api_audit_apr2026.md) — CORS/CSRF/rate-limit/permission scan of both gateways; key finding: file upload rate limit defined but not called; PATCH agent settings missing requireScope; tokens leaked in login response bodies (TODO migration).
 
+### F063 Artifact Editor Security Review (Apr 2026)
+
+- [F063 security review](project_f063_security_review_apr2026.md) — design-phase review; 4 High findings: channelId scope gap on PUT broadening, version content disclosure after permission removal, 409 lock-holder identity leak, agent implicit edit upgrade via migration. Key spec amendments: mandate atomic Lua lock check, add rate limits to AC, add server-side type block for html/image, collaborationMode column in 0047.
+
 ### MapBlock Security Patterns (Mar 2026 — F053)
 
 Reviewed `packages/types/src/components/index.ts`, `apps/gateway/src/modules/messages/component-validation.ts` (validateMapBlock), `apps/web/src/components/ai/ComponentBlocks/MapBlock.tsx`, and related CSS.
