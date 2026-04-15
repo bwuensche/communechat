@@ -55,7 +55,7 @@ The CLI is the agent- and human-friendly surface for driving the gateway (create
 
 Implication for CI:
 
-- merge request pipelines should build the CLI (`pnpm --filter @commune/cli build`), verify the binary runs (`node dist/cli.js --version`), and prove the package can be packed cleanly (`npm pack --dry-run`)
+- merge request pipelines should build the CLI (`pnpm --filter @commune/cli build`), verify the binary runs (`node dist/cli.mjs --version`), and prove the package can be packed cleanly (`npm pack --dry-run`)
 - merge request pipelines should additionally run the CLI integration smoke test (`pnpm --filter @commune/cli test:integration` with `COMMUNE_INTEGRATION=1`) against a live gateway — this exercises the bootstrap state machine and catches CLI↔gateway runtime drift that the compile-time `AppType` check cannot
 - protected default-branch or tag pipelines should publish the package to GitLab's npm registry, mirroring the OpenClaw plugin publishing model
 
@@ -333,7 +333,7 @@ Key decisions:
 - The final production rollout stays behind the infrastructure repo's protected manual `deploy_commune_release` job
 - OpenClaw plugin publishes automatically on tags, manually on default branch
 - Protected default-branch and tag pipelines keep a real `npm pack` artifact for the OpenClaw plugin
-- commune-cli (`@commune/cli`) uses the same publish cadence as the OpenClaw plugin (auto on tag, manual on default branch), is bundled to a single `dist/cli.js` via tsup, and is exercised end-to-end inside the `integration-tests` job
+- commune-cli (`@commune/cli`) uses the same publish cadence as the OpenClaw plugin (auto on tag, manual on default branch), is bundled to a single `dist/cli.mjs` via tsup, and is exercised end-to-end inside the `integration-tests` job
 - Trivy blocks on CRITICAL CVEs, reports HIGH as informational (two-tier approach)
 - Bun installed from GitHub releases with version pin (not curl-pipe-bash from bun.sh)
 - pnpm cache uses `key:files` based on lockfile hash for proper invalidation
