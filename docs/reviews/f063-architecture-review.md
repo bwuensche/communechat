@@ -178,7 +178,8 @@ See [ADR-015](../adr/015-f063-editor-library-choice.md) for the full trade-off m
 
 - **Severity**: Critical (the core correctness contract)
 - **Dimension**: Error Handling / Resilience / Data Model
-- **Location**: `apps/gateway/src/modules/agents/artifact-service.ts` — `updateArtifact` path
+- **Location**: `apps/gateway/src/modules/agents/artifact-service.ts` — `saveArtifactWithVersion`
+- **Status**: ✅ Fully implemented in the 2026-04-15 F063 hardening patch. The initial F063 ship (2026-04-14) had Lua CAS lock + transactional write but shipped without the `baseVersion`/`updatedAt` optimistic tripwire and without `LOCK_EXPIRING` for caller's-own-lock TTL guards. The hardening patch added both, aligned error codes to the spec (`LOCK_HELD`, `VERSION_CONFLICT`, `LOCK_EXPIRING`), and moved broadcast/audit/counter emission post-commit to prevent phantom events on rollback. See `docs/plans/F063-hardening.md` for the full patch scope.
 
 #### Recommendation
 
@@ -202,7 +203,7 @@ Why both? The lock is the primary correctness mechanism, but it's living in Redi
 #### Risks & mitigations
 
 - **R1**: "Lock silently expired between heartbeat and save" is the exact scenario the spec's Open Question #2 asks about. With the Lua script approach, we atomically verify the lock _at save time_, not at lock-acquire time. If it's expired, the CAS fails and we return 409. _Mitigation_: the frontend detects 409 `LOCK_LOST`, offers to copy the in-memory content to clipboard, and refreshes the artifact. User loses no keystrokes.
-- **R2**: The frontend's `lastKnownUpdatedAt` may drift if the user held the lock for a long time and the server auto-refreshed the `updatedAt` for some other reason (e.g. another metadata-only path). _Mitigation_: the spec already says "metadata-only updates still work" — those must NOT bump `updatedAt` on the artifact row if a lock is held, OR they must be gated by the lock. Recommend: metadata-only updates also require EDIT_ARTIFACTS and respect the lock. This is a _spec clarification_ — the current spec is ambiguous.
+- **R2**: The frontend's `lastKnownUpdatedAt` may drift if the user held the lock for a long time and the server auto-refreshed the `updatedAt` for some other reason (e.g. another metadata-only path). _Mitigation_: the spec already says "metadata-only updates still work" — those must NOT bump `updatedAt` on the artifact row if a lock is held, OR they must be gated by the lock. Recommend: metadata-only updates also require EDIT*ARTIFACTS and respect the lock. This is a \_spec clarification* — the current spec is ambiguous.
 
 #### Assumptions
 

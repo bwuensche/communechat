@@ -52,9 +52,18 @@ $$ LANGUAGE plpgsql;
 -- =============================================================================
 -- PostgreSQL has no ON UPDATE CURRENT_TIMESTAMP like MySQL.
 -- Without this trigger, direct SQL updates would leave stale updated_at values.
+--
+-- F063 hardening (2026-04-15): `NOW()` has microsecond precision but every
+-- layer above (JS Date, ISO-string round-trips, client baseVersion cache)
+-- only has millisecond precision. Truncating to milliseconds here keeps all
+-- four layers in exact lockstep so optimistic concurrency on
+-- `WHERE updated_at = baseVersion` matches deterministically. See
+-- LEARNINGS.md L035 for the full story. This is not about losing precision
+-- that anyone observes — user-facing timestamps round to ms anyway — it is
+-- about making the round-trip lossless.
 CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger AS $$
 BEGIN
-  NEW.updated_at := NOW();
+  NEW.updated_at := date_trunc('milliseconds', NOW());
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;

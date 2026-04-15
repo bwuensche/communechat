@@ -27,6 +27,8 @@ Solutions to problems encountered during development. **Read this before debuggi
 | "Maximum update depth exceeded" with useKeyboardShortcuts  | Wrap shortcuts array in `useMemo()`                                            | L010 |
 | API returns flat structure, frontend expects nested        | Backend response must match TypeScript interface exactly                       | L011 |
 | `?after=<messageId>` returns the anchor row                | Reconnect-backfill must de-dup by ID; see L033 for the L025-family root cause  | L033 |
+| Phantom pub/sub events on transaction rollback             | Move broadcast/audit/counter emission AFTER `db.transaction()` commit          | L034 |
+| Sequential saves with `baseVersion` fail VERSION_CONFLICT  | `set_updated_at()` trigger stored µs, but JS/ISO round-trip is ms; truncate    | L035 |
 | CSRF validation fails after session restore                | `/users/@me` must issue fresh CSRF token if cookie missing                     | L014 |
 | LiveKit "invalid API key" 401 errors                       | Use `LIVEKIT_KEYS="key: secret"` (space after colon)                           | L015 |
 | Docker build fails with "path not found"                   | Check .dockerignore isn't excluding source directories                         | L016 |
@@ -54,6 +56,86 @@ Solutions to problems encountered during development. **Read this before debuggi
 ---
 
 ## Active Learnings
+
+### L035: `set_updated_at()` trigger + JS Date precision mismatch breaks optimistic concurrency
+
+**Date**: 2026-04-15
+**Category**: Database / Timestamp precision / Optimistic concurrency
+**Severity**: High — silently bricks client-side retry loops that key off `updated_at`; caught late via Chrome-level verification, NOT unit or integration tests that accidentally dodge the round-trip.
+
+**Symptoms**: A client saves an artifact, captures the returned `updatedAt` ISO string, then saves again using that value as `baseVersion`. Second save rejects with `409 VERSION_CONFLICT` even though the client's view is the freshest one that exists — the editor becomes unable to do two sequential saves and the user is prompted to reload in a loop.
+
+**Root cause**: `packages/db/migrations/0029_fix_agent_user_type_sync.sql` defines a BEFORE UPDATE trigger `trg_artifacts_updated_at` that runs `set_updated_at()`:
+
+```sql
+BEGIN
+  NEW.updated_at := NOW();
+  RETURN NEW;
+END;
+```
+
+Postgres's `NOW()` returns microsecond precision (`.735214`). The trigger overwrites any JS-Date value the service layer passed in, so storage always has µs precision. But JS `Date` and `.toISOString()` only carry milliseconds (`.735`). Sending the ms value back as `baseVersion` then parsing it via `new Date(baseVersion)` reconstructs `.735000` — not `.735214` — so the optimistic-concurrency WHERE clause `updated_at = baseVersion` never matches.
+
+Related to L025 (JS Date loses µs on round-trip) and L033 (cursor tiebreakers need immutable IDs). This time the same root cause manifests in a write path rather than a read cursor.
+
+**Fix** (F063 hardening PR-1, 2026-04-15): truncate the trigger's `NOW()` to ms.
+
+```sql
+CREATE OR REPLACE FUNCTION set_updated_at() RETURNS trigger AS $$
+BEGIN
+  NEW.updated_at := date_trunc('milliseconds', NOW());
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+```
+
+Everything above (Drizzle JS Date, response JSON, client cache) is already ms-precision; truncating the source to match makes the round-trip lossless. No user-visible timestamp loses meaningful information because displays round to seconds anyway. The trigger stays in place as a fallback for direct SQL updates that forget to set `updated_at`.
+
+**Test guard**: `apps/gateway/src/__integration__/f063-save-transaction.test.ts` has a `"accepts sequential saves using the previous response's updatedAt as baseVersion (L035)"` case that exercises exactly this round-trip. Without the fix the test fails on save two.
+
+**Prevention** (important): when adding optimistic-concurrency checks against a timestamp column:
+
+1. Confirm the server-stored precision matches the client's serialization precision. JS = 3, Postgres = 6 by default — they will NOT match without truncation.
+2. Avoid BEFORE UPDATE triggers that use raw `NOW()`; use `date_trunc('milliseconds', NOW())` or an explicit monotonic revision counter column.
+3. Integration tests that feed the CREATE response's `updatedAt` into a save will pass even when broken, because CREATE doesn't fire the BEFORE UPDATE trigger. To catch the bug, the test MUST use a save-response's `updatedAt` as the next save's `baseVersion` (round-trip once through the trigger before the check).
+
+**Alternative considered and rejected**: switch to a monotonic `revision INTEGER` column. Cleaner semantics (no timestamps involved) but adds a schema column, more invasive than truncating the trigger. Can be revisited in a future pass if precision issues bite again.
+
+---
+
+### L034: Transactional multi-table writes must broadcast AFTER commit
+
+**Date**: 2026-04-15
+**Category**: Gateway / Transactions / Real-time
+**Severity**: Medium — phantom `artifact:updated` events on rollback are hard to debug because they only fire under rare failure paths (DB constraint violation, transient connection loss mid-save).
+
+**Symptoms**: A service wraps a multi-table write in `db.transaction(async (tx) => ...)`, but also calls `broadcastToServer(...)`, `createAuditLog(...)`, or increments a Prometheus counter from inside the tx callback. On rollback, the pub/sub event has already been emitted — clients see an `artifact:updated` for state that was never actually persisted.
+
+**Root cause**: `broadcastToServer` / `broadcastToChannel` publish synchronously to Redis pub/sub; audit log inserts run through a separate DB connection (`.catch(logBackgroundError(...))`); histogram observations hit in-process prom-client state. None of these participate in the transaction, so they fire regardless of whether the tx commits or aborts.
+
+**Fix pattern (applied to F063 `saveArtifactWithVersion` and `createArtifact`)**: collect the values needed for side effects (the updated row, version number, editor identity) into local variables inside the tx callback, return them from the callback, and only invoke broadcast / audit / counter / histogram / background queues AFTER the `await db.transaction(...)` resolves. Any error (including `VERSION_CONFLICT` or nonce-race sentinels) exits before the side-effect block, so phantom events become impossible.
+
+```typescript
+// Anti-pattern:
+await db.transaction(async (tx) => {
+  await tx.update(artifacts).set(...).where(...);
+  await tx.insert(artifactVersions).values(...);
+  broadcastToChannel(channelId, { type: "artifact:updated", ... }); // ❌ fires on rollback
+});
+
+// Pattern:
+const { updatedRow, versionNumber } = await db.transaction(async (tx) => {
+  const [updated] = await tx.update(artifacts).set(...).where(...).returning();
+  const [version] = await tx.insert(artifactVersions).values(...).returning();
+  return { updatedRow: updated, versionNumber: version.versionNumber };
+});
+broadcastToChannel(channelId, { type: "artifact:updated", ... }); // ✅ only on commit
+artifactSaveCounter?.inc({ type: "content" });
+```
+
+**Prevention**: when reviewing any `db.transaction(async (tx) => ...)` block, audit every call inside the callback. If it's not a `tx.*` query or an in-memory operation, it probably belongs outside.
+
+---
 
 ### L033: `?after=<messageId>` cursor can include the anchor row (microsecond precision)
 

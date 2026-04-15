@@ -49,18 +49,40 @@ vi.mock("../lib/rpc", () => ({
   },
 }));
 
-vi.mock("../lib/api-helpers", () => ({
-  apiCall: async <T>(p: Promise<Response>): Promise<T> => {
-    const res = await p;
-    const data = (await res.json()) as T;
-    return data;
-  },
-  withLoading: async <T>(
-    _setter: unknown,
-    fn: () => Promise<T>,
-    _opts?: unknown,
-  ): Promise<T> => fn(),
-}));
+// Use `importOriginal` so the real `ApiError` class is preserved — the store
+// relies on `instanceof ApiError` checks for typed error branching (LOCK_EXPIRING
+// auto-retry, VERSION_CONFLICT surfacing). Only `apiCall` + `withLoading` are
+// overridden; everything else (including `ApiError`) falls through to the
+// real module.
+vi.mock("../lib/api-helpers", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lib/api-helpers")>();
+  return {
+    ...actual,
+    apiCall: async <T>(
+      p: Promise<Response>,
+      fallbackMessage: string,
+    ): Promise<T> => {
+      const res = await p;
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as {
+          message?: string;
+          code?: string;
+        };
+        throw new actual.ApiError(body.message ?? fallbackMessage, {
+          status: res.status,
+          code: body.code ?? "UNKNOWN",
+          body,
+        });
+      }
+      return (await res.json()) as T;
+    },
+    withLoading: async <T>(
+      _setter: unknown,
+      fn: () => Promise<T>,
+      _opts?: unknown,
+    ): Promise<T> => fn(),
+  };
+});
 
 vi.mock("./websocket", () => ({
   useWebSocketStore: {
@@ -71,7 +93,11 @@ vi.mock("./websocket", () => ({
   },
 }));
 
-import { useArtifactStore } from "./artifacts";
+import {
+  useArtifactStore,
+  ArtifactVersionConflictError,
+  ArtifactLockLostError,
+} from "./artifacts";
 import type {
   Artifact,
   ArtifactEditLock,
@@ -267,6 +293,139 @@ describe("F063 — useArtifactStore editor actions", () => {
       };
       expect(call.json.saveNonce).toBe(explicitNonce);
     });
+
+    // ----- F063 hardening: baseVersion + VERSION_CONFLICT + LOCK_EXPIRING -----
+
+    it("F063 hardening: threads baseVersion from cached artifact.updatedAt", async () => {
+      mockArtifactPut.mockResolvedValueOnce(
+        okJsonResponse({ ok: true, value: baseArtifact }),
+      );
+
+      await useArtifactStore
+        .getState()
+        .saveArtifactEdit(ARTIFACT_ID, { content: "# v2" });
+
+      const call = mockArtifactPut.mock.calls[0]![0] as {
+        json: { baseVersion?: string };
+      };
+      // baseVersion must equal the cached artifact's updatedAt so the
+      // gateway can enforce optimistic concurrency.
+      expect(call.json.baseVersion).toBe(baseArtifact.updatedAt);
+    });
+
+    it("F063 hardening: throws ArtifactVersionConflictError on 409 VERSION_CONFLICT", async () => {
+      mockArtifactPut.mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          code: "VERSION_CONFLICT",
+          message: "This artifact has been modified since you opened it.",
+        }),
+      } as unknown as Response);
+
+      await expect(
+        useArtifactStore
+          .getState()
+          .saveArtifactEdit(ARTIFACT_ID, { content: "# conflict" }),
+      ).rejects.toBeInstanceOf(ArtifactVersionConflictError);
+
+      // Exactly one save attempt — no retry on VERSION_CONFLICT.
+      expect(mockArtifactPut).toHaveBeenCalledTimes(1);
+    });
+
+    it("F063 hardening: LOCK_EXPIRING auto-retries once after refreshing the lock", async () => {
+      const refreshedLock: ArtifactEditLock = {
+        artifactId: ARTIFACT_ID,
+        editorId: EDITOR_ID,
+        acquiredAt: "2026-04-14T00:10:00.000Z",
+        expiresAt: "2026-04-14T00:11:00.000Z",
+      };
+      const updatedArtifact: Artifact = {
+        ...baseArtifact,
+        content: "# retry won",
+        updatedAt: "2026-04-14T00:12:00.000Z",
+        versionCount: 2,
+      };
+
+      // First attempt: 409 LOCK_EXPIRING.
+      mockArtifactPut.mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          code: "LOCK_EXPIRING",
+          message: "Edit lock is about to expire — refresh it before saving",
+        }),
+      } as unknown as Response);
+      // Lock refresh succeeds (via acquireEditLock → POST /lock).
+      mockLockPost.mockResolvedValueOnce(
+        okJsonResponse({ ok: true, value: refreshedLock }),
+      );
+      // Second attempt: success.
+      mockArtifactPut.mockResolvedValueOnce(
+        okJsonResponse({ ok: true, value: updatedArtifact }),
+      );
+
+      const result = await useArtifactStore
+        .getState()
+        .saveArtifactEdit(ARTIFACT_ID, { content: "# retry won" });
+
+      expect(mockArtifactPut).toHaveBeenCalledTimes(2);
+      expect(mockLockPost).toHaveBeenCalledTimes(1);
+      expect(result.content).toBe("# retry won");
+
+      // SaveNonce MUST be stable across the retry — the server-side dedup
+      // index relies on this to prevent a duplicate version row if the
+      // first attempt's rollback somehow left a trailing insert.
+      const firstCall = mockArtifactPut.mock.calls[0]![0] as {
+        json: { saveNonce?: string };
+      };
+      const secondCall = mockArtifactPut.mock.calls[1]![0] as {
+        json: { saveNonce?: string };
+      };
+      expect(firstCall.json.saveNonce).toBeDefined();
+      expect(secondCall.json.saveNonce).toBe(firstCall.json.saveNonce);
+    });
+
+    it("F063 hardening: LOCK_EXPIRING retry that also fails throws ArtifactLockLostError", async () => {
+      // First attempt: 409 LOCK_EXPIRING.
+      mockArtifactPut.mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          code: "LOCK_EXPIRING",
+          message: "Edit lock is about to expire",
+        }),
+      } as unknown as Response);
+      // Lock refresh succeeds.
+      mockLockPost.mockResolvedValueOnce(
+        okJsonResponse({
+          ok: true,
+          value: {
+            artifactId: ARTIFACT_ID,
+            editorId: EDITOR_ID,
+            acquiredAt: "2026-04-14T00:10:00.000Z",
+            expiresAt: "2026-04-14T00:11:00.000Z",
+          },
+        }),
+      );
+      // Retry loses the race and gets LOCK_HELD.
+      mockArtifactPut.mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          code: "LOCK_HELD",
+          message: "Another user holds the lock",
+        }),
+      } as unknown as Response);
+
+      await expect(
+        useArtifactStore
+          .getState()
+          .saveArtifactEdit(ARTIFACT_ID, { content: "# lost" }),
+      ).rejects.toBeInstanceOf(ArtifactLockLostError);
+
+      expect(mockArtifactPut).toHaveBeenCalledTimes(2);
+    });
   });
 
   // -------------------------------------------------------------------------
@@ -274,10 +433,14 @@ describe("F063 — useArtifactStore editor actions", () => {
   // -------------------------------------------------------------------------
 
   describe("loadArtifactVersions", () => {
-    it("fetches versions and stores them in the versions map", async () => {
+    it("fetches versions and caches them alongside the server retention cap", async () => {
       const versions = [makeVersion(3), makeVersion(2), makeVersion(1)];
+      // F063 hardening (PR-2): response is now { versions, retentionCap }.
       mockVersionsGet.mockResolvedValueOnce(
-        okJsonResponse({ ok: true, value: versions }),
+        okJsonResponse({
+          ok: true,
+          value: { versions, retentionCap: 25 },
+        }),
       );
 
       const returned = await useArtifactStore
@@ -290,6 +453,8 @@ describe("F063 — useArtifactStore editor actions", () => {
       );
       // Assert newest first
       expect(returned[0]!.versionNumber).toBe(3);
+      // F063 hardening: retention cap was plumbed into the store.
+      expect(useArtifactStore.getState().retentionCaps[ARTIFACT_ID]).toBe(25);
     });
   });
 

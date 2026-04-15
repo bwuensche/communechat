@@ -135,6 +135,8 @@ CREATE UNIQUE INDEX artifact_versions_unique_save_nonce
 
 **Permission model**: `EDIT_ARTIFACTS` (permission bit 28) grants save access with channel-scoped dispatch (security H-001). The artifact's author always retains an implicit edit fallback regardless of the bit. Lock state is held ephemerally in Redis at `artifact:{id}:lock` with a 60-second TTL — see [gateway component doc](../components/gateway.md) for the F063 WebSocket + route surface.
 
+**Write atomicity** (F063 hardening, 2026-04-15): `artifacts` UPDATE, `artifact_versions` INSERT, and the retention prune DELETE all run inside a single `db.transaction()` in `saveArtifactWithVersion`. A failure at any step rolls back all three, so an artifact can never end up with updated content and a missing version row (or vice versa). `createArtifact` likewise wraps the artifact INSERT and its v1 seed in one transaction. When clients supply an optional `baseVersion` (the `updatedAt` from their last read), the UPDATE carries a `WHERE updated_at = baseVersion` guard — a zero-row result rolls the transaction back with `VERSION_CONFLICT` (409), giving optimistic concurrency on top of the soft lock.
+
 ## Agent Governance Tables (F060)
 
 ### agent_bindings

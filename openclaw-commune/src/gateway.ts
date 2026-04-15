@@ -4,7 +4,8 @@
 import type { CommuneRuntime } from "./runtime.js";
 import type { InboundMessage } from "./types/plugin-sdk.js";
 import { getAccountConfig } from "./config.js";
-import { normalizeWsEvent } from "./inbound.js";
+import { normalizeWsEvent, tryNormalizeArtifactEvent } from "./inbound.js";
+import { dispatchArtifactEvent } from "./artifact-events.js";
 
 const MAX_RETRIES = 10;
 const BASE_DELAY_MS = 1000;
@@ -178,6 +179,16 @@ async function connect(
         } else {
           rState.hasConnectedBefore = true;
         }
+        return;
+      }
+
+      // F063: artifact events (lock_acquired / lock_released / updated)
+      // bypass the InboundMessage path — they're dispatched through the
+      // module-level artifact-events bus so tools and hooks can subscribe
+      // without going through the channel adapter's onMessage callback.
+      const artifactEvent = tryNormalizeArtifactEvent(data);
+      if (artifactEvent) {
+        dispatchArtifactEvent(artifactEvent);
         return;
       }
 

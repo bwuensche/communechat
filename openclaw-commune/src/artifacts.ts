@@ -1,15 +1,28 @@
 /**
  * Artifacts — create, read, update, and delete rich content artifacts.
+ *
+ * F063 (2026-04-15) added optimistic-concurrency editing on the gateway side.
+ * `updateArtifact` in this file talks to the hardened save path:
+ *   - Sends a stable `saveNonce` generated ONCE (see the ensureNonce pattern
+ *     in outbound.ts) so retries replay the original row via F062 dedup.
+ *   - Sends an optional `baseVersion` for `WHERE updated_at = ?` optimistic
+ *     concurrency (409 VERSION_CONFLICT on mismatch).
+ *   - Wraps the request in `sendWithRetry` — same 5xx/429/network classifier
+ *     as outbound sends, never retries 4xx.
+ *   - Parses the 4xx body's `code` field into a typed error class so callers
+ *     can branch with `instanceof` instead of string-matching.
  */
 import type { CommuneRuntime } from "./runtime.js";
-import { httpError } from "./runtime.js";
+import { httpError, HttpStatusError } from "./runtime.js";
 import type {
   CreateArtifactOptions,
   Artifact,
   ListArtifactsOptions,
   ArtifactSummary,
+  UpdateArtifactChanges,
 } from "./types/plugin-sdk.js";
 import { getDefaultAccountId } from "./threading.js";
+import { sendWithRetry } from "./send-retry.js";
 
 const MAX_CONTENT_SIZE = 5 * 1024 * 1024; // 5 MB
 const MAX_TITLE_LENGTH = 255;
@@ -27,6 +40,169 @@ function validateArtifactOptions(options: CreateArtifactOptions): void {
     );
   }
 }
+
+// ─── F063: typed artifact save errors ────────────────────────────────
+
+/**
+ * Base class for all F063 save-path errors. Carries the gateway's `code`
+ * string, the HTTP status, and an optional raw body for debug logs.
+ *
+ * Callers should branch with `instanceof ArtifactApiError` first, then the
+ * concrete subclass they care about (e.g. `ArtifactVersionConflictError`).
+ */
+export class ArtifactApiError extends Error {
+  override readonly name: string = "ArtifactApiError";
+  readonly code: string;
+  readonly status: number;
+  readonly body?: Record<string, unknown>;
+
+  constructor(
+    code: string,
+    status: number,
+    message: string,
+    body?: Record<string, unknown>,
+  ) {
+    super(message);
+    this.code = code;
+    this.status = status;
+    this.body = body;
+  }
+}
+
+export class ArtifactLockHeldError extends ArtifactApiError {
+  override readonly name = "ArtifactLockHeldError";
+  /** The other editor currently holding the lock, if the gateway reported it. */
+  readonly holder?: { editorId?: string; expiresAt?: string };
+  constructor(message: string, body?: Record<string, unknown>) {
+    super("LOCK_HELD", 409, message, body);
+    const h = body?.holder as
+      | { editorId?: string; expiresAt?: string }
+      | undefined;
+    this.holder = h;
+  }
+}
+
+export class ArtifactLockExpiringError extends ArtifactApiError {
+  override readonly name = "ArtifactLockExpiringError";
+  constructor(message: string, body?: Record<string, unknown>) {
+    super("LOCK_EXPIRING", 409, message, body);
+  }
+}
+
+export class ArtifactVersionConflictError extends ArtifactApiError {
+  override readonly name = "ArtifactVersionConflictError";
+  readonly currentUpdatedAt?: string;
+  constructor(message: string, body?: Record<string, unknown>) {
+    super("VERSION_CONFLICT", 409, message, body);
+    this.currentUpdatedAt =
+      typeof body?.currentUpdatedAt === "string"
+        ? body.currentUpdatedAt
+        : undefined;
+  }
+}
+
+export class ArtifactUnsupportedTypeError extends ArtifactApiError {
+  override readonly name = "ArtifactUnsupportedTypeError";
+  constructor(message: string, body?: Record<string, unknown>) {
+    super("UNSUPPORTED_TYPE", 400, message, body);
+  }
+}
+
+export class ArtifactContentTooLargeError extends ArtifactApiError {
+  override readonly name = "ArtifactContentTooLargeError";
+  constructor(message: string, body?: Record<string, unknown>) {
+    super("CONTENT_TOO_LARGE", 400, message, body);
+  }
+}
+
+export class ArtifactNotFoundError extends ArtifactApiError {
+  override readonly name = "ArtifactNotFoundError";
+  constructor(message: string, body?: Record<string, unknown>) {
+    super("NOT_FOUND", 404, message, body);
+  }
+}
+
+export class ArtifactForbiddenError extends ArtifactApiError {
+  override readonly name = "ArtifactForbiddenError";
+  constructor(message: string, status: number, body?: Record<string, unknown>) {
+    super("FORBIDDEN", status, message, body);
+  }
+}
+
+export class ArtifactRateLimitedError extends ArtifactApiError {
+  override readonly name = "ArtifactRateLimitedError";
+  readonly retryAfterMs?: number;
+  constructor(message: string, body?: Record<string, unknown>) {
+    super("RATE_LIMITED", 429, message, body);
+    const r = body?.retryAfterMs;
+    this.retryAfterMs = typeof r === "number" ? r : undefined;
+  }
+}
+
+/**
+ * Decode a gateway error response body into the matching typed error.
+ *
+ * The gateway emits error bodies as `{ code: string, message: string, ... }`.
+ * For unknown `code` values or non-JSON bodies, falls back to the generic
+ * `ArtifactApiError` so callers can still branch with `instanceof`.
+ */
+function decodeArtifactError(
+  status: number,
+  rawBody: string,
+): ArtifactApiError {
+  let body: Record<string, unknown> | undefined;
+  try {
+    const parsed = JSON.parse(rawBody);
+    if (parsed && typeof parsed === "object") {
+      body = parsed as Record<string, unknown>;
+    }
+  } catch {
+    body = undefined;
+  }
+
+  const code = typeof body?.code === "string" ? body.code : undefined;
+  const message =
+    (typeof body?.message === "string" && body.message) ||
+    `Artifact save failed: HTTP ${status}`;
+
+  switch (code) {
+    case "LOCK_HELD":
+      return new ArtifactLockHeldError(message, body);
+    case "LOCK_EXPIRING":
+      return new ArtifactLockExpiringError(message, body);
+    case "VERSION_CONFLICT":
+      return new ArtifactVersionConflictError(message, body);
+    case "UNSUPPORTED_TYPE":
+      return new ArtifactUnsupportedTypeError(message, body);
+    case "CONTENT_TOO_LARGE":
+      return new ArtifactContentTooLargeError(message, body);
+    case "NOT_FOUND":
+      return new ArtifactNotFoundError(message, body);
+    case "RATE_LIMITED":
+      return new ArtifactRateLimitedError(message, body);
+    case "FORBIDDEN":
+    case "PERMISSION_DENIED":
+      return new ArtifactForbiddenError(message, status, body);
+    default:
+      if (status === 403 || status === 401) {
+        return new ArtifactForbiddenError(message, status, body);
+      }
+      if (status === 404) {
+        return new ArtifactNotFoundError(message, body);
+      }
+      if (status === 429) {
+        return new ArtifactRateLimitedError(message, body);
+      }
+      return new ArtifactApiError(
+        code ?? `HTTP_${status}`,
+        status,
+        message,
+        body,
+      );
+  }
+}
+
+// ─── CRUD ────────────────────────────────────────────────────────────
 
 /**
  * Create a new artifact.
@@ -84,48 +260,133 @@ export async function getArtifact(
   return (await res.json()) as Artifact;
 }
 
+export interface UpdateArtifactOptions {
+  /**
+   * UUIDv4 save nonce for F062/F063 dedup. If omitted, a fresh UUID is
+   * generated ONCE before the retry loop opens (see ensureNonce pattern
+   * in outbound.ts). Callers should provide their own nonce only when
+   * coordinating an external retry — normal use should rely on the
+   * auto-generated one.
+   */
+  saveNonce?: string;
+  /**
+   * ISO timestamp of the artifact's `updatedAt` as seen by the caller.
+   * When present, the gateway enforces `WHERE updated_at = baseVersion`
+   * and returns 409 VERSION_CONFLICT on mismatch. Omit for stateless
+   * blind-overwrite semantics (lock-only enforcement).
+   */
+  baseVersion?: string;
+  /** AbortSignal to cancel the underlying fetch. */
+  signal?: AbortSignal;
+}
+
 /**
  * Update an existing artifact.
  * PUT artifacts/{id}
+ *
+ * Wraps the request in `sendWithRetry` so 5xx/429/network errors get
+ * bounded exponential backoff. 4xx responses (including LOCK_HELD,
+ * VERSION_CONFLICT, LOCK_EXPIRING) are NEVER retried — they throw the
+ * matching typed error immediately.
+ *
+ * Contract:
+ *   - `saveNonce` is generated ONCE outside the retry loop so every
+ *     attempt carries the same UUID. Do not regenerate per-attempt.
+ *   - The return value unwraps the gateway's `{ ok: true, value }` envelope.
  */
 export async function updateArtifact(
   runtime: CommuneRuntime,
   id: string,
-  updates: Partial<Pick<Artifact, "title" | "content" | "summary">>,
+  changes: UpdateArtifactChanges,
+  options: UpdateArtifactOptions = {},
 ): Promise<Artifact> {
+  // Client-side validation — fail fast before hitting the network.
   if (
-    updates.title !== undefined &&
-    (updates.title.length === 0 || updates.title.length > MAX_TITLE_LENGTH)
+    changes.title !== undefined &&
+    (changes.title.length === 0 || changes.title.length > MAX_TITLE_LENGTH)
   ) {
     throw new Error(`Artifact title must be 1-${MAX_TITLE_LENGTH} characters`);
   }
   if (
-    updates.content !== undefined &&
-    new TextEncoder().encode(updates.content).byteLength > MAX_CONTENT_SIZE
+    changes.content !== undefined &&
+    new TextEncoder().encode(changes.content).byteLength > MAX_CONTENT_SIZE
   ) {
     throw new Error(
       `Artifact content exceeds maximum size of ${MAX_CONTENT_SIZE} bytes`,
     );
   }
 
-  const accountId = getDefaultAccountId(runtime);
-
-  const res = await runtime.http.fetch(
-    accountId,
-    `artifacts/${encodeURIComponent(id)}`,
-    {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(updates),
-    },
-  );
-
-  if (!res.ok) {
-    const err = await res.text();
-    throw httpError("Failed to update artifact", res.status, err);
+  // Reject empty payloads up front — the gateway will also reject but
+  // we save a round trip and give a clearer error message.
+  const hasField =
+    changes.title !== undefined ||
+    changes.summary !== undefined ||
+    changes.content !== undefined ||
+    changes.metadata !== undefined ||
+    changes.pinned !== undefined;
+  if (!hasField) {
+    throw new Error("updateArtifact: changes must include at least one field");
   }
 
-  return (await res.json()) as Artifact;
+  const accountId = getDefaultAccountId(runtime);
+
+  // ensureNonce pattern: generate the UUID ONCE before entering the retry
+  // loop so every attempt carries the same nonce. F062 dedup on
+  // (artifact_id, save_nonce) makes the retry safe — the second attempt
+  // replays the originally stored row instead of double-inserting.
+  const saveNonce = options.saveNonce ?? crypto.randomUUID();
+
+  const body: Record<string, unknown> = { saveNonce };
+  if (changes.title !== undefined) body.title = changes.title;
+  if (changes.summary !== undefined) body.summary = changes.summary;
+  if (changes.content !== undefined) body.content = changes.content;
+  if (changes.metadata !== undefined) body.metadata = changes.metadata;
+  if (changes.pinned !== undefined) body.pinned = changes.pinned;
+  if (options.baseVersion !== undefined) body.baseVersion = options.baseVersion;
+
+  return sendWithRetry(async () => {
+    const res = await runtime.http.fetch(
+      accountId,
+      `artifacts/${encodeURIComponent(id)}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: options.signal,
+      },
+    );
+
+    if (!res.ok) {
+      const rawBody = await res.text();
+      if (res.status >= 400 && res.status < 500) {
+        // 4xx → typed save error, NOT retried by sendWithRetry's classifier
+        // because ArtifactApiError is a plain Error without status 5xx/429.
+        // The 429 case throws ArtifactRateLimitedError which inherits from
+        // ArtifactApiError — it's also not retried here, because rate-limit
+        // backoff is the caller's responsibility (they know the semantic
+        // retryAfterMs). isRetryable() in send-retry only handles
+        // HttpStatusError — not ArtifactApiError subclasses.
+        throw decodeArtifactError(res.status, rawBody);
+      }
+      // 5xx → HttpStatusError so sendWithRetry's classifier triggers backoff
+      throw httpError("Failed to update artifact", res.status, rawBody);
+    }
+
+    const parsed = (await res.json()) as
+      | { ok: true; value: Artifact }
+      | Artifact;
+    // Gateway response is `{ ok: true, value: Artifact }`; unwrap defensively
+    // in case a future gateway version drops the envelope.
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      "ok" in parsed &&
+      "value" in parsed
+    ) {
+      return (parsed as { ok: true; value: Artifact }).value;
+    }
+    return parsed as Artifact;
+  });
 }
 
 /**
@@ -184,3 +445,8 @@ export async function deleteArtifact(
     throw httpError("Failed to delete artifact", res.status, err);
   }
 }
+
+// Re-export HttpStatusError for callers that want to distinguish 5xx/network
+// failures (HttpStatusError / TypeError) from gateway-reported errors
+// (ArtifactApiError subclasses).
+export { HttpStatusError };

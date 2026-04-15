@@ -72,7 +72,9 @@ interface ArtifactVersionWithContent extends ArtifactVersionMeta {
 
 interface ListResponse {
   ok: boolean;
-  value: ArtifactVersionMeta[];
+  // F063 hardening (PR-2): response now includes the effective server
+  // retentionCap so the UI can render a truthful "at cap" footer.
+  value: { versions: ArtifactVersionMeta[]; retentionCap: number };
 }
 
 interface VersionResponse {
@@ -190,10 +192,12 @@ describe("F063: Artifact versions & restore", () => {
       );
       expect(listRes.status).toBe(200);
       const data = (await listRes.json()) as ListResponse;
-      expect(data.value).toHaveLength(5);
+      expect(data.value.versions).toHaveLength(5);
       // Newest first
-      expect(data.value[0]!.versionNumber).toBe(5);
-      expect(data.value[4]!.versionNumber).toBe(1);
+      expect(data.value.versions[0]!.versionNumber).toBe(5);
+      expect(data.value.versions[4]!.versionNumber).toBe(1);
+      // F063 hardening (PR-2): response includes the effective retentionCap.
+      expect(data.value.retentionCap).toBe(50); // default
     });
 
     it("omits content from list responses (metadata only)", async () => {
@@ -208,7 +212,7 @@ describe("F063: Artifact versions & restore", () => {
         `/api/v1/artifacts/${artifact.id}/versions`,
       );
       const data = (await listRes.json()) as ListResponse;
-      for (const version of data.value) {
+      for (const version of data.value.versions) {
         expect(
           (version as ArtifactVersionMeta & { content?: unknown }).content,
         ).toBeUndefined();
@@ -227,7 +231,7 @@ describe("F063: Artifact versions & restore", () => {
         `/api/v1/artifacts/${artifact.id}/versions`,
       );
       const data = (await listRes.json()) as ListResponse;
-      expect(data.value).toHaveLength(12);
+      expect(data.value.versions).toHaveLength(12);
     });
 
     it("rejects list requests from non-members", async () => {
@@ -269,7 +273,8 @@ describe("F063: Artifact versions & restore", () => {
       const listRes = await client.get(
         `/api/v1/artifacts/${artifact.id}/versions`,
       );
-      const { value: versions } = (await listRes.json()) as ListResponse;
+      const listBody = (await listRes.json()) as ListResponse;
+      const versions = listBody.value.versions;
       // v2 (the middle version — content "v2")
       const v2 = versions.find((v) => v.versionNumber === 2);
       expect(v2).toBeDefined();
@@ -314,7 +319,8 @@ describe("F063: Artifact versions & restore", () => {
       );
 
       const listB = await client.get(`/api/v1/artifacts/${b.id}/versions`);
-      const { value: bVersions } = (await listB.json()) as ListResponse;
+      const listBody = (await listB.json()) as ListResponse;
+      const bVersions = listBody.value.versions;
 
       // Attempt to fetch b's version id via a's artifact path
       const res = await client.get(
@@ -344,7 +350,8 @@ describe("F063: Artifact versions & restore", () => {
       const listRes = await client.get(
         `/api/v1/artifacts/${artifact.id}/versions`,
       );
-      const { value: versionsBefore } = (await listRes.json()) as ListResponse;
+      const listBefore = (await listRes.json()) as ListResponse;
+      const versionsBefore = listBefore.value.versions;
       const v2 = versionsBefore.find((v) => v.versionNumber === 2)!;
 
       const restoreRes = await client.post(
@@ -357,7 +364,8 @@ describe("F063: Artifact versions & restore", () => {
       const after = await client.get(
         `/api/v1/artifacts/${artifact.id}/versions`,
       );
-      const { value: versionsAfter } = (await after.json()) as ListResponse;
+      const listAfter = (await after.json()) as ListResponse;
+      const versionsAfter = listAfter.value.versions;
       expect(versionsAfter).toHaveLength(5);
       expect(versionsAfter[0]!.versionNumber).toBe(5);
 
@@ -403,7 +411,8 @@ describe("F063: Artifact versions & restore", () => {
       const listRes = await client.get(
         `/api/v1/artifacts/${artifact.id}/versions`,
       );
-      const { value: versions } = (await listRes.json()) as ListResponse;
+      const listBody = (await listRes.json()) as ListResponse;
+      const versions = listBody.value.versions;
       const v1 = versions.find((v) => v.versionNumber === 1)!;
 
       // Other member (no EDIT permission) attempts restore
@@ -472,6 +481,37 @@ describe("F063: Artifact versions & restore", () => {
         .sort((a, b) => a - b);
       expect(versionNumbers[0]).toBe(3);
       expect(versionNumbers[versionNumbers.length - 1]).toBe(7);
+    });
+
+    // F063 hardening (PR-2): the versions-list response must return the
+    // server's effective retentionCap so the UI's "at cap" footer can render
+    // truthfully when an operator tunes the setting away from the 50 default.
+    it("returns the custom retentionCap in the list response body", async () => {
+      await client.login(author.email, author.password);
+
+      // Set the server's retention cap to 7.
+      const settingsRes = await client.patch(
+        `/api/v1/servers/${testServer.server.id}/settings`,
+        { artifactRetentionCap: 7 },
+      );
+      expect(settingsRes.status).toBe(200);
+
+      const artifact = await createArtifactWithVersions(
+        client,
+        testServer.server.id,
+        3,
+      );
+
+      const listRes = await client.get(
+        `/api/v1/artifacts/${artifact.id}/versions`,
+      );
+      const body = (await listRes.json()) as ListResponse;
+
+      // The response carries the effective cap (not the 50 default) so the
+      // web history panel can render "3 of 7 versions retained" instead of
+      // hardcoding 50.
+      expect(body.value.retentionCap).toBe(7);
+      expect(body.value.versions).toHaveLength(3);
     });
   });
 });

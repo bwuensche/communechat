@@ -5,6 +5,10 @@ import type {
   PluginAPI,
   InboundMessage,
   OpenClawConfig,
+  ArtifactEvent,
+  ArtifactLockAcquiredEvent,
+  ArtifactLockReleasedEvent,
+  ArtifactUpdatedEvent,
 } from "./types/plugin-sdk.js";
 import {
   getChannelConfig,
@@ -66,6 +70,99 @@ interface WsMessageEvent extends WsEvent {
   // Reaction event fields
   messageId?: string;
   emoji?: string;
+}
+
+// ─── F063 artifact event normalization ──────────────────────────────
+
+/**
+ * If the given raw WS event is an F063 artifact event, return the typed
+ * variant. Returns `null` for anything else (including message events,
+ * which are handled by `normalizeWsEvent`).
+ *
+ * Artifact events are dispatched through a separate channel — the
+ * module-level bus in `artifact-events.ts` — because they don't fit the
+ * `InboundMessage` contract and don't need to flow through the channel
+ * adapter's onMessage callback.
+ */
+export function tryNormalizeArtifactEvent(
+  event: WsEvent,
+): ArtifactEvent | null {
+  switch (event.type) {
+    case "artifact:lock_acquired": {
+      const artifactId = asString(event.artifactId);
+      const editorId = asString(event.editorId);
+      const acquiredAt = asString(event.acquiredAt);
+      const pttl =
+        typeof event.pttl === "number" ? event.pttl : Number(event.pttl ?? 0);
+      if (!artifactId || !editorId || !acquiredAt) return null;
+      const normalized: ArtifactLockAcquiredEvent = {
+        type: "artifact:lock_acquired",
+        artifactId,
+        serverId:
+          typeof event.serverId === "string" ? event.serverId : undefined,
+        channelId:
+          typeof event.channelId === "string"
+            ? event.channelId
+            : event.channelId === null
+              ? null
+              : undefined,
+        editorId,
+        acquiredAt,
+        pttl: Number.isFinite(pttl) ? pttl : 0,
+      };
+      return normalized;
+    }
+    case "artifact:lock_released": {
+      const artifactId = asString(event.artifactId);
+      const editorId = asString(event.editorId);
+      if (!artifactId) return null;
+      const normalized: ArtifactLockReleasedEvent = {
+        type: "artifact:lock_released",
+        artifactId,
+        serverId:
+          typeof event.serverId === "string" ? event.serverId : undefined,
+        channelId:
+          typeof event.channelId === "string"
+            ? event.channelId
+            : event.channelId === null
+              ? null
+              : undefined,
+        editorId,
+      };
+      return normalized;
+    }
+    case "artifact:updated": {
+      const artifactId = asString(event.artifactId);
+      const updatedAt = asString(event.updatedAt);
+      const editorId = asString(event.editorId);
+      const versionNumber =
+        typeof event.versionNumber === "number"
+          ? event.versionNumber
+          : Number(event.versionNumber ?? 0);
+      if (!artifactId || !updatedAt || !Number.isFinite(versionNumber)) {
+        return null;
+      }
+      const normalized: ArtifactUpdatedEvent = {
+        type: "artifact:updated",
+        artifactId,
+        serverId:
+          typeof event.serverId === "string" ? event.serverId : undefined,
+        channelId:
+          typeof event.channelId === "string"
+            ? event.channelId
+            : event.channelId === null
+              ? null
+              : undefined,
+        versionNumber,
+        updatedAt,
+        editorId,
+        contentChanged: event.contentChanged === true,
+      };
+      return normalized;
+    }
+    default:
+      return null;
+  }
 }
 
 // ─── Normalization ──────────────────────────────────────────────────

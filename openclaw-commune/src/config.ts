@@ -52,6 +52,13 @@ export interface CommunePluginConfig {
   enableEffects: boolean;
   enableVoice: boolean;
   enableGenui: boolean;
+  /**
+   * F063: opt-in support for bot agents editing existing artifacts via the
+   * `commune_update_artifact` tool. Default off — operators must also grant
+   * the bot's role the `EDIT_ARTIFACTS` permission on the server. When
+   * enabled, a one-time warn log fires on tool registration as a reminder.
+   */
+  enableArtifactEditing: boolean;
 }
 
 const PLUGIN_DEFAULTS: Omit<CommunePluginConfig, "baseUrl"> = {
@@ -59,6 +66,7 @@ const PLUGIN_DEFAULTS: Omit<CommunePluginConfig, "baseUrl"> = {
   enableEffects: true,
   enableVoice: false,
   enableGenui: true,
+  enableArtifactEditing: false,
 };
 
 // ─── Resolved Account ───────────────────────────────────────────────
@@ -134,6 +142,8 @@ export function resolveConfig(cfg: OpenClawConfig): CommunePluginConfig {
     enableEffects: raw?.enableEffects ?? PLUGIN_DEFAULTS.enableEffects,
     enableVoice: raw?.enableVoice ?? PLUGIN_DEFAULTS.enableVoice,
     enableGenui: raw?.enableGenui ?? PLUGIN_DEFAULTS.enableGenui,
+    enableArtifactEditing:
+      raw?.enableArtifactEditing ?? PLUGIN_DEFAULTS.enableArtifactEditing,
   };
 }
 

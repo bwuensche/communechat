@@ -43,7 +43,7 @@ import {
 import sanitizeHtmlLib from "sanitize-html";
 import { type Result, ok, err } from "../../platform/result";
 import { getLogger } from "@commune/utils/logger";
-import type { MetricsCounter } from "@commune/gateway-shared";
+import type { MetricsCounter, MetricsHistogram } from "@commune/gateway-shared";
 import { peekArtifactLock } from "./artifact-lock-redis";
 import { createAuditLog } from "../admin/audit-service";
 
@@ -53,6 +53,30 @@ let artifactSaveCounter: MetricsCounter | null = null;
 /** Inject the `artifact_save_total` counter (F059 pattern). */
 export function setArtifactSaveMetrics(c: MetricsCounter): void {
   artifactSaveCounter = c;
+}
+
+/**
+ * Label shape for `artifact_content_bytes` histogram (ARCH-012).
+ *   - `type` — save lifecycle stage: "create" | "save" | "restore"
+ *   - `artifact_type` — the artifact's content type (markdown/json/text/...)
+ * Bounded to 3 × 5 = 15 label series total.
+ */
+type ArtifactContentBytesLabels = {
+  type: "create" | "save" | "restore";
+  artifact_type: ArtifactType;
+};
+
+let artifactContentBytesHistogram: MetricsHistogram<ArtifactContentBytesLabels> | null =
+  null;
+/**
+ * Inject the `artifact_content_bytes` histogram (ARCH-012). Observed after
+ * the save transaction commits — never inside the tx, so a rolled-back write
+ * does not skew the distribution.
+ */
+export function setArtifactContentBytesMetrics(
+  h: MetricsHistogram<ArtifactContentBytesLabels>,
+): void {
+  artifactContentBytesHistogram = h;
 }
 
 const MAX_CONTENT_SIZE = 5 * 1024 * 1024; // 5MB
@@ -65,6 +89,39 @@ const VALID_TYPES: ArtifactType[] = [
   "image",
   "text",
 ];
+
+/**
+ * F063 hardening: minimum remaining Redis lock TTL (seconds) required before
+ * the save path opens its database transaction. If the lock has less than this
+ * much time left, we reject with `LOCK_EXPIRING` so the client can heartbeat
+ * and retry before a long transaction outlives the lock — preventing the race
+ * where the lock expires mid-commit and a second client acquires it while our
+ * write is still in flight.
+ */
+const LOCK_EXPIRING_THRESHOLD_SECONDS = 30;
+
+/**
+ * F063 hardening: sentinel thrown inside the save transaction when the
+ * saveNonce unique-index check fires on insert. Caught by the outer handler
+ * to resolve as a replay rather than a rolled-back error.
+ */
+class NonceReplaySignal extends Error {
+  constructor() {
+    super("save_nonce_replay_race");
+  }
+}
+
+/**
+ * F063 hardening: sentinel thrown inside the save transaction when the
+ * optimistic-concurrency `updated_at = baseVersion` guard fails (zero rows
+ * updated). Caught by the outer handler to produce a deterministic
+ * VERSION_CONFLICT error so the client can reload and retry.
+ */
+class VersionConflictSignal extends Error {
+  constructor() {
+    super("artifact_version_conflict");
+  }
+}
 
 /**
  * Convert a DB artifact record to the public Artifact type with ISO dates.
@@ -172,9 +229,7 @@ async function countArtifactVersions(artifactId: string): Promise<number> {
  * Returns `null` fields when the actor cannot be found; callers should fall
  * back to the id.
  */
-export async function fetchEditorIdentity(
-  editorId: string,
-): Promise<{
+export async function fetchEditorIdentity(editorId: string): Promise<{
   editorUsername: string | null;
   editorDisplayName: string | null;
 }> {
@@ -343,51 +398,73 @@ export async function createArtifact(
     );
   }
 
-  // Insert artifact
-  const [record] = await db
-    .insert(artifacts)
-    .values({
-      authorId,
-      serverId: data.serverId,
-      channelId: data.channelId ?? null,
-      type: data.type,
-      title: data.title,
-      summary: data.summary ?? null,
-      content: data.content,
-      metadata: data.metadata ?? null,
-    })
-    .returning();
-
-  if (!record) {
-    return err("CREATE_FAILED", "Failed to create artifact");
-  }
-
-  // F063 / ARCH-011: seed v1 synchronously so the version history is coherent
-  // from the moment the artifact is visible. Pre-existing artifacts are handled
-  // by a deferred backfill job, but new artifacts get their v1 row here.
+  // F063 hardening: the artifact row and its v1 version snapshot MUST land
+  // atomically. A crash between the two leaves an artifact with empty history
+  // that would never self-repair — exactly the invariant ARCH-011 wanted to
+  // prevent. Wrap both inserts in a single transaction; any failure rolls
+  // both back. Use an explicit JS Date for `updatedAt` so precision is clean
+  // ms (Postgres NOW() is µs) — optimistic concurrency on the save path
+  // compares this exact value against the client-supplied `baseVersion`.
+  let record: ArtifactRecord;
   try {
-    await db.insert(artifactVersions).values({
-      artifactId: record.id,
-      versionNumber: 1,
-      content: record.content,
-      title: record.title,
-      summary: record.summary,
-      editorId: authorId,
+    record = await db.transaction(async (tx) => {
+      const insertedAt = new Date();
+      const [created] = await tx
+        .insert(artifacts)
+        .values({
+          authorId,
+          serverId: data.serverId,
+          channelId: data.channelId ?? null,
+          type: data.type,
+          title: data.title,
+          summary: data.summary ?? null,
+          content: data.content,
+          metadata: data.metadata ?? null,
+          createdAt: insertedAt,
+          updatedAt: insertedAt,
+        })
+        .returning();
+
+      if (!created) {
+        throw new Error("Failed to insert artifact row");
+      }
+
+      // F063 / ARCH-011: seed v1 synchronously so the version history is
+      // coherent from the moment the artifact is visible. Failure here rolls
+      // back the artifact row (no orphaned empty-history artifacts).
+      await tx.insert(artifactVersions).values({
+        artifactId: created.id,
+        versionNumber: 1,
+        content: created.content,
+        title: created.title,
+        summary: created.summary,
+        editorId: authorId,
+      });
+
+      return created;
     });
   } catch (error) {
-    log.error("Failed to seed v1 artifact version", {
+    log.error("Failed to create artifact transactionally", {
       error,
-      artifactId: record.id,
+      authorId,
+      serverId: data.serverId,
     });
+    return err("CREATE_FAILED", "Failed to create artifact");
   }
 
   const artifact = formatArtifact(record, { versionCount: 1 });
 
-  // Broadcast artifact:created event — channel-scoped when possible (I-002).
+  // Post-commit side effects — broadcast, histogram, embedding queue. None
+  // of these can run inside the tx without risking phantom events on rollback.
   broadcastArtifactEvent(record.serverId, record.channelId, {
     type: "artifact:created",
     artifact,
   });
+
+  artifactContentBytesHistogram?.observe(
+    { type: "create", artifact_type: record.type as ArtifactType },
+    Buffer.byteLength(record.content, "utf8"),
+  );
 
   // F051: Queue embedding for vector search (fire-and-forget)
   import("../embeddings/embedding-service")
@@ -483,6 +560,15 @@ export async function listArtifacts(options: {
  * (I-004), lock CAS (ARCH-005), retention pruning, audit-log emission, and WS
  * broadcast.
  *
+ * F063 hardening (2026-04-15): the UPDATE + version INSERT + retention prune
+ * now run inside a single `db.transaction(...)` so a crash mid-save cannot
+ * leave the artifact row updated with a missing version row or half-pruned
+ * history. When `baseVersion` is supplied, the UPDATE carries a
+ * `WHERE updated_at = baseVersion` guard — zero-row results roll back and
+ * return `VERSION_CONFLICT`, giving the client a deterministic optimistic
+ * concurrency contract. Callers without a session (stateless agents) may omit
+ * `baseVersion`; they fall back to lock-only enforcement.
+ *
  * Permission dispatch (H-001) is the caller's responsibility. The route handler
  * MUST run `checkChannelEditArtifacts` (when `channelId` is set) or
  * `checkEditArtifactsPermission` (otherwise) BEFORE calling this function, with
@@ -498,6 +584,13 @@ export async function saveArtifactWithVersion(
     metadata?: Record<string, unknown>;
     pinned?: boolean;
     saveNonce?: string;
+    /**
+     * Expected `updatedAt` value from the client's last read. When present,
+     * the UPDATE statement adds a `WHERE updated_at = baseVersion` guard; a
+     * mismatch means the artifact has been modified since the client loaded
+     * it, and the tx rolls back with VERSION_CONFLICT.
+     */
+    baseVersion?: string;
   },
 ): Promise<Result<Artifact>> {
   try {
@@ -546,7 +639,11 @@ export async function saveArtifactWithVersion(
 
     // 4. Lock CAS (ARCH-005). Only enforced in 'solo' mode (ARCH-013). Both
     //    content AND metadata-only saves honor the lock (spec R2). If a
-    //    different user holds the lock, reject with 409 LOCK_HELD.
+    //    different user holds the lock, reject with 409 LOCK_HELD. Also a
+    //    pre-tx TTL guard: if the requester holds the lock but has less than
+    //    LOCK_EXPIRING_THRESHOLD_SECONDS remaining, reject with LOCK_EXPIRING
+    //    so the client heartbeats and retries — prevents the window where a
+    //    long save transaction outlives its own lock.
     if ((existing.collaborationMode ?? "solo") === "solo") {
       const currentLock = await peekArtifactLock(id);
       if (currentLock && currentLock.editorId !== requesterId) {
@@ -555,9 +652,21 @@ export async function saveArtifactWithVersion(
           "Another user currently holds the edit lock on this artifact",
         );
       }
+      if (currentLock && currentLock.editorId === requesterId) {
+        const remainingMs =
+          new Date(currentLock.expiresAt).getTime() - Date.now();
+        if (remainingMs < LOCK_EXPIRING_THRESHOLD_SECONDS * 1000) {
+          return err(
+            "LOCK_EXPIRING",
+            "Edit lock is about to expire — refresh it before saving",
+          );
+        }
+      }
     }
 
     // 5. saveNonce dedup (I-004): replay if this (artifact, nonce) already wrote.
+    //    Read-only early return; runs outside the transaction so a known replay
+    //    never even opens one.
     if (data.saveNonce && isContentChange) {
       const existingNonceRow = await db.query.artifactVersions.findFirst({
         where: and(
@@ -583,101 +692,172 @@ export async function saveArtifactWithVersion(
     const contentChanged =
       data.content !== undefined && data.content !== existing.content;
 
-    // 7. Apply the DB write to the artifacts row.
-    const updates: Record<string, unknown> = { updatedAt: new Date() };
-    if (data.title !== undefined) updates.title = data.title;
-    if (data.summary !== undefined) updates.summary = data.summary;
-    if (data.content !== undefined) updates.content = data.content;
-    if (data.metadata !== undefined) updates.metadata = data.metadata;
-    if (data.pinned !== undefined) updates.pinned = data.pinned;
+    // 7-9. Transactional write: UPDATE artifact, INSERT version (if content
+    //      changed), DELETE prune. A failure in any step rolls back all of
+    //      them. Post-commit side effects (broadcast, audit, histogram,
+    //      embedding) run AFTER this block to prevent phantom events on
+    //      rollback.
+    const retentionCap = await getRetentionCap(existing.serverId);
 
-    const [updatedRow] = await db
-      .update(artifacts)
-      .set(updates)
-      .where(eq(artifacts.id, id))
-      .returning();
+    // baseVersion precision note: `formatArtifact` returns `updatedAt` via
+    // `.toISOString()` (JS Date, ms). `createArtifact` and this UPDATE both
+    // write JS Dates, so precision round-trips cleanly. A raw Postgres NOW()
+    // write would carry µs and break the comparison (L025).
+    const parsedBaseVersion = data.baseVersion
+      ? new Date(data.baseVersion)
+      : null;
 
-    if (!updatedRow) {
-      return err("UPDATE_FAILED", "Failed to update artifact");
-    }
-
-    // 8. Version-row creation — only when content changed.
+    let updatedRow: ArtifactRecord;
     let newVersionNumber: number | undefined;
-    if (contentChanged) {
-      const [maxRow] = await db
-        .select({
-          max: sql<number | null>`MAX(${artifactVersions.versionNumber})`,
-        })
-        .from(artifactVersions)
-        .where(eq(artifactVersions.artifactId, id));
+    let prunedCount = 0;
 
-      newVersionNumber = (maxRow?.max ?? 0) + 1;
+    try {
+      const txResult = await db.transaction(async (tx) => {
+        const updates: Record<string, unknown> = { updatedAt: new Date() };
+        if (data.title !== undefined) updates.title = data.title;
+        if (data.summary !== undefined) updates.summary = data.summary;
+        if (data.content !== undefined) updates.content = data.content;
+        if (data.metadata !== undefined) updates.metadata = data.metadata;
+        if (data.pinned !== undefined) updates.pinned = data.pinned;
 
-      const versionInsert: NewArtifactVersion = {
-        artifactId: id,
-        versionNumber: newVersionNumber,
-        content: updatedRow.content,
-        title: updatedRow.title,
-        summary: updatedRow.summary,
-        editorId: requesterId,
-        saveNonce: data.saveNonce ?? null,
-      };
+        // Optimistic concurrency guard: when baseVersion is present, the
+        // UPDATE only applies if the stored updatedAt still matches. A zero
+        // returning-count means the client's view is stale and the tx must
+        // roll back with VERSION_CONFLICT.
+        const whereClause = parsedBaseVersion
+          ? and(
+              eq(artifacts.id, id),
+              eq(artifacts.updatedAt, parsedBaseVersion),
+            )
+          : eq(artifacts.id, id);
 
-      try {
-        await db.insert(artifactVersions).values(versionInsert);
-      } catch (insertError) {
-        // Nonce partial-unique index race — a concurrent retry won. Treat as replay.
-        if (
-          data.saveNonce &&
-          String(insertError).includes("artifact_versions_unique_save_nonce")
-        ) {
-          log.info("saveNonce dedup race caught at insert time", {
-            artifactId: id,
-          });
-        } else {
-          log.error("Failed to insert artifact version row", {
-            error: insertError,
-            artifactId: id,
-          });
-          return err("UPDATE_FAILED", "Failed to save artifact version");
+        const updateRows = await tx
+          .update(artifacts)
+          .set(updates)
+          .where(whereClause)
+          .returning();
+
+        if (updateRows.length === 0) {
+          // Distinguish "row is gone" (deleted between load and tx) from
+          // "updated_at moved" (stale baseVersion). The row existed in step 1,
+          // so if it's gone now, the artifact was deleted out from under us —
+          // same user-facing contract as VERSION_CONFLICT (client must reload).
+          throw new VersionConflictSignal();
         }
+
+        const updated = updateRows[0]!;
+
+        // Version-row creation — only when content changed.
+        let versionNumber: number | undefined;
+        if (contentChanged) {
+          const [maxRow] = await tx
+            .select({
+              max: sql<number | null>`MAX(${artifactVersions.versionNumber})`,
+            })
+            .from(artifactVersions)
+            .where(eq(artifactVersions.artifactId, id));
+
+          versionNumber = (maxRow?.max ?? 0) + 1;
+
+          const versionInsert: NewArtifactVersion = {
+            artifactId: id,
+            versionNumber,
+            content: updated.content,
+            title: updated.title,
+            summary: updated.summary,
+            editorId: requesterId,
+            saveNonce: data.saveNonce ?? null,
+          };
+
+          try {
+            await tx.insert(artifactVersions).values(versionInsert);
+          } catch (insertError) {
+            // Partial-unique-index race on saveNonce — a concurrent retry
+            // already persisted this nonce. Roll back and let the outer
+            // handler resolve via the replay path.
+            if (
+              data.saveNonce &&
+              String(insertError).includes(
+                "artifact_versions_unique_save_nonce",
+              )
+            ) {
+              throw new NonceReplaySignal();
+            }
+            throw insertError;
+          }
+
+          // Retention prune: keep the newest N by version_number. Uses a raw
+          // SQL DELETE + subselect because Drizzle's query builder has no
+          // OFFSET-in-subselect shortcut. `tx.execute` scopes it to the tx.
+          const pruneResult = await tx.execute(sql`
+            DELETE FROM artifact_versions
+            WHERE id IN (
+              SELECT id FROM artifact_versions
+              WHERE artifact_id = ${id}
+              ORDER BY version_number DESC
+              OFFSET ${retentionCap}
+            )
+          `);
+          const count = (pruneResult as unknown as { count?: number }).count;
+          if (typeof count === "number") prunedCount = count;
+        }
+
+        return { updated, versionNumber };
+      });
+
+      updatedRow = txResult.updated;
+      newVersionNumber = txResult.versionNumber;
+    } catch (txError) {
+      if (txError instanceof VersionConflictSignal) {
+        return err(
+          "VERSION_CONFLICT",
+          "This artifact has been modified since you opened it. Reload to see the latest version.",
+        );
       }
-
-      // 9. Retention prune — keep only the newest N versions (server setting).
-      const retentionCap = await getRetentionCap(existing.serverId);
-      try {
-        const pruned = await db.execute(sql`
-          DELETE FROM artifact_versions
-          WHERE id IN (
-            SELECT id FROM artifact_versions
-            WHERE artifact_id = ${id}
-            ORDER BY version_number DESC
-            OFFSET ${retentionCap}
-          )
-        `);
-        if ((pruned as unknown as { count?: number }).count) {
-          artifactSaveCounter?.inc({ type: "prune" });
-        }
-      } catch (pruneError) {
-        log.error("Failed to prune older artifact versions", {
-          error: pruneError,
+      if (txError instanceof NonceReplaySignal) {
+        // The concurrent writer won the race; fetch and return the winner.
+        log.info("saveNonce dedup race caught at insert time", {
           artifactId: id,
-          retentionCap,
         });
+        const refreshed = await db.query.artifacts.findFirst({
+          where: eq(artifacts.id, id),
+        });
+        if (!refreshed) return err("NOT_FOUND", "Artifact not found");
+        const versionCount = await countArtifactVersions(id);
+        return ok(formatArtifact(refreshed, { versionCount }));
       }
+      log.error("Failed to commit save transaction", { error: txError, id });
+      return err("UPDATE_FAILED", "Failed to update artifact");
     }
 
     // 10. Shape response.
     const versionCount = await countArtifactVersions(id);
     const artifact = formatArtifact(updatedRow, { versionCount });
 
-    // Emit save counter with the semantic type of this save.
+    // ========================================================================
+    // POST-COMMIT SIDE EFFECTS — only reached after the tx has successfully
+    // committed. Phantom-event prevention: none of these may run inside the
+    // tx because a rolled-back write would otherwise emit visible events.
+    // ========================================================================
+
+    // Save counter with the semantic type of this save.
     const saveType = contentChanged
       ? "content"
       : titleChanged || summaryChanged
         ? "metadata"
         : "noop";
     artifactSaveCounter?.inc({ type: saveType });
+    if (prunedCount > 0) {
+      artifactSaveCounter?.inc({ type: "prune" });
+    }
+
+    // Content bytes histogram — only for content-changing saves (ARCH-012).
+    if (contentChanged) {
+      artifactContentBytesHistogram?.observe(
+        { type: "save", artifact_type: updatedRow.type as ArtifactType },
+        Buffer.byteLength(updatedRow.content, "utf8"),
+      );
+    }
 
     // 11. Broadcast — channel-scoped when possible (I-002).
     // Include editor identity so viewers can render "Updated by <name>" without
@@ -759,11 +939,22 @@ export async function peekSaveNonceReplay(
 
 /**
  * List versions for an artifact (metadata only, no content). Newest first.
- * No pagination — the rolling retention cap (default 50) bounds response size.
+ * No pagination — the rolling retention cap bounds response size.
+ *
+ * F063 hardening (PR-2, 2026-04-15): the response carries the effective
+ * `retentionCap` for the artifact's server so the UI's "at cap — oldest are
+ * dropped" footer can use the real value instead of hardcoding 50. The cap
+ * is resolved from `servers.settings.artifactRetentionCap` (default 50,
+ * range 5–500, configurable per-server via F053 server settings).
+ *
+ * The `serverId` parameter is required so we can resolve the cap without a
+ * second lookup — the route handler already has the artifact's server id
+ * from its permission-dispatch load, so passing it in avoids N+1.
  */
 export async function listArtifactVersions(
   artifactId: string,
-): Promise<Result<ArtifactVersion[]>> {
+  serverId: string,
+): Promise<Result<{ versions: ArtifactVersion[]; retentionCap: number }>> {
   try {
     const rows = await db
       .select({
@@ -782,8 +973,10 @@ export async function listArtifactVersions(
       .where(eq(artifactVersions.artifactId, artifactId))
       .orderBy(desc(artifactVersions.versionNumber));
 
-    return ok(
-      rows.map((row) => ({
+    const retentionCap = await getRetentionCap(serverId);
+
+    return ok({
+      versions: rows.map((row) => ({
         id: row.id,
         artifactId: row.artifactId,
         versionNumber: row.versionNumber,
@@ -794,7 +987,8 @@ export async function listArtifactVersions(
         summary: row.summary,
         createdAt: row.createdAt.toISOString(),
       })),
-    );
+      retentionCap,
+    });
   } catch (error) {
     log.error("Failed to list artifact versions", { error, artifactId });
     return err("UPDATE_FAILED", "Failed to list artifact versions");

@@ -15,9 +15,17 @@ export type MetricsCounter = { inc(labels: { type: string }): void };
 /** Structural type for an injectable no-label counter */
 export type MetricsSimpleCounter = { inc(value?: number): void };
 
-/** Structural type for an injectable labeled histogram */
-export type MetricsHistogram = {
-  observe(labels: { type: string }, value: number): void;
+/**
+ * Structural type for an injectable labeled histogram.
+ *
+ * Generic over label shape so histograms with additional label dimensions
+ * (e.g. F063 `artifact_content_bytes` with `{ type, artifact_type }`) can be
+ * injected into service modules without re-importing prom-client. The default
+ * `{ type: string }` preserves the prior single-label shape so existing
+ * injection sites continue to compile without change.
+ */
+export type MetricsHistogram<L = { type: string }> = {
+  observe(labels: L, value: number): void;
 };
 
 /** Grouped handles for background job metrics — avoids 3-arg setter boilerplate */
@@ -62,6 +70,10 @@ export interface MetricsInstance {
   agentMemoryOpsTotal: Counter;
   artifactSaveTotal: Counter;
   artifactLockEventsTotal: Counter;
+  /** F063 hardening (ARCH-012) — artifact content size distribution on save. */
+  artifactContentBytes: Histogram;
+  /** F063 hardening (L-001) — artifact lock hold duration on release. */
+  artifactLockDurationSeconds: Histogram;
   jobsCompletedTotal: Counter;
   jobsFailedTotal: Counter;
   filesUploadSizeBytes: Histogram;
@@ -221,6 +233,30 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     registers: [registry],
   });
 
+  // F063 hardening (ARCH-012): artifact content byte size distribution.
+  // Bounded label cardinality: 3 save stages × 5 artifact types = 15 series.
+  // Bucket boundaries cover 256 B to the 5 MB content cap enforced at the
+  // route layer, giving observable latency-like skew if agents start pushing
+  // larger payloads over time.
+  const artifactContentBytes = new Histogram({
+    name: `${prefix}_artifact_content_bytes`,
+    help: "Artifact content size in bytes, labeled by save stage and artifact type",
+    labelNames: ["type", "artifact_type"],
+    buckets: [256, 1024, 4096, 16384, 65536, 262144, 1048576, 5242880],
+    registers: [registry],
+  });
+
+  // F063 hardening (L-001): wall-clock duration that an artifact edit lock
+  // was held, observed at release time. Single "type" label keeps room for
+  // future release-reason discrimination (e.g. "expired") without reshaping.
+  const artifactLockDurationSeconds = new Histogram({
+    name: `${prefix}_artifact_lock_duration_seconds`,
+    help: "Artifact edit-lock hold duration in seconds, observed at release",
+    labelNames: ["type"],
+    buckets: [1, 5, 15, 30, 60, 120, 300, 900],
+    registers: [registry],
+  });
+
   const jobsCompletedTotal = new Counter({
     name: `${prefix}_jobs_completed_total`,
     help: "Total background job completions by job name",
@@ -300,6 +336,8 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     agentMemoryOpsTotal,
     artifactSaveTotal,
     artifactLockEventsTotal,
+    artifactContentBytes,
+    artifactLockDurationSeconds,
     jobsCompletedTotal,
     jobsFailedTotal,
     jobsDurationSeconds,

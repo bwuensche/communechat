@@ -19,13 +19,77 @@ Operator-facing changelog for the OpenClaw Commune channel plugin.
 
 Quick reference for operators reviewing their `~/.openclaw/openclaw.json` before an upgrade:
 
-| When shipped | Field                                                    | Required? | Default | Purpose                                                                  |
-| ------------ | -------------------------------------------------------- | --------- | ------- | ------------------------------------------------------------------------ |
-| F061         | `channels.commune.rateLimit.outbound.sustainedPerSecond` | optional  | `10`    | Token-bucket refill rate per account for outbound sends                  |
-| F061         | `channels.commune.rateLimit.outbound.burst`              | optional  | `20`    | Token-bucket burst capacity per account                                  |
-| F061         | `channels.commune.rateLimit.outbound.maxQueue`           | optional  | `100`   | Pending-send cap before `OutboundQueueOverflowError` fires synchronously |
+| When shipped | Field                                                    | Required? | Default | Purpose                                                                                                                                        |
+| ------------ | -------------------------------------------------------- | --------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| F061         | `channels.commune.rateLimit.outbound.sustainedPerSecond` | optional  | `10`    | Token-bucket refill rate per account for outbound sends                                                                                        |
+| F061         | `channels.commune.rateLimit.outbound.burst`              | optional  | `20`    | Token-bucket burst capacity per account                                                                                                        |
+| F061         | `channels.commune.rateLimit.outbound.maxQueue`           | optional  | `100`   | Pending-send cap before `OutboundQueueOverflowError` fires synchronously                                                                       |
+| F063         | `plugins.entries.commune.config.enableArtifactEditing`   | optional  | `false` | Register `commune_update_artifact` so bot agents can edit existing artifacts. Requires the bot's role to hold the `EDIT_ARTIFACTS` permission. |
 
 Nothing else on the plugin side. F060 added **API token scopes and REST routes** on the Commune gateway, not plugin config — see the F060 entry below for the operator impact. F062 + the outbound retry added no plugin config — they use sensible hardcoded defaults.
+
+---
+
+## 2026-04-15 — F063 Artifact editing support (opt-in)
+
+**Headline**: Bot agents can now edit existing artifacts via a new `commune_update_artifact` tool, guarded by optimistic concurrency and the existing F063 soft-lock. Default off — operators opt in deliberately because it also requires granting the `EDIT_ARTIFACTS` permission to the bot's role on the target server.
+
+**Operator action**: `required` if you want bots to edit artifacts — two steps:
+
+1. Set `plugins.entries.commune.config.enableArtifactEditing: true` in `~/.openclaw/openclaw.json`.
+2. In Commune's admin UI, grant the **EDIT_ARTIFACTS** permission bit to the bot's role on every server where bot editing should be allowed.
+
+Without step 2 the tool is still registered but every save returns a clean `FORBIDDEN` error envelope. The plugin logs a warning at startup as a reminder.
+
+**Config changes**: one new **optional** boolean under `plugins.entries.commune.config`:
+
+```json
+{
+  "plugins": {
+    "entries": {
+      "commune": {
+        "config": {
+          "enableArtifactEditing": false
+        }
+      }
+    }
+  }
+}
+```
+
+**Minimum Commune gateway**: a build containing the F063 hardening patch (transactional save + `baseVersion` optimistic concurrency + `LOCK_EXPIRING` 409). If you run the bundled deploy pipeline, this lands automatically.
+
+**New agent tool**:
+
+- `commune_update_artifact(artifactId, changes, baseVersion?, saveNonce?)` — updates an existing artifact. `changes` may set any combination of `title`, `summary`, `content`, `metadata`, `pinned`. `baseVersion` should be the last-observed `updatedAt` from a read — if another editor saved since, the gateway returns `VERSION_CONFLICT` and the bot can re-read + retry. `saveNonce` is auto-generated; callers rarely need to pass it.
+
+**Error codes the tool can return** (structured JSON, not plain text):
+
+| `code`              | Meaning                                                       |
+| ------------------- | ------------------------------------------------------------- |
+| `VERSION_CONFLICT`  | Another editor saved since your last read — re-read and retry |
+| `LOCK_HELD`         | A human editor is actively editing — back off                 |
+| `LOCK_EXPIRING`     | Lock has < 30 s remaining — retry shortly                     |
+| `CONTENT_TOO_LARGE` | Payload exceeds 5 MB                                          |
+| `FORBIDDEN`         | Bot's role lacks `EDIT_ARTIFACTS`                             |
+| `RATE_LIMITED`      | Save rate-limit bucket exhausted                              |
+
+**What changed in the plugin**:
+
+- `openclaw-commune/src/artifacts.ts` — `updateArtifact` helper rewritten to send `saveNonce` + optional `baseVersion`, wrap the PUT in `sendWithRetry`, and decode 4xx bodies into typed error classes (`ArtifactLockHeldError`, `ArtifactVersionConflictError`, `ArtifactLockExpiringError`, …). Exports an `ArtifactApiError` base class so callers can `instanceof` once.
+- `openclaw-commune/src/tools/commune-update-artifact.ts` — new agent tool with TypeBox schema, pre-request 5 MB cap, and structured JSON success/error envelopes.
+- `openclaw-commune/src/tools/index.ts` — flag-gated registration behind `enableArtifactEditing`, with startup warn log about `EDIT_ARTIFACTS`.
+- `openclaw-commune/src/artifact-events.ts` — new module-level event bus that subscribes to `artifact:lock_acquired` / `artifact:lock_released` / `artifact:updated` WS events and maintains an advisory lock cache.
+- `openclaw-commune/src/inbound.ts` — adds `tryNormalizeArtifactEvent` to recognize the three F063 event types.
+- `openclaw-commune/src/gateway.ts` — routes recognized artifact events through the new bus before falling through to the existing message-event path.
+- `openclaw-commune/src/config.ts` + `openclaw.plugin.json` — `enableArtifactEditing` config flag + manifest schema + UI hint.
+
+**Rollback**:
+
+- Rolling back this plugin while Commune gateway stays at F063 is safe.
+- Rolling back Commune gateway below the F063 hardening patch while this plugin stays enabled is unsafe — the plugin will send `baseVersion` fields the older gateway doesn't recognize. Roll back the plugin first.
+
+**Details**: see the master hardening plan at [`docs/plans/F063-hardening.md`](../docs/plans/F063-hardening.md) in the `better-chat` repo and the F063 feature spec at [`docs/features/f063-artifact-editor.md`](../docs/features/f063-artifact-editor.md).
 
 ---
 

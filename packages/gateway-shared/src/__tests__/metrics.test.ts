@@ -28,6 +28,10 @@ describe("metrics", () => {
       expect(result.dmMessagesTotal).toBeDefined();
       expect(result.presenceUpdatesTotal).toBeDefined();
       expect(result.rateLimitHitsTotal).toBeDefined();
+      expect(result.artifactSaveTotal).toBeDefined();
+      expect(result.artifactLockEventsTotal).toBeDefined();
+      expect(result.artifactContentBytes).toBeDefined();
+      expect(result.artifactLockDurationSeconds).toBeDefined();
       expect(result.jobsCompletedTotal).toBeDefined();
       expect(result.jobsFailedTotal).toBeDefined();
       expect(result.jobsDurationSeconds).toBeDefined();
@@ -73,6 +77,10 @@ describe("metrics", () => {
       expect(body).toContain("commune_dm_messages_total");
       expect(body).toContain("commune_presence_updates_total");
       expect(body).toContain("commune_rate_limit_hits_total");
+      expect(body).toContain("commune_artifact_save_total");
+      expect(body).toContain("commune_artifact_lock_events_total");
+      expect(body).toContain("commune_artifact_content_bytes");
+      expect(body).toContain("commune_artifact_lock_duration_seconds");
       expect(body).toContain("commune_jobs_completed_total");
       expect(body).toContain("commune_jobs_failed_total");
       expect(body).toContain("commune_jobs_duration_seconds");
@@ -217,6 +225,85 @@ describe("metrics", () => {
       expect(metrics).toContain("commune_auth_login_failures_total");
       expect(metrics).toContain('type="INVALID_PASSWORD"');
       expect(metrics).toContain('type="USER_NOT_FOUND"');
+    });
+  });
+
+  describe("F063 hardening histograms", () => {
+    it("artifact_content_bytes observes with dual type+artifact_type labels", async () => {
+      const { artifactContentBytes, registry } = createMetrics({
+        prefix: "commune",
+      });
+
+      // Observe a few representative sizes across save stages + types.
+      artifactContentBytes.observe(
+        { type: "create", artifact_type: "markdown" },
+        2048,
+      );
+      artifactContentBytes.observe(
+        { type: "save", artifact_type: "json" },
+        65536,
+      );
+      artifactContentBytes.observe(
+        { type: "restore", artifact_type: "text" },
+        4_000_000,
+      );
+
+      const metrics = await registry.metrics();
+
+      // Name + label presence (cardinality check via exemplar labels).
+      expect(metrics).toContain("commune_artifact_content_bytes");
+      expect(metrics).toContain('type="create"');
+      expect(metrics).toContain('artifact_type="markdown"');
+      expect(metrics).toContain('type="save"');
+      expect(metrics).toContain('artifact_type="json"');
+      expect(metrics).toContain('type="restore"');
+      expect(metrics).toContain('artifact_type="text"');
+
+      // F063 bucket boundaries (ARCH-012): 256 B → 5 MB.
+      expect(metrics).toContain('le="256"');
+      expect(metrics).toContain('le="1024"');
+      expect(metrics).toContain('le="4096"');
+      expect(metrics).toContain('le="16384"');
+      expect(metrics).toContain('le="65536"');
+      expect(metrics).toContain('le="262144"');
+      expect(metrics).toContain('le="1048576"');
+      expect(metrics).toContain('le="5242880"');
+    });
+
+    it("artifact_lock_duration_seconds observes with type label", async () => {
+      const { artifactLockDurationSeconds, registry } = createMetrics({
+        prefix: "commune",
+      });
+
+      artifactLockDurationSeconds.observe({ type: "released" }, 42);
+      artifactLockDurationSeconds.observe({ type: "released" }, 120);
+
+      const metrics = await registry.metrics();
+
+      expect(metrics).toContain("commune_artifact_lock_duration_seconds");
+      expect(metrics).toContain('type="released"');
+
+      // F063 bucket boundaries (L-001): 1 s → 15 min.
+      expect(metrics).toContain('le="1"');
+      expect(metrics).toContain('le="5"');
+      expect(metrics).toContain('le="15"');
+      expect(metrics).toContain('le="30"');
+      expect(metrics).toContain('le="60"');
+      expect(metrics).toContain('le="120"');
+      expect(metrics).toContain('le="300"');
+      expect(metrics).toContain('le="900"');
+    });
+
+    it("both histograms export HELP metadata with the F063 purpose", async () => {
+      const { registry } = createMetrics({ prefix: "commune" });
+      const metrics = await registry.metrics();
+
+      expect(metrics).toMatch(
+        /# HELP commune_artifact_content_bytes .*save stage and artifact type/,
+      );
+      expect(metrics).toMatch(
+        /# HELP commune_artifact_lock_duration_seconds .*hold duration/,
+      );
     });
   });
 });

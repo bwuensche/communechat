@@ -14,7 +14,11 @@ import { ConfirmationModal } from "../../ui/ConfirmationModal/ConfirmationModal"
 import { ChatMarkdown } from "../../chat/ChatMarkdown/ChatMarkdown";
 import { ArtifactEditor } from "../ArtifactEditor/ArtifactEditor";
 import { ArtifactHistoryPanel } from "../ArtifactHistoryPanel/ArtifactHistoryPanel";
-import { useArtifactStore } from "../../../stores/artifacts";
+import {
+  useArtifactStore,
+  ArtifactVersionConflictError,
+  ArtifactLockLostError,
+} from "../../../stores/artifacts";
 import { useToast } from "../../../hooks/useToast";
 import styles from "./ArtifactViewer.module.css";
 
@@ -63,8 +67,13 @@ export function ArtifactViewer({
   const editBtnRef = useRef<HTMLButtonElement>(null);
 
   const toast = useToast();
-  const { acquireEditLock, releaseEditLock, saveArtifactEdit, editLocks } =
-    useArtifactStore();
+  const {
+    acquireEditLock,
+    releaseEditLock,
+    saveArtifactEdit,
+    editLocks,
+    getArtifact,
+  } = useArtifactStore();
 
   // Live-refreshed artifact — starts with prop, updates via WS
   const [artifact, setArtifact] = useState<Artifact>(initialArtifact);
@@ -91,6 +100,14 @@ export function ArtifactViewer({
   // Version preview state
   const [previewVersion, setPreviewVersion] =
     useState<ArtifactVersionWithContent | null>(null);
+
+  // F063 hardening: VERSION_CONFLICT banner state. Set when another editor
+  // has persisted a newer version since we opened the artifact. Non-destructive:
+  // the user's dirty buffer stays visible in the editor; clicking "Reload"
+  // fetches the latest and clears the banner so the user can re-apply.
+  const [versionConflict, setVersionConflict] = useState<{
+    message: string;
+  } | null>(null);
 
   // Derived: does another user hold the lock?
   const lockEntry = editLocks[artifact.id] ?? artifact.currentEditLock ?? null;
@@ -204,12 +221,59 @@ export function ArtifactViewer({
 
   const handleSave = useCallback(
     async (content: string) => {
-      const updated = await saveArtifactEdit(artifact.id, { content });
-      setArtifact(updated);
-      // Stay in edit mode after save (user must explicitly cancel)
+      try {
+        const updated = await saveArtifactEdit(artifact.id, { content });
+        setArtifact(updated);
+        // Clear any stale version-conflict banner on a clean save.
+        setVersionConflict(null);
+        // Stay in edit mode after save (user must explicitly cancel)
+      } catch (error) {
+        if (error instanceof ArtifactVersionConflictError) {
+          // Non-destructive surfacing: keep dirty buffer intact, show banner.
+          // The editor stays in edit mode so the user can copy their work
+          // before reloading.
+          setVersionConflict({ message: error.message });
+          // Rethrow so the editor knows the save failed and stays dirty.
+          throw error;
+        }
+        if (error instanceof ArtifactLockLostError) {
+          toast.error(
+            "Edit lock lost",
+            "Your edit session ended. Reload to continue.",
+          );
+          throw error;
+        }
+        // Generic save error — surface via toast and let editor handle it.
+        toast.error(
+          "Save failed",
+          error instanceof Error ? error.message : "Unknown error",
+        );
+        throw error;
+      }
     },
-    [artifact.id, saveArtifactEdit],
+    [artifact.id, saveArtifactEdit, toast],
   );
+
+  // F063 hardening: "Reload" action from the version-conflict banner. Pulls
+  // the latest artifact server-state into the viewer without destroying the
+  // user's dirty buffer — the editor shows the new baseline, the user can
+  // compare and reapply their changes manually.
+  const handleReloadConflict = useCallback(async () => {
+    try {
+      const fresh = await getArtifact(artifact.id);
+      setArtifact(fresh);
+      setVersionConflict(null);
+      toast.info(
+        "Reloaded",
+        "The latest version is now visible. Re-apply your edits and save again.",
+      );
+    } catch (error) {
+      toast.error(
+        "Reload failed",
+        error instanceof Error ? error.message : "Unknown error",
+      );
+    }
+  }, [artifact.id, getArtifact, toast]);
 
   // -------------------------------------------------------------------------
   // Copy link + download
@@ -523,6 +587,29 @@ export function ArtifactViewer({
         {editMode ? (
           /* Edit mode — ArtifactEditor replaces the content area */
           <div className={styles.editorWrapper}>
+            {versionConflict && (
+              <div
+                className={styles.versionConflictBanner}
+                role="alert"
+                aria-live="assertive"
+              >
+                <div className={styles.versionConflictText}>
+                  <strong>This artifact was updated by another editor.</strong>
+                  <span>{versionConflict.message}</span>
+                  <span className={styles.versionConflictHint}>
+                    Your edits are still visible below — copy them before
+                    reloading if needed.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className={styles.versionConflictReload}
+                  onClick={handleReloadConflict}
+                >
+                  Reload latest
+                </button>
+              </div>
+            )}
             <ArtifactEditor
               artifact={artifact}
               editLock={lockHeldByMe ? lockEntry : null}

@@ -46,6 +46,7 @@ import {
 import { livekitWebhookRoutes } from "./modules/voice/webhook-routes";
 import { webhookManagementRoutes } from "./modules/webhooks/routes"; // F057: Inbound Webhooks
 import { webhookIngestRoutes } from "./modules/webhooks/ingest-routes"; // F057: Webhook ingest
+import { devRoutes } from "./modules/dev/routes"; // Phase 0 commune-cli: env-gated bootstrap endpoint
 import { cleanupOldDeliveries } from "./modules/webhooks/ingest-service"; // F057: Delivery cleanup
 import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
 import { cleanupOrphanedFiles } from "./jobs/cleanup-orphaned-files";
@@ -63,8 +64,14 @@ import { setMessagesMetrics } from "./modules/messages/service";
 import { setFileMetrics } from "./modules/files/service";
 import { setSearchMetrics } from "./modules/search/service";
 import { setAgentMemoryMetrics } from "./modules/agents/memory-service";
-import { setArtifactSaveMetrics } from "./modules/agents/artifact-service";
-import { setArtifactLockMetrics } from "./modules/agents/artifact-lock-redis";
+import {
+  setArtifactSaveMetrics,
+  setArtifactContentBytesMetrics,
+} from "./modules/agents/artifact-service";
+import {
+  setArtifactLockMetrics,
+  setArtifactLockDurationMetrics,
+} from "./modules/agents/artifact-lock-redis";
 import { setDmsMetrics } from "./modules/dms/service";
 import { setPresenceMetrics } from "./modules/presence/service";
 import { setJobMetrics as setCleanupDeletedServersMetrics } from "./jobs/cleanup-deleted-servers";
@@ -105,6 +112,8 @@ const {
   agentMemoryOpsTotal,
   artifactSaveTotal,
   artifactLockEventsTotal,
+  artifactContentBytes,
+  artifactLockDurationSeconds,
   jobsCompletedTotal,
   jobsFailedTotal,
   jobsDurationSeconds,
@@ -130,6 +139,8 @@ setRateLimitMetricsCounter(rateLimitHitsTotal);
 setAgentMemoryMetrics(agentMemoryOpsTotal);
 setArtifactSaveMetrics(artifactSaveTotal);
 setArtifactLockMetrics(artifactLockEventsTotal);
+setArtifactContentBytesMetrics(artifactContentBytes);
+setArtifactLockDurationMetrics(artifactLockDurationSeconds);
 const jobMetrics = {
   completed: jobsCompletedTotal,
   failed: jobsFailedTotal,
@@ -212,6 +223,13 @@ const app = new Hono()
   .route("/api/v1/servers", serverRoutes)
   // Invite routes
   .route("/api/v1/invites", inviteRoutes)
+  // Phase 0 commune-cli: env-gated bootstrap routes for local dev. Mounted
+  // UNCONDITIONALLY so it wins prefix precedence over the /api/v1 catch-alls
+  // below (channelRoutes etc. use `.use("*", authMiddleware)` which would
+  // otherwise intercept). The handler short-circuits with 404 when
+  // DEV_BOOTSTRAP_TOKEN is unset, preserving the "invisible in production"
+  // property. Still CSRF-exempt via apps/gateway/src/platform/csrf.ts.
+  .route("/api/v1/dev", devRoutes)
   // Channel routes (mounted at root to support mixed paths)
   .route("/api/v1", channelRoutes)
   // Message routes (mounted at root to support mixed paths)
@@ -265,6 +283,10 @@ const app = new Hono()
 
 // Export the app type for hono/client RPC (type-only, never bundled into frontend)
 export type AppType = typeof app;
+
+if (process.env.DEV_BOOTSTRAP_TOKEN) {
+  log.info("Dev bootstrap routes active (DEV_BOOTSTRAP_TOKEN is set)");
+}
 
 // Dev-only API metadata endpoint — serves JSON manifest + HTML docs
 if (process.env.NODE_ENV !== "production") {

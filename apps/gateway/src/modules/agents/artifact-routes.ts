@@ -40,8 +40,9 @@ const createArtifactSchema = z.object({
   metadata: z.record(z.unknown()).optional(),
 });
 
-// F063: Save body — includes optional `saveNonce` for retry idempotency (I-004)
-// and explicit 5 MB cap on content (M-004).
+// F063: Save body — includes optional `saveNonce` for retry idempotency (I-004),
+// explicit 5 MB cap on content (M-004), and F063-hardening `baseVersion` for
+// optimistic-concurrency control (VERSION_CONFLICT path).
 const updateArtifactSchema = z.object({
   title: z.string().min(1).max(255).optional(),
   summary: z.string().max(500).optional(),
@@ -59,6 +60,14 @@ const updateArtifactSchema = z.object({
     ),
   pinned: z.boolean().optional(),
   saveNonce: z.string().uuid().optional(),
+  /**
+   * F063 hardening: ISO timestamp of the artifact's `updatedAt` as seen by
+   * the client when it loaded for edit. When present, the save path enforces
+   * `WHERE updated_at = baseVersion` and returns 409 VERSION_CONFLICT on a
+   * mismatch. Stateless agent callers (no session) may omit this and fall
+   * back to lock-only enforcement.
+   */
+  baseVersion: z.string().datetime().optional(),
 });
 
 const listArtifactsSchema = z.object({
@@ -214,10 +223,23 @@ export const artifactRoutes = new Hono()
       );
       if (!result.ok) {
         // F063: LOCK_HELD / UNSUPPORTED_TYPE need explicit HTTP status mapping
-        // (not in the shared ERROR_STATUS_MAP).
+        // (not in the shared ERROR_STATUS_MAP). F063 hardening adds
+        // VERSION_CONFLICT + LOCK_EXPIRING on the same 409 status.
         if (result.error.code === "LOCK_HELD") {
           return c.json(
             { code: "LOCK_HELD", message: result.error.message },
+            409,
+          );
+        }
+        if (result.error.code === "VERSION_CONFLICT") {
+          return c.json(
+            { code: "VERSION_CONFLICT", message: result.error.message },
+            409,
+          );
+        }
+        if (result.error.code === "LOCK_EXPIRING") {
+          return c.json(
+            { code: "LOCK_EXPIRING", message: result.error.message },
             409,
           );
         }
@@ -270,7 +292,10 @@ export const artifactRoutes = new Hono()
       : await checkViewArtifactsPermission(userId, artifact.serverId);
     if (!permCheck.ok) return serviceError(c, permCheck.error);
 
-    const result = await artifactService.listArtifactVersions(id);
+    const result = await artifactService.listArtifactVersions(
+      id,
+      artifact.serverId,
+    );
     if (!result.ok) return serviceError(c, result.error);
     return c.json(result);
   })
@@ -367,6 +392,12 @@ export const artifactRoutes = new Hono()
         if (result.error.code === "LOCK_HELD") {
           return c.json(
             { code: "LOCK_HELD", message: result.error.message },
+            409,
+          );
+        }
+        if (result.error.code === "LOCK_EXPIRING") {
+          return c.json(
+            { code: "LOCK_EXPIRING", message: result.error.message },
             409,
           );
         }

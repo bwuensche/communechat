@@ -79,7 +79,10 @@ interface ArtifactVersionMeta {
 
 interface VersionListResponse {
   ok: boolean;
-  value: ArtifactVersionMeta[];
+  // F063 hardening (PR-2): response now carries `{versions, retentionCap}`
+  // so the history panel UI can render a truthful "at cap" footer against
+  // operator-tuned `artifactRetentionCap` settings.
+  value: { versions: ArtifactVersionMeta[]; retentionCap: number };
 }
 
 // ---------- Helpers ----------
@@ -259,8 +262,8 @@ describe("F063 regressions (HTTP contract)", () => {
 
       // v1 was seeded synchronously by createArtifact so exactly one row
       // exists. That row must carry the author's identity from the join.
-      expect(body.value).toHaveLength(1);
-      const v1 = body.value[0]!;
+      expect(body.value.versions).toHaveLength(1);
+      const v1 = body.value.versions[0]!;
       expect(v1.versionNumber).toBe(1);
       expect(v1.editorId).toBe(author.user.id);
       expect(v1.editorUsername).toBe("authoruser");
@@ -289,8 +292,8 @@ describe("F063 regressions (HTTP contract)", () => {
         `/api/v1/artifacts/${artifact.id}/versions`,
       );
       const body = (await versionsRes.json()) as VersionListResponse;
-      expect(body.value[0]!.editorUsername).toBe("authoruser");
-      expect(body.value[0]!.editorDisplayName).toBeNull();
+      expect(body.value.versions[0]!.editorUsername).toBe("authoruser");
+      expect(body.value.versions[0]!.editorDisplayName).toBeNull();
     });
   });
 });

@@ -51,11 +51,36 @@ describe("ArtifactHistoryPanel — formatRelativeTime", () => {
 // Logic: atCap detection
 // ---------------------------------------------------------------------------
 
-describe("ArtifactHistoryPanel — cap detection", () => {
-  it("flags at cap when versions list length >= 50", () => {
-    const atCap = (versions: unknown[]) => versions.length >= 50;
-    expect(atCap(new Array(50).fill({}))).toBe(true);
-    expect(atCap(new Array(49).fill({}))).toBe(false);
-    expect(atCap([])).toBe(false);
+// F063 hardening (PR-2): the panel uses the effective server retention cap
+// from `useArtifactStore().retentionCaps[artifactId]` instead of a hardcoded
+// 50. This helper mirrors the component logic so we can test the
+// branch table without mounting the full component.
+function computeAtCap(
+  versions: unknown[],
+  retentionCap: number | undefined,
+): boolean {
+  return retentionCap !== undefined && versions.length >= retentionCap;
+}
+
+describe("ArtifactHistoryPanel — cap detection (dynamic server cap)", () => {
+  it("flags at cap when versions length equals the effective retentionCap", () => {
+    expect(computeAtCap(new Array(50).fill({}), 50)).toBe(true);
+    expect(computeAtCap(new Array(49).fill({}), 50)).toBe(false);
+  });
+
+  it("respects a lowered server cap (5)", () => {
+    expect(computeAtCap(new Array(5).fill({}), 5)).toBe(true);
+    expect(computeAtCap(new Array(4).fill({}), 5)).toBe(false);
+  });
+
+  it("respects a raised server cap (500)", () => {
+    expect(computeAtCap(new Array(500).fill({}), 500)).toBe(true);
+    expect(computeAtCap(new Array(100).fill({}), 500)).toBe(false);
+  });
+
+  it("does NOT flag at cap when retentionCap is undefined (pre-fetch)", () => {
+    // Avoid a false positive footer before the versions-list response lands.
+    expect(computeAtCap(new Array(100).fill({}), undefined)).toBe(false);
+    expect(computeAtCap([], undefined)).toBe(false);
   });
 });

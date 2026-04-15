@@ -7,7 +7,7 @@ Connect [OpenClaw](https://github.com/openclaw/openclaw) agents to [Commune](htt
 - **Channels, DMs, and Threads** — full messaging support including thread create, list, and reply
 - **Reactions** — add and remove emoji reactions on messages
 - **File Attachments** — upload and send media files
-- **Rich Artifacts** — create HTML/Markdown/JSON artifacts rendered in Commune's artifact viewer
+- **Rich Artifacts** — create HTML/Markdown/JSON artifacts rendered in Commune's artifact viewer, and **edit existing artifacts** (F063, opt-in) via `commune_update_artifact` with optimistic-concurrency guards
 - **Visual Effects** — trigger fireworks, confetti, hearts, and more across a server
 - **Send with Effect** — send a message and trigger a visual effect simultaneously via `sendWithEffect` action
 - **Soundboard** — play or upload sounds to a server's soundboard
@@ -69,7 +69,8 @@ Add to `~/.openclaw/openclaw.json`:
           "enableArtifacts": true,
           "enableEffects": true,
           "enableGenui": true,
-          "enableVoice": false
+          "enableVoice": false,
+          "enableArtifactEditing": false
         }
       }
     }
@@ -91,15 +92,42 @@ openclaw channels status
 
 ## Agent Tools
 
-The plugin registers three agent tools and twelve message actions:
+The plugin registers three core agent tools (plus `commune_update_artifact` when F063 editing is enabled) and twelve message actions:
 
 **Agent Tools:**
 
-| Tool                      | Description                                                    |
-| ------------------------- | -------------------------------------------------------------- |
-| `commune_upload_artifact` | Create an HTML/Markdown/JSON artifact in a channel             |
-| `commune_trigger_effect`  | Trigger visual effects (fireworks, confetti, etc.) on a server |
-| `commune_play_sound`      | Play or upload a sound to a server's soundboard                |
+| Tool                      | Description                                                                                                                                                                                           |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `commune_upload_artifact` | Create an HTML/Markdown/JSON artifact in a channel                                                                                                                                                    |
+| `commune_update_artifact` | **F063 (opt-in)** — edit an existing artifact with optimistic-concurrency and soft-lock awareness. Requires `enableArtifactEditing: true` AND the bot's role to hold the `EDIT_ARTIFACTS` permission. |
+| `commune_trigger_effect`  | Trigger visual effects (fireworks, confetti, etc.) on a server                                                                                                                                        |
+| `commune_play_sound`      | Play or upload a sound to a server's soundboard                                                                                                                                                       |
+
+### Editing artifacts (F063, opt-in)
+
+Setting `enableArtifactEditing: true` registers `commune_update_artifact`, which bot agents can call to modify an existing artifact's title, summary, content, metadata, or pinned state. The tool sends a stable `saveNonce` (auto-generated) and forwards an optional `baseVersion` timestamp for optimistic concurrency.
+
+Example tool call:
+
+```json
+{
+  "artifactId": "a1b2c3d4-...",
+  "changes": { "content": "# Updated roadmap\n\n..." },
+  "baseVersion": "2026-04-15T12:00:00.000Z"
+}
+```
+
+Success returns `{ ok: true, versionNumber, updatedAt, url, hint }`. On conflict, the tool returns structured errors:
+
+| `code`              | When                                                       | Recovery                                               |
+| ------------------- | ---------------------------------------------------------- | ------------------------------------------------------ |
+| `VERSION_CONFLICT`  | Another editor saved since the caller's last read          | Re-read the artifact, retry with fresh `baseVersion`   |
+| `LOCK_HELD`         | A human editor is actively holding the soft lock           | Back off; try again later or pick a different artifact |
+| `LOCK_EXPIRING`     | The current lock has < 30 s TTL remaining                  | Retry in a few seconds after the lock clears           |
+| `CONTENT_TOO_LARGE` | Payload exceeds 5 MB                                       | Split the content or skip                              |
+| `FORBIDDEN`         | The bot's role lacks `EDIT_ARTIFACTS` on the target server | Operator must grant the permission                     |
+
+**Operator prerequisites**: enable the flag AND grant `EDIT_ARTIFACTS` to the bot's role in the target Commune server. The plugin logs a warning at startup as a reminder.
 
 **Message Actions:**
 

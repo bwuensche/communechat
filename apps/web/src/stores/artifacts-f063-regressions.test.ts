@@ -21,9 +21,9 @@ vi.mock("./websocket", () => ({
   },
 }));
 
-// RPC mock — the store calls `f063Api.lock.$post` for acquireEditLock but none
-// of the regression tests exercise a network path. A minimal stub keeps the
-// module importable.
+// RPC mock — the store calls `api.api.v1.artifacts[":id"].lock.$post` for
+// acquireEditLock but none of the regression tests exercise a network path.
+// A minimal stub keeps the module importable.
 vi.mock("../lib/rpc", () => ({
   api: {
     api: {

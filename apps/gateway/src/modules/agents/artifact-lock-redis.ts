@@ -8,7 +8,7 @@
 
 import { getRedis } from "@commune/utils/redis";
 import { getLogger } from "@commune/utils/logger";
-import type { MetricsCounter } from "@commune/gateway-shared";
+import type { MetricsCounter, MetricsHistogram } from "@commune/gateway-shared";
 
 const log = getLogger(["commune", "gateway", "agents", "artifact-lock"]);
 
@@ -16,6 +16,17 @@ let lockEventsCounter: MetricsCounter | null = null;
 /** Inject the `artifact_lock_events_total` counter (F059 pattern). */
 export function setArtifactLockMetrics(c: MetricsCounter): void {
   lockEventsCounter = c;
+}
+
+let lockDurationHistogram: MetricsHistogram | null = null;
+/**
+ * F063 hardening (L-001): inject the `artifact_lock_duration_seconds`
+ * histogram. Observed at release time with the elapsed wall-clock duration
+ * between acquire and release, so operators can see how long interactive
+ * edits typically last and notice anomalies.
+ */
+export function setArtifactLockDurationMetrics(h: MetricsHistogram): void {
+  lockDurationHistogram = h;
 }
 
 // ---------------------------------------------------------------------------
@@ -112,22 +123,49 @@ return {'held', holder, heldAcquiredAt, tostring(heldExpiresMs)}
 // KEYS[1] = lock hash key
 // ARGV[1] = callerId
 //
-// Returns: "released" | "not_held" | "not_holder"
+// Returns an array: [status, acquiredAt]
+//   status = "released" | "not_held" | "not_holder"
+//   acquiredAt = ISO string when the lock was acquired (only meaningful on
+//                "released"; empty string otherwise)
+//
+// Returning `acquiredAt` in the same call as DEL lets the caller compute the
+// `artifact_lock_duration_seconds` histogram without a second Redis round
+// trip (L-001 — F063 hardening).
 const RELEASE_LUA = `
 local key = KEYS[1]
 local callerId = ARGV[1]
 
 if redis.call('EXISTS', key) == 0 then
-  return 'not_held'
+  return {'not_held', ''}
 end
 
 local holder = redis.call('HGET', key, 'editorId')
 if holder ~= callerId then
-  return 'not_holder'
+  return {'not_holder', ''}
 end
 
+local acquiredAt = redis.call('HGET', key, 'acquiredAt') or ''
 redis.call('DEL', key)
-return 'released'
+return {'released', acquiredAt}
+`;
+
+// Read-only lock inspection: holder + acquiredAt + remaining TTL in one
+// round trip. Replaces three separate HGET/HGET/PTTL calls from the pre-
+// F063-hardening implementation (boyscout: removes a hot-path latency tax
+// on every save that peeks the lock).
+//
+// KEYS[1] = lock hash key
+//
+// Returns nil if no lock is held, else [editorId, acquiredAt, pttlMs].
+const PEEK_LUA = `
+local key = KEYS[1]
+if redis.call('EXISTS', key) == 0 then
+  return nil
+end
+local editorId = redis.call('HGET', key, 'editorId')
+local acquiredAt = redis.call('HGET', key, 'acquiredAt') or ''
+local pttl = redis.call('PTTL', key)
+return {editorId, acquiredAt, tostring(pttl)}
 `;
 
 // Extend TTL on a lock. Only the current holder may extend. Used by the WS heartbeat
@@ -226,6 +264,10 @@ export async function acquireArtifactLock(
  * Release the soft edit lock. Only the current holder may release.
  * Non-holders receive `not_holder` — the route layer maps this to a generic 403
  * (H-003: do NOT leak the holder's identity).
+ *
+ * F063 hardening (L-001): on successful release, observes the lock hold
+ * duration into the `artifact_lock_duration_seconds` histogram using the
+ * `acquiredAt` returned by the Lua script.
  */
 export async function releaseArtifactLock(
   artifactId: string,
@@ -234,12 +276,35 @@ export async function releaseArtifactLock(
   const redis = getRedis();
   const key = lockKey(artifactId);
   try {
-    const result = (await redis.eval(RELEASE_LUA, 1, key, userId)) as string;
-    if (result === "released") {
+    const result = (await redis.eval(RELEASE_LUA, 1, key, userId)) as [
+      string,
+      string,
+    ];
+    const status = result[0];
+    const acquiredAt = result[1];
+
+    if (status === "released") {
       lockEventsCounter?.inc({ type: "released" });
+
+      // Observe duration — computed from the Lua-returned acquiredAt so the
+      // histogram uses the same clock source as the lock row itself (Redis
+      // server TIME). A missing acquiredAt would skew the metric, so skip
+      // the observe rather than emit a bogus value.
+      if (acquiredAt) {
+        const parsed = Date.parse(acquiredAt);
+        if (!Number.isNaN(parsed)) {
+          const durationSeconds = (Date.now() - parsed) / 1000;
+          if (durationSeconds >= 0) {
+            lockDurationHistogram?.observe(
+              { type: "released" },
+              durationSeconds,
+            );
+          }
+        }
+      }
       return { status: "released" };
     }
-    if (result === "not_held") return { status: "not_held" };
+    if (status === "not_held") return { status: "not_held" };
     return { status: "not_holder" };
   } catch (error) {
     log.error("Failed to release artifact lock", { error, artifactId, userId });
@@ -288,7 +353,12 @@ export async function extendArtifactLockTTL(
 /**
  * Peek at the current lock state (read-only, no TTL change).
  * Used by the save-path CAS to report a `LOCK_HELD` error with the holder's
- * identity without mutating Redis. Returns `null` if no lock is held.
+ * identity without mutating Redis, and by the pre-tx `LOCK_EXPIRING` guard
+ * in the save path to check remaining TTL. Returns `null` if no lock is held.
+ *
+ * F063 hardening: a single `PEEK_LUA` eval replaces the prior three-round-
+ * trip implementation (2x HGET + PTTL). This cuts save-path Redis latency
+ * on every edit that peeks the lock (which is every save).
  */
 export async function peekArtifactLock(
   artifactId: string,
@@ -296,17 +366,19 @@ export async function peekArtifactLock(
   const redis = getRedis();
   const key = lockKey(artifactId);
   try {
-    const [holder, acquiredAt] = await Promise.all([
-      redis.hget(key, "editorId"),
-      redis.hget(key, "acquiredAt"),
-    ]);
-    if (!holder) return null;
-    const pttl = await redis.pttl(key);
+    const result = (await redis.eval(PEEK_LUA, 1, key)) as
+      | [string, string, string]
+      | null;
+    if (!result) return null;
+
+    const [editorId, acquiredAt, pttlStr] = result;
+    const pttl = Number(pttlStr);
     const expiresAtMs = pttl > 0 ? Date.now() + pttl : Date.now();
+
     return {
       artifactId,
-      editorId: holder,
-      acquiredAt: acquiredAt ?? new Date().toISOString(),
+      editorId,
+      acquiredAt: acquiredAt || new Date().toISOString(),
       expiresAt: new Date(expiresAtMs).toISOString(),
     };
   } catch (error) {

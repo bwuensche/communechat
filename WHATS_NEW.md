@@ -12,6 +12,102 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-15: F063 PR-3 — OpenClaw-Commune Plugin Artifact Editing (opt-in)
+
+Bot agents running against the OpenClaw-commune plugin can now edit existing artifacts via a new `commune_update_artifact` tool, gated behind a default-off `enableArtifactEditing` flag. Closes the last known F063 gap — `commune_update_artifact` was unfulfilled in the original hardening plan (ARCH-010) and is now shipped alongside a typed error hierarchy, WS event bus, and advisory lock cache. Operators opt in deliberately because the tool also requires granting the `EDIT_ARTIFACTS` permission to the bot's role.
+
+**Plugin (`openclaw-commune/`)**:
+
+- **New agent tool** at `src/tools/commune-update-artifact.ts` — `commune_update_artifact(artifactId, changes, baseVersion?, saveNonce?)`. MCP-style return envelope with JSON-stringified success (`{ ok: true, versionNumber, updatedAt, url, hint }`) and error (`{ ok: false, code, message, ... }`) branches. Pre-request 5 MB content cap avoids wasted round trips. Each typed error class maps to a structured error envelope with an actionable `hint`.
+- **Typed error hierarchy** at `src/artifacts.ts` — `ArtifactApiError` base class + 8 subclasses (`ArtifactLockHeldError`, `ArtifactVersionConflictError` with `currentUpdatedAt`, `ArtifactLockExpiringError`, `ArtifactUnsupportedTypeError`, `ArtifactContentTooLargeError`, `ArtifactNotFoundError`, `ArtifactForbiddenError`, `ArtifactRateLimitedError` with `retryAfterMs`). `decodeArtifactError(status, body)` centralizes 4xx decoding; callers `instanceof`-check once on the base and then narrow.
+- **Rewritten `updateArtifact` helper** at `src/artifacts.ts` — new signature `updateArtifact(runtime, id, changes, options?: { saveNonce?, baseVersion?, signal? })` wraps the PUT in `sendWithRetry` (5xx / 429 / network → exponential backoff; 4xx throws typed error immediately, never retried). `saveNonce` generated ONCE outside the retry loop via `crypto.randomUUID()` to preserve F062 idempotency semantics. Also fixes a pre-existing envelope-unwrap bug: the response now correctly extracts the gateway's `{ ok: true, value: Artifact }` wrapper.
+- **Module-level WS event bus** at `src/artifact-events.ts` — `subscribeToArtifact(id, handler)`, `dispatchArtifactEvent(event)`, and a `getCachedLock(id)` advisory cache populated on `artifact:lock_acquired` and evicted on `artifact:lock_released`. Subscriber errors are swallowed so one bad handler cannot break the WS parse loop. Exposed for future early-backoff optimizations in agent tools.
+- **WS event normalization** — new `tryNormalizeArtifactEvent` function in `src/inbound.ts` recognizes `artifact:lock_acquired`, `artifact:lock_released`, and `artifact:updated` events. Wired into `gateway.ts`'s parse loop before the existing `normalizeWsEvent` → `onMessage` path, so artifact events bypass the `InboundMessage` contract and dispatch directly to the event bus.
+- **Config flag + manifest** — `plugins.entries.commune.config.enableArtifactEditing: boolean` (default `false`) in `src/config.ts`. Mirrored in `openclaw.plugin.json` configSchema + uiHints with a description explaining the `EDIT_ARTIFACTS` prerequisite. One-time `api.logger.warn(...)` at tool registration reminds operators about the permission requirement; no hard-fail if they forget — the first save returns a clean `FORBIDDEN` envelope.
+
+**Plugin docs**:
+
+- `README.md` — Features bullet extended with "edit existing artifacts (opt-in)"; Quick Start config example includes the new flag; new "Editing artifacts (F063, opt-in)" subsection under Agent Tools with example tool call + error-code recovery table.
+- `WHATS_NEW.md` — 2026-04-15 entry "F063 Artifact editing support (opt-in)" with operator action required, rollback guidance, error codes, config schema row.
+- `docs/configuration.md` — new "Artifact editing (F063, opt-in)" section with operator prerequisites table (enable flag → grant permission → restart host) and a troubleshooting checklist (`FORBIDDEN` → missing permission, `VERSION_CONFLICT` on first save → L035 trigger fix, sporadic `LOCK_HELD` → human editor active, `UNSUPPORTED_TYPE` → html/image are read-only).
+- `.claude/skills/openclaw-commune-plugin/SKILL.md` — F063 editing surface block updated to reflect shipped+hardened+plugin-integrated status; new Plugin Integration subsection lists all new files with operator prerequisites; Item 18 (idempotency nonce) rewritten to document the shared `ensureNonce` + `sendWithRetry` pattern across F061 outbound and F063 artifact save.
+
+**Tests**: **41 new unit tests**, all passing. Full plugin suite: **322/322 pass** across 21 files (was 281; +41 new).
+
+- `openclaw-commune/tests/artifacts.test.ts` (17 tests) — helper happy path, retry stability (same saveNonce across 5xx retries, 409 never retried), and decoding of every typed error class from a synthetic gateway body.
+- `openclaw-commune/tests/commune-update-artifact.test.ts` (14 tests) — tool metadata, validation short-circuits (missing/empty/oversized), success envelope shape, typed error branching, AND flag gating against the REAL `registerCommuneTools` function (off → tool absent + no warn; on → tool registered + warn emitted).
+- `openclaw-commune/tests/artifact-events.test.ts` (10 tests) — `tryNormalizeArtifactEvent` for all three event types plus rejection paths, bus fan-out scoped to `artifactId`, unsubscribe isolation, subscriber error swallowing, and lock cache populate/evict transitions.
+
+**Verified**:
+
+- `pnpm --filter @commune/openclaw-plugin typecheck` — clean (and all 14 turbo workspaces pass via the root recursive run).
+- `pnpm eslint` on modified plugin files — 0 errors (8 pre-existing security/detect-object-injection warnings on untouched lines in `config.ts`).
+- `pnpm vitest run` in `openclaw-commune/` — **322/322 pass** across 21 test files, no regressions in the existing 281 tests.
+
+**Operator action required** to actually enable the new path:
+
+1. Upgrade to a Commune gateway build with F063 hardening (shipped 2026-04-15 via PR-1/PR-2).
+2. Upgrade the `@commune/openclaw-plugin` package to the version containing this PR.
+3. Set `plugins.entries.commune.config.enableArtifactEditing: true` in `~/.openclaw/openclaw.json`.
+4. In Commune's admin UI, grant `EDIT_ARTIFACTS` to the bot's role on every target server.
+5. Restart the OpenClaw host.
+
+Without step 4 the tool is still registered but every save returns a `FORBIDDEN` envelope. The startup warn log serves as the reminder.
+
+**Deferred**:
+
+- **Live end-to-end verification** against a running OpenClaw host + Commune gateway. The plugin code is unit-tested top-to-bottom but there's no harness that boots a real OpenClaw runtime with `enableArtifactEditing: true` and calls the tool against a real gateway. The `docs/plans/F063-hardening.md` verification section lists this as a manual operator step. Chrome end-to-end verification against the web UI already confirmed the gateway side of the save path in PR-2 (L035 caught an ms-precision bug that integration tests missed), so the risk here is bounded to the plugin wiring itself.
+
+- **`LEARNINGS.md` entry** — none added. The session didn't surface any genuinely surprising pattern worth memorializing; the main gotcha was a copy-paste envelope bug in pre-existing code that's out of scope to fix.
+
+**Cross-refs**:
+
+- Master plan: [`docs/plans/F063-hardening.md`](docs/plans/F063-hardening.md) — PR-3 Package 3 sections + Session 5 execution log
+- Plugin changelog: [`openclaw-commune/WHATS_NEW.md`](openclaw-commune/WHATS_NEW.md) — 2026-04-15 entry
+- Plugin config reference: [`openclaw-commune/docs/configuration.md`](openclaw-commune/docs/configuration.md) — "Artifact editing (F063, opt-in)" section
+
+---
+
+### 2026-04-15: F063 Hardening — Transactional Save, Optimistic Concurrency, Observability
+
+Follow-up patch to the 2026-04-14 F063 launch, closing six gaps identified by the feature review:
+
+**Gateway (`apps/gateway`)**:
+
+- **Transactional save path** — `saveArtifactWithVersion`, `createArtifact` v1 seed, and the restore path (via save delegation) now run inside `db.transaction()`. The UPDATE + version INSERT + retention prune DELETE are atomic; any failure rolls all three back. Broadcast, audit, counter, histogram, and embedding queue all moved to post-commit, eliminating phantom `artifact:updated` events on rollback (L034).
+- **Optimistic concurrency (ARCH-005, fully implemented)** — `PUT /artifacts/:id` accepts an optional `baseVersion` ISO timestamp; when present the UPDATE enforces `WHERE updated_at = baseVersion` and returns `409 VERSION_CONFLICT` on mismatch. Stateless agent callers can still omit it and fall back to lock-only enforcement. Clean ms-precision on both INSERT and UPDATE avoids the L025 timestamp gotcha.
+- **`LOCK_EXPIRING` pre-tx guard** — save rejects with `409 LOCK_EXPIRING` when the caller's own edit lock has less than 30 seconds remaining, preventing long transactions from outliving their lock and allowing clients to heartbeat-then-retry before committing.
+- **Two new histograms** — `commune_artifact_content_bytes` (labels: `{type, artifact_type}`, 15 bounded series, buckets 256B–5MB) observed post-commit on every content-changing save, and `commune_artifact_lock_duration_seconds` (buckets 1s–15min) observed at lock release. `MetricsHistogram` made generic over label shape.
+- **PEEK_LUA optimization** — `peekArtifactLock` collapses 3 Redis round trips (2× HGET + PTTL) into one Lua `EVAL`, and `RELEASE_LUA` also returns `acquiredAt` so duration histogram emission needs no extra call. Hot save path gets measurably faster.
+
+**Web (`apps/web`)**:
+
+- **Typed RPC chain restored** — the `f063Api` escape-hatch facade and `as any` casts were removed from `apps/web/src/stores/artifacts.ts`. Root cause diagnosis showed the hono RPC AppType already surfaces every F063 endpoint cleanly; the facade was defensive code left over from early scaffolding. A new type-level regression guard at `apps/web/src/stores/artifacts-rpc-types.test-d.ts` fails `tsc` if a future change collapses the chain again.
+- **Typed `ApiError` surface** — `apps/web/src/lib/api-helpers.ts` now throws a structured `ApiError` class exposing `status`, `code`, and `body`. Preserves backward-compat for existing `err.message` callers.
+- **VERSION_CONFLICT / LOCK_EXPIRING handling** — `saveArtifactEdit` threads `baseVersion` automatically from cached state, auto-retries LOCK_EXPIRING once after refreshing the lock (reusing the same `saveNonce` for dedup safety), and throws typed `ArtifactVersionConflictError` / `ArtifactLockLostError` on terminal failures.
+- **Non-destructive VERSION_CONFLICT banner** — `ArtifactViewer` renders a red warning banner above the editor when the save hits `VERSION_CONFLICT`. The user's dirty buffer stays visible the whole time; a "Reload latest" button fetches the fresh server state and clears the banner so the user can re-apply their edits.
+
+**Docs**:
+
+- `docs/concepts/observability.md` — reference table updated with both new histograms.
+- `docs/architecture/data-model/agents.md` — transactional-write semantics documented.
+- `docs/features/f063-artifact-editor.md` — API section documents `baseVersion`, `VERSION_CONFLICT`, `LOCK_EXPIRING`, and the transactional contract.
+- `LEARNINGS.md` — L034 captures the "broadcast after commit" pattern for future multi-table transactions.
+- `docs/plans/F063-hardening.md` — tracking doc for this patch with checkmarks across PR-1/2/3.
+
+**Tests**: new integration-test scaffold at `apps/gateway/src/__integration__/f063-save-transaction.test.ts` covering the baseVersion happy path, stale-baseVersion VERSION_CONFLICT, lock-only fallback, saveNonce replay race, v1 seed atomicity, and post-save consistency. 4 new unit tests in `apps/web/src/stores/artifacts-edit.test.ts` pin the frontend error-class branching (threads baseVersion, VERSION_CONFLICT throws `ArtifactVersionConflictError`, LOCK_EXPIRING auto-retry with stable saveNonce, LOCK_EXPIRING retry-failed throws `ArtifactLockLostError`). 3 new histogram registration tests in `packages/gateway-shared/src/__tests__/metrics.test.ts`.
+
+**Verified**: `pnpm typecheck` clean across gateway, gateway-shared, web. `pnpm lint` 0 errors. Unit tests: 50/50 gateway-shared, 1030/1030 web. **Integration tests against a live gateway at `:3333`: 58/58 F063 tests pass** (15 editor + 5 regressions + lock + versions + 9 save-transaction + 6 metrics). Every hardening invariant is proven end-to-end: VERSION_CONFLICT rejection on stale baseVersion, LOCK_EXPIRING 409 when Redis TTL drops below 30s, full transactional rollback with no phantom side effects, histogram emission with correct label shapes, metadata-only saves not skewing the content-bytes distribution.
+
+**Blocked / deferred** (tracked in `docs/plans/F063-hardening.md`):
+
+- PR-2 (UI cleanup: retention cap plumbing + history panel dynamic cap)
+- PR-3 (OpenClaw-commune plugin F063 integration — new `commune_update_artifact` tool, typed error hierarchy, WS event subscription)
+
+Previously unclear and now resolved: the spec always called for full ARCH-005 optimistic concurrency; the initial implementation shipped with lock-only enforcement. This hardening patch brings the implementation in line with the design.
+
+---
+
 ### 2026-04-14: F063 Artifact Editor with Phased Collaboration (Phase A)
 
 Artifacts are now editable in-place. Users with the new `EDIT_ARTIFACTS` permission open a CodeMirror 6 editor inside `ArtifactViewer` for `text`, `markdown`, and `json` artifacts; saves create versioned snapshots in a new `artifact_versions` table with a rolling retention cap (default 50 per artifact, configurable per server via `servers.settings.artifactRetentionCap`); and other viewers see live updates with an "Updated by X" chip via the enriched `artifact:updated` WebSocket event. A soft edit lock ("X is editing") prevents simultaneous saves — lock state lives in Redis with a 60s TTL extended via `artifact:heartbeat` WebSocket messages. Phase B (CRDT real-time co-editing) is a separate future feature; the `artifacts.collaboration_mode` column is reserved for it.

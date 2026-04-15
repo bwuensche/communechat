@@ -3,6 +3,8 @@
 **ID**: F063 | **Status**: ✅ Done | **Priority**: P2 | **Size**: L
 **Dependencies**: F045d (Artifacts System), F051 (Channel-Scoped Artifacts), F058 (Artifact References), F047 (Scoped Permission Bitmaps)
 
+> **F063 hardening 2026-04-15** — a post-ship patch closed the remaining gaps between the original ARCH-005 design and the initial implementation: the save path is now fully transactional (`db.transaction()` wrapping artifact UPDATE + version INSERT + retention prune), `baseVersion` optimistic-concurrency enforcement is live (`VERSION_CONFLICT` 409), the pre-tx `LOCK_EXPIRING` guard prevents long transactions from outliving their edit lock, and the observability stack gained `commune_artifact_content_bytes` + `commune_artifact_lock_duration_seconds` histograms plus a `PEEK_LUA` optimization that cuts save-path Redis round trips from 3 → 1. Tracking doc: `docs/plans/F063-hardening.md`.
+
 ## What
 
 Turns artifacts from frozen snapshots into editable documents. Users with a new `EDIT_ARTIFACTS` permission open an in-place code editor for `text`, `markdown`, and `json` artifacts, save changes as versioned snapshots, and see each other's updates live via WebSocket. A soft-lock presence model prevents two editors from trampling each other in this first phase; a follow-up feature (tracked separately) will upgrade the editor to CRDT-backed concurrent character-level collaboration.
@@ -128,13 +130,27 @@ export type ArtifactUpdatedEvent = {
 
 ```text
 PUT /api/v1/artifacts/:id
-  Body: { title?, summary?, content?, metadata?, pinned? }
+  Body: { title?, summary?, content?, metadata?, pinned?, saveNonce?, baseVersion? }
   Auth: EDIT_ARTIFACTS on the artifact's server (or channel if channelId set) OR original author
   Behavior:
-    - If content changed: creates a new artifact_versions row, prunes if >50, broadcasts artifact:updated
+    - If content changed: creates a new artifact_versions row, prunes if >retentionCap, broadcasts artifact:updated
     - If only metadata changed: updates artifact row, broadcasts artifact:updated (no version row)
     - Emits audit log entry
-    - Fails with 409 CONFLICT if a different user currently holds the edit lock
+    - F063 hardening: the UPDATE + version INSERT + retention prune run inside a single
+      `db.transaction()`; a failure at any step rolls all three back, and broadcast /
+      audit / histograms fire only AFTER commit (phantom-event prevention).
+    - `baseVersion` (optional ISO timestamp): if supplied, the UPDATE enforces
+      `WHERE updated_at = baseVersion` and returns `409 VERSION_CONFLICT` on mismatch so
+      the client can reload without overwriting another editor's work. Stateless agent
+      callers may omit it and fall back to lock-only enforcement.
+    - `saveNonce` (optional UUID): retry idempotency — reusing the same nonce on a
+      retry is safe (reuses the F062 pattern, unique partial index on version table).
+    - Error codes:
+        LOCK_HELD        — 409, another user holds the edit lock
+        LOCK_EXPIRING    — 409, caller's own lock has <30s remaining; client should heartbeat and retry
+        VERSION_CONFLICT — 409, stored updated_at no longer matches client-supplied baseVersion
+        UNSUPPORTED_TYPE — 400, html/image types reject content edits
+        CONTENT_TOO_LARGE — 400, >5 MB content payload
 
 GET /api/v1/artifacts/:id/versions
   Auth: VIEW_ARTIFACTS

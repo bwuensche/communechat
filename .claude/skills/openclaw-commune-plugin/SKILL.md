@@ -609,7 +609,7 @@ Where hash16 = first 16 chars of SHA256(`commune:{accountId}:{conversationId}`).
    `artifactIds` field (F058, max 10 refs per message). Exposed via the
    `commune_upload_artifact` and `commune_list_artifacts` agent tools.
 
-   **F063 editing surface (Phase A, shipped):** `PUT /artifacts/:id` now requires
+   **F063 editing surface (Phase A, shipped 2026-04-14, hardened + plugin-integrated 2026-04-15):** `PUT /artifacts/:id` requires
    `EDIT_ARTIFACTS` (bit 28) or author fallback, accepts a `saveNonce` UUID for
    retry idempotency, and writes a new row to `artifact_versions` on every accepted
    save. Only `text`, `markdown`, and `json` are editable (`html` and `image` remain
@@ -617,11 +617,37 @@ Where hash16 = first 16 chars of SHA256(`commune:{accountId}:{conversationId}`).
    `POST/DELETE /artifacts/:id/lock` (60s TTL, Redis-backed, advisory only — saves
    without the lock still succeed). Version history via `GET /artifacts/:id/versions`
    and `POST /artifacts/:id/versions/:versionId/restore` (copy-forward, non-destructive).
-   New WS events: `artifact:lock_acquired`, `artifact:lock_released`, and
-   `artifact:updated` now fires on every save with `{ artifact, editorId, versionNumber }`.
-   Plugin agents using the edit path need the `agent:artifacts` token scope **and**
-   explicit edit opt-in at agent creation (new agents default to upload-only). See
-   `references/commune-platform.md#editing-artifacts-f063` for the full contract.
+   WS events: `artifact:lock_acquired`, `artifact:lock_released`, and `artifact:updated`
+   fire on every save with `{ artifactId, editorId, versionNumber, updatedAt, contentChanged }`.
+
+   **F063 hardening (2026-04-15)**: the save path is fully transactional, supports
+   `baseVersion` optimistic concurrency (`WHERE updated_at = ?` → 409 `VERSION_CONFLICT`),
+   enforces a 30s pre-tx `LOCK_EXPIRING` guard, and emits `commune_artifact_content_bytes`
+   - `commune_artifact_lock_duration_seconds` Prometheus histograms.
+
+   **Plugin integration (2026-04-15, this module)**:
+   - `openclaw-commune/src/tools/commune-update-artifact.ts` — the `commune_update_artifact`
+     tool, gated behind the `enableArtifactEditing: false` config flag (default off so
+     operators opt in deliberately).
+   - `openclaw-commune/src/artifacts.ts` — `updateArtifact(runtime, id, changes, { baseVersion?, saveNonce? })`
+     wraps the PUT in `sendWithRetry`, generates `saveNonce` once via `crypto.randomUUID()`
+     outside the retry loop, and decodes 4xx responses into typed classes
+     (`ArtifactVersionConflictError`, `ArtifactLockHeldError`, `ArtifactLockExpiringError`,
+     `ArtifactUnsupportedTypeError`, `ArtifactContentTooLargeError`, `ArtifactForbiddenError`,
+     `ArtifactRateLimitedError`, plus the base `ArtifactApiError`).
+   - `openclaw-commune/src/artifact-events.ts` — module-level event bus with
+     `subscribeToArtifact(id, handler)` + an advisory `getCachedLock(id)` cache populated
+     from `artifact:lock_acquired` / evicted on `artifact:lock_released`. Dispatched from
+     `gateway.ts`'s WS parse loop via `tryNormalizeArtifactEvent` (which lives next to
+     `normalizeWsEvent` in `inbound.ts`).
+
+   **Operator prerequisites for the plugin's editing path**: set
+   `plugins.entries.commune.config.enableArtifactEditing: true` AND grant the bot's
+   role the `EDIT_ARTIFACTS` permission on the target server. A one-time warn log
+   fires at tool-registration time as a reminder. Without the permission, every
+   save returns a clean `ArtifactForbiddenError` ⇒ `{ ok: false, code: "FORBIDDEN" }`
+   envelope to the agent — no double-posting, no retry storm.
+
    Phase B (CRDT real-time co-editing, gated on `collaboration_mode='realtime'`)
    is **not yet shipped** — plugin code should not assume it.
 
@@ -677,11 +703,19 @@ Where hash16 = first 16 chars of SHA256(`commune:{accountId}:{conversationId}`).
     config. Per-account isolation — saturating `default` does not affect `staging`.
     Do NOT bypass the queue if you add new outbound code paths.
 
-18. **F061 idempotency nonce**: `ensureNonce()` in `outbound.ts` injects a
-    `crypto.randomUUID()` on every send that lacks a caller-supplied nonce. This is
-    the contract for any future retry logic — retries MUST reuse the same nonce so
-    the Commune gateway can deduplicate. The plugin does NOT currently auto-retry on
-    HTTP failure; the nonce exists to make future retries safe.
+18. **F061/F062/F063 idempotency nonce + retry**: `ensureNonce()` in `outbound.ts`
+    injects a `crypto.randomUUID()` on every send that lacks a caller-supplied nonce
+    ONCE, before the retry loop opens. `sendWithRetry()` in `send-retry.ts` then
+    wraps the actual HTTP call — 5xx / 429 / network errors get bounded exponential
+    backoff (max 3 attempts, 200ms base, 2000ms cap); 4xx responses other than 429
+    fail fast. Same pattern reused by F063's `updateArtifact` helper in
+    `openclaw-commune/src/artifacts.ts`: the `saveNonce` is generated once via
+    `crypto.randomUUID()`, the PUT body is wrapped in `sendWithRetry`, and 409
+    responses (`LOCK_HELD`, `LOCK_EXPIRING`, `VERSION_CONFLICT`) throw typed
+    `ArtifactApiError` subclasses that are NOT retried — the caller (agent tool)
+    decides whether to re-read and retry. Pattern to remember: **nonce outside the
+    retry loop, typed error decoding inside**. Never generate a fresh nonce per
+    attempt — that reopens the F062 double-post window.
 
 19. **F061 reconnect backfill**: `gateway.ts:performReconnectBackfill` runs on every
     reconnect (not first connect) and fetches any messages missed during the WS gap via

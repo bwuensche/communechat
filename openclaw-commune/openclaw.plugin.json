@@ -13,7 +13,12 @@
       "enableArtifacts": { "type": "boolean", "default": true },
       "enableEffects": { "type": "boolean", "default": true },
       "enableVoice": { "type": "boolean", "default": false },
-      "enableGenui": { "type": "boolean", "default": true }
+      "enableGenui": { "type": "boolean", "default": true },
+      "enableArtifactEditing": {
+        "type": "boolean",
+        "default": false,
+        "description": "F063 (opt-in): register commune_update_artifact so bot agents can edit existing artifacts. Requires the bot's role to also hold the EDIT_ARTIFACTS permission on the target server."
+      }
     }
   },
   "uiHints": {
@@ -24,6 +29,10 @@
     "enableArtifacts": { "label": "Enable Artifact Viewer" },
     "enableEffects": { "label": "Enable Visual Effects" },
     "enableVoice": { "label": "Enable Voice Channels" },
-    "enableGenui": { "label": "Enable Streaming GenUI (SSE)" }
+    "enableGenui": { "label": "Enable Streaming GenUI (SSE)" },
+    "enableArtifactEditing": {
+      "label": "Enable Artifact Editing (F063, opt-in)",
+      "help": "Lets bot agents call commune_update_artifact to edit existing artifacts. The bot's role must also hold the EDIT_ARTIFACTS permission on the target server. Default off."
+    }
   }
 }

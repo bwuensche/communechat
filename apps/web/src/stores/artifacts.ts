@@ -14,39 +14,45 @@ import type {
   ArtifactLockReleasedEvent,
 } from "@commune/types";
 import { api } from "../lib/rpc";
-import { apiCall, withLoading } from "../lib/api-helpers";
+import { apiCall, ApiError, withLoading } from "../lib/api-helpers";
 import { useWebSocketStore } from "./websocket";
 
+/**
+ * F063 hardening: typed error surfaces for the save path so callers in the
+ * editor / viewer can branch without string-matching on messages.
+ *
+ * Semantics:
+ *   - `ArtifactVersionConflictError` — gateway rejected the save because
+ *     another editor has already persisted a newer version. Non-destructive:
+ *     the UI should preserve the dirty buffer and prompt for reload.
+ *   - `ArtifactLockLostError` — the save path rejected with LOCK_EXPIRING
+ *     and the one-shot auto-retry also failed. The client lost its edit lock
+ *     (likely because the server-side TTL expired and another user acquired).
+ */
+export class ArtifactVersionConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ArtifactVersionConflictError";
+  }
+}
+
+export class ArtifactLockLostError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ArtifactLockLostError";
+  }
+}
+
 // ---------------------------------------------------------------------------
-// F063: Typed facade for routes that don't exist in the RPC type yet.
-// When the backend agent wires the gateway routes, these will become real
-// typed endpoints and these casts can be removed.
+// F063 hardening (2026-04-15): the hono RPC AppType chain surfaces every
+// F063 route directly, so the previous `f063Api` escape-hatch facade and
+// `as any` casts have been removed. The type-level guard in
+// `artifacts-rpc-types.test-d.ts` fails `tsc` if a future change collapses
+// this inference again.
 // ---------------------------------------------------------------------------
 
-type F063ArtifactEndpoint = {
-  lock: {
-    $post: (args: { param: { id: string } }) => Promise<Response>;
-    $delete: (args: { param: { id: string } }) => Promise<Response>;
-  };
-  versions: {
-    $get: (args: { param: { id: string } }) => Promise<Response>;
-    ":versionId": {
-      $get: (args: {
-        param: { id: string; versionId: string };
-      }) => Promise<Response>;
-      restore: {
-        $post: (args: {
-          param: { id: string; versionId: string };
-        }) => Promise<Response>;
-      };
-    };
-  };
-};
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const f063Api = api.api.v1.artifacts[":id"] as any as F063ArtifactEndpoint;
-
-// F063: PUT body type extension (saveNonce is a new field added in F063)
+// F063: PUT body type extension. `saveNonce` is a new field added in F063;
+// `baseVersion` is from the F063 hardening patch (optimistic concurrency).
 type ArtifactPutBody = {
   title?: string;
   summary?: string;
@@ -54,6 +60,7 @@ type ArtifactPutBody = {
   metadata?: Record<string, unknown>;
   pinned?: boolean;
   saveNonce?: string;
+  baseVersion?: string;
 };
 
 // ---------------------------------------------------------------------------
@@ -78,6 +85,13 @@ interface ArtifactState {
   // F063: Lock + version state
   editLocks: Record<string, ArtifactEditLock>;
   versions: Record<string, ArtifactVersion[]>;
+  /**
+   * F063 hardening (PR-2): effective `artifactRetentionCap` per artifact,
+   * populated from the versions-list response. The history panel reads this
+   * to show a correct "at cap" footer regardless of the server setting
+   * (default 50, tunable 5–500 via F053 server settings).
+   */
+  retentionCaps: Record<string, number>;
   /** Human label ("Chrome Two") of the last remote editor per artifact, populated from artifact:updated events. Used by the "Updated by X" chip. */
   lastUpdatedBy: Record<string, string>;
 
@@ -134,7 +148,12 @@ interface ArtifactState {
    */
   refreshEditLockTTL: (artifactId: string, ttlSeconds?: number) => void;
 
-  // F063: Save with saveNonce (idempotent, I-004)
+  // F063: Save with saveNonce (idempotent, I-004) and baseVersion (F063
+  // hardening: optimistic concurrency). The store reads `artifact.updatedAt`
+  // from local state as the baseVersion automatically; callers can override
+  // via `opts.baseVersion`. Throws `ArtifactVersionConflictError` on stale
+  // baseVersion and `ArtifactLockLostError` when the one-shot LOCK_EXPIRING
+  // auto-retry also fails.
   saveArtifactEdit: (
     artifactId: string,
     data: {
@@ -144,6 +163,7 @@ interface ArtifactState {
       metadata?: Record<string, unknown>;
     },
     saveNonce?: string,
+    opts?: { baseVersion?: string },
   ) => Promise<Artifact>;
 
   // F063: Version history
@@ -188,6 +208,7 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
   // F063 initial state
   editLocks: {},
   versions: {},
+  retentionCaps: {},
   lastUpdatedBy: {},
 
   // ---------------------------------------------------------------------------
@@ -316,7 +337,7 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
     // We must check response.ok directly because the RPC client shape means
     // apiCall's mock in tests returns the body regardless. On non-OK (including
     // 409 CONFLICT), throw so the UI can surface the appropriate error.
-    const response = await f063Api.lock.$post({
+    const response = await api.api.v1.artifacts[":id"].lock.$post({
       param: { id: artifactId },
     });
     if (!response.ok) {
@@ -340,7 +361,7 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
     // Fire-and-forget semantics: even if the server call fails we clear local state.
     try {
       await apiCall<{ ok: boolean }>(
-        f063Api.lock.$delete({ param: { id: artifactId } }),
+        api.api.v1.artifacts[":id"].lock.$delete({ param: { id: artifactId } }),
         "Failed to release edit lock",
       );
     } finally {
@@ -366,27 +387,92 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
   },
 
   // ---------------------------------------------------------------------------
-  // F063: Save with saveNonce (I-004 idempotency)
+  // F063: Save with saveNonce (I-004 idempotency) and baseVersion (F063
+  // hardening: optimistic concurrency).
   // ---------------------------------------------------------------------------
 
-  saveArtifactEdit: async (artifactId, data, saveNonce) => {
+  saveArtifactEdit: async (artifactId, data, saveNonce, opts) => {
     // Generate a UUID nonce for retry-safety (I-004) unless caller provides one.
+    // The SAME nonce is reused across the optional LOCK_EXPIRING retry so the
+    // server-side dedup index can tell our second attempt isn't a duplicate save.
     const nonce =
       saveNonce ??
       (typeof crypto !== "undefined" && crypto.randomUUID
         ? crypto.randomUUID()
         : `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`);
 
-    const body: ArtifactPutBody = { ...data, saveNonce: nonce };
-    const result = await apiCall<{ ok: boolean; value: Artifact }>(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (api.api.v1.artifacts[":id"].$put as any)({
-        param: { id: artifactId },
-        json: body,
-      }),
-      "Failed to save artifact",
-    );
-    const updated = result.value;
+    // Resolve baseVersion: caller override > cached artifact updatedAt >
+    // undefined (stateless fallback → lock-only enforcement server-side).
+    const cached =
+      get().artifacts.find((a) => a.id === artifactId) ??
+      (get().selectedArtifact?.id === artifactId
+        ? get().selectedArtifact
+        : null);
+    const baseVersion = opts?.baseVersion ?? cached?.updatedAt;
+
+    const body: ArtifactPutBody = {
+      ...data,
+      saveNonce: nonce,
+      ...(baseVersion ? { baseVersion } : {}),
+    };
+
+    // Attempt the save. On LOCK_EXPIRING, refresh the lock once and retry
+    // exactly once — masks the common TTL-edge case where a user has been
+    // sitting on a dirty buffer for ~30+ seconds.
+    const attemptSave = async (): Promise<Artifact> => {
+      const result = await apiCall<{ ok: boolean; value: Artifact }>(
+        api.api.v1.artifacts[":id"].$put({
+          param: { id: artifactId },
+          json: body,
+        }),
+        "Failed to save artifact",
+      );
+      return result.value;
+    };
+
+    let updated: Artifact;
+    try {
+      updated = await attemptSave();
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "LOCK_EXPIRING") {
+        // Refresh the lock via acquire (refresh is idempotent when caller
+        // already holds), then retry the save exactly once.
+        try {
+          await get().acquireEditLock(artifactId);
+        } catch (refreshError) {
+          throw new ArtifactLockLostError(
+            refreshError instanceof Error
+              ? refreshError.message
+              : "Edit lock expired and could not be refreshed",
+          );
+        }
+        try {
+          updated = await attemptSave();
+        } catch (retryError) {
+          if (
+            retryError instanceof ApiError &&
+            (retryError.code === "LOCK_EXPIRING" ||
+              retryError.code === "LOCK_HELD")
+          ) {
+            throw new ArtifactLockLostError(retryError.message);
+          }
+          if (
+            retryError instanceof ApiError &&
+            retryError.code === "VERSION_CONFLICT"
+          ) {
+            throw new ArtifactVersionConflictError(retryError.message);
+          }
+          throw retryError;
+        }
+      } else if (
+        error instanceof ApiError &&
+        error.code === "VERSION_CONFLICT"
+      ) {
+        throw new ArtifactVersionConflictError(error.message);
+      } else {
+        throw error;
+      }
+    }
 
     // Update local cache — WS broadcast will also arrive but we pre-apply it.
     set((state) => ({
@@ -407,13 +493,23 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
   // ---------------------------------------------------------------------------
 
   loadArtifactVersions: async (artifactId) => {
-    const result = await apiCall<{ ok: boolean; value: ArtifactVersion[] }>(
-      f063Api.versions.$get({ param: { id: artifactId } }),
+    // F063 hardening (PR-2): response is now
+    // `{ ok, value: { versions, retentionCap } }`. The retentionCap is the
+    // effective server-side setting so the history panel's "at cap" footer
+    // reflects reality instead of hardcoding 50.
+    const result = await apiCall<{
+      ok: boolean;
+      value: { versions: ArtifactVersion[]; retentionCap: number };
+    }>(
+      api.api.v1.artifacts[":id"].versions.$get({
+        param: { id: artifactId },
+      }),
       "Failed to load artifact versions",
     );
-    const versions = result.value;
+    const { versions, retentionCap } = result.value;
     set((state) => ({
       versions: { ...state.versions, [artifactId]: versions },
+      retentionCaps: { ...state.retentionCaps, [artifactId]: retentionCap },
     }));
     return versions;
   },
@@ -423,7 +519,7 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
       ok: boolean;
       value: ArtifactVersionWithContent;
     }>(
-      f063Api.versions[":versionId"].$get({
+      api.api.v1.artifacts[":id"].versions[":versionId"].$get({
         param: { id: artifactId, versionId },
       }),
       "Failed to load version content",
@@ -433,7 +529,7 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
 
   restoreArtifactVersion: async (artifactId, versionId) => {
     const result = await apiCall<{ ok: boolean; value: Artifact }>(
-      f063Api.versions[":versionId"].restore.$post({
+      api.api.v1.artifacts[":id"].versions[":versionId"].restore.$post({
         param: { id: artifactId, versionId },
       }),
       "Failed to restore artifact version",

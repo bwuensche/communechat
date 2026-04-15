@@ -249,7 +249,8 @@ Feature flags for optional capabilities.
           "enableArtifacts": true,
           "enableEffects": true,
           "enableGenui": true,
-          "enableVoice": false
+          "enableVoice": false,
+          "enableArtifactEditing": false
         }
       }
     }
@@ -257,13 +258,38 @@ Feature flags for optional capabilities.
 }
 ```
 
-| Field             | Type    | Default | Description                                        |
-| ----------------- | ------- | ------- | -------------------------------------------------- |
-| `baseUrl`         | string  | `""`    | Commune server URL (used for artifact render URLs) |
-| `enableArtifacts` | boolean | `true`  | Enable artifact upload tool                        |
-| `enableEffects`   | boolean | `true`  | Enable visual effects tool                         |
-| `enableGenui`     | boolean | `true`  | Use SSE streaming mode (vs REST fallback)          |
-| `enableVoice`     | boolean | `false` | Enable voice channel support (experimental)        |
+| Field                   | Type    | Default | Description                                                                                            |
+| ----------------------- | ------- | ------- | ------------------------------------------------------------------------------------------------------ |
+| `baseUrl`               | string  | `""`    | Commune server URL (used for artifact render URLs)                                                     |
+| `enableArtifacts`       | boolean | `true`  | Enable artifact upload + list tools (`commune_upload_artifact`, `commune_list_artifacts`)              |
+| `enableEffects`         | boolean | `true`  | Enable visual effects tool                                                                             |
+| `enableGenui`           | boolean | `true`  | Use SSE streaming mode (vs REST fallback)                                                              |
+| `enableVoice`           | boolean | `false` | Enable voice channel support (experimental)                                                            |
+| `enableArtifactEditing` | boolean | `false` | **F063 (opt-in)** — register `commune_update_artifact` so bots can edit existing artifacts. See below. |
+
+### Artifact editing (F063, opt-in)
+
+Setting `enableArtifactEditing: true` turns on the F063 artifact editing path. When enabled:
+
+1. The plugin registers a new `commune_update_artifact` agent tool that accepts `artifactId`, `changes`, optional `baseVersion`, and optional `saveNonce`.
+2. The plugin logs a **warning** at startup reminding you that the bot's role must also hold the `EDIT_ARTIFACTS` permission on every target server.
+3. The new tool uses the gateway's F063-hardened save path: optimistic concurrency via `baseVersion`, soft-lock awareness, and typed 409 responses for `VERSION_CONFLICT` / `LOCK_HELD` / `LOCK_EXPIRING`.
+
+**Operator prerequisites**:
+
+| Step | What                                                              | Where                                                     |
+| ---- | ----------------------------------------------------------------- | --------------------------------------------------------- |
+| 1    | Set `enableArtifactEditing: true`                                 | `~/.openclaw/openclaw.json` (or equivalent config file)   |
+| 2    | Grant the bot's role the `EDIT_ARTIFACTS` permission              | Commune admin UI → Roles → (bot's role) → Artifacts group |
+| 3    | Ensure your Commune gateway has the F063 hardening patch deployed | Gateway version check — shipped 2026-04-15                |
+| 4    | Restart the OpenClaw host                                         | `openclaw host restart` or equivalent                     |
+
+**Troubleshooting**:
+
+- **Every save returns `FORBIDDEN`** — step 2 was skipped. The bot's role is missing `EDIT_ARTIFACTS`. Fix in the Commune admin UI under Server Settings → Roles.
+- **Every save returns `VERSION_CONFLICT` even on first attempt** — likely a gateway-side precision mismatch. Confirm the gateway is running a build with the L035 `date_trunc('milliseconds', NOW())` trigger fix (migration 0029 updated 2026-04-15).
+- **Sporadic `LOCK_HELD`** — a human editor is in the Commune web UI editing this artifact. That's working-as-intended; the bot should back off.
+- **`UNSUPPORTED_TYPE`** — the target artifact is `html` or `image`; those types are read-only in F063 Phase A.
 
 ## Full Example
 
@@ -312,7 +338,8 @@ Feature flags for optional capabilities.
           "enableArtifacts": true,
           "enableEffects": true,
           "enableGenui": true,
-          "enableVoice": false
+          "enableVoice": false,
+          "enableArtifactEditing": false
         }
       }
     }

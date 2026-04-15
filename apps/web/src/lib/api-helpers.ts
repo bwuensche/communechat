@@ -7,8 +7,30 @@
 import { getCsrfToken, CSRF_HEADER_NAME, handleIfRateLimited } from "./api";
 
 /**
- * Extract typed JSON from a Hono RPC response. Throws a standardised Error
- * on non-OK responses, parsing the body for a `message` field when available.
+ * Typed error surface for non-OK Hono RPC responses. Callers that need to
+ * branch on a specific gateway error (e.g. F063 `VERSION_CONFLICT` /
+ * `LOCK_EXPIRING` / `LOCK_HELD`) should catch `ApiError` and read `code`;
+ * generic callers that only need a message continue to work via `Error.message`.
+ */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly body: unknown;
+  constructor(
+    message: string,
+    init: { status: number; code: string; body: unknown },
+  ) {
+    super(message);
+    this.name = "ApiError";
+    this.status = init.status;
+    this.code = init.code;
+    this.body = init.body;
+  }
+}
+
+/**
+ * Extract typed JSON from a Hono RPC response. Throws `ApiError` on non-OK
+ * responses, parsing the body for `code` and `message` fields when available.
  */
 export async function apiCall<T>(
   responsePromise: Promise<Response>,
@@ -21,7 +43,11 @@ export async function apiCall<T>(
       body && typeof body === "object" && "message" in body && body.message
         ? String(body.message)
         : fallbackMessage;
-    throw new Error(message);
+    const code =
+      body && typeof body === "object" && "code" in body && body.code
+        ? String(body.code)
+        : "UNKNOWN";
+    throw new ApiError(message, { status: response.status, code, body });
   }
   return (await response.json()) as T;
 }

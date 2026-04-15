@@ -892,6 +892,10 @@ export interface Artifact {
   summary?: string;
   createdAt: string;
   updatedAt: string;
+  /** F063: monotonically-increasing version count (undefined for pre-F063 reads). */
+  versionCount?: number;
+  /** F063: collaboration mode — currently always "solo" for Phase A. */
+  collaborationMode?: "solo" | "live";
 }
 
 export interface ListArtifactsOptions {
@@ -911,6 +915,93 @@ export interface ArtifactSummary {
   channelId: string | null;
   createdAt: string;
 }
+
+// ─── F063: Artifact editing (update/versions/lock) ──────────────────
+
+/**
+ * Structured changes for PUT /artifacts/:id. Every field is optional;
+ * the save path rejects an empty payload server-side. Set `content` to
+ * trigger a new `artifact_versions` row; metadata-only saves do not.
+ */
+export interface UpdateArtifactChanges {
+  title?: string;
+  summary?: string;
+  content?: string;
+  metadata?: Record<string, unknown>;
+  pinned?: boolean;
+}
+
+/**
+ * One row from GET /artifacts/:id/versions — metadata only, no content.
+ */
+export interface ArtifactVersion {
+  id: string;
+  artifactId: string;
+  versionNumber: number;
+  authorId: string;
+  createdAt: string;
+  title?: string;
+  summary?: string;
+  contentBytes?: number;
+}
+
+/**
+ * GET /artifacts/:id/versions/:versionId response — version metadata plus
+ * the full historical content snapshot.
+ */
+export interface ArtifactVersionWithContent extends ArtifactVersion {
+  content: string;
+}
+
+/**
+ * Current soft-lock holder, as returned by POST /artifacts/:id/lock and
+ * observed in `artifact:lock_acquired` WS events.
+ */
+export interface ArtifactEditLock {
+  artifactId: string;
+  editorId: string;
+  acquiredAt: string;
+  /** Milliseconds until the Redis lock key expires. */
+  pttl: number;
+}
+
+/**
+ * WS event payloads — piggyback on the `server:{serverId}:messages` channel.
+ * Discriminated by `type`.
+ */
+export interface ArtifactLockAcquiredEvent {
+  type: "artifact:lock_acquired";
+  artifactId: string;
+  serverId?: string;
+  channelId?: string | null;
+  editorId: string;
+  acquiredAt: string;
+  pttl: number;
+}
+
+export interface ArtifactLockReleasedEvent {
+  type: "artifact:lock_released";
+  artifactId: string;
+  serverId?: string;
+  channelId?: string | null;
+  editorId: string;
+}
+
+export interface ArtifactUpdatedEvent {
+  type: "artifact:updated";
+  artifactId: string;
+  serverId?: string;
+  channelId?: string | null;
+  versionNumber: number;
+  updatedAt: string;
+  editorId: string;
+  contentChanged: boolean;
+}
+
+export type ArtifactEvent =
+  | ArtifactLockAcquiredEvent
+  | ArtifactLockReleasedEvent
+  | ArtifactUpdatedEvent;
 
 export type EffectType =
   | "fireworks"

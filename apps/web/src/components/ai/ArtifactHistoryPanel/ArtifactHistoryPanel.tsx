@@ -58,6 +58,7 @@ export function ArtifactHistoryPanel({
     getArtifactVersionContent,
     restoreArtifactVersion,
     versions,
+    retentionCaps,
   } = useArtifactStore();
 
   const [loading, setLoading] = useState(false);
@@ -134,10 +135,14 @@ export function ArtifactHistoryPanel({
       .finally(() => setLoading(false));
   }, [artifact.id, loadArtifactVersions]);
 
-  // Compute retention cap from versionCount for display (max observed)
-  // The server returns at most the cap's worth of versions; we don't know the cap here
-  // but can show the count vs stored list length.
-  const atCap = cachedVersions.length >= 50;
+  // F063 hardening (PR-2): the effective retention cap is returned by
+  // `GET /artifacts/:id/versions` and cached per-artifact in the store. Falls
+  // back to `undefined` until the first fetch lands — in that case we don't
+  // show the "at cap" footer at all (no false positives). Once loaded, the
+  // footer only appears when the visible version count equals the real cap.
+  const retentionCap: number | undefined = retentionCaps[artifact.id];
+  const atCap =
+    retentionCap !== undefined && cachedVersions.length >= retentionCap;
 
   return (
     <div
@@ -298,11 +303,13 @@ export function ArtifactHistoryPanel({
         </ul>
       )}
 
-      {/* Cap warning footer */}
-      {atCap && (
+      {/* Cap warning footer — shows the REAL server retention cap (F063
+          hardening PR-2), not a hardcoded 50. Only renders once the first
+          versions-list fetch has populated `retentionCaps[artifact.id]`. */}
+      {atCap && retentionCap !== undefined && (
         <div className={styles.capFooter} role="note">
-          {cachedVersions.length} versions retained — oldest are dropped
-          automatically on save.
+          {cachedVersions.length} of {retentionCap} versions retained — oldest
+          are dropped automatically on save.
         </div>
       )}
     </div>
