@@ -26,6 +26,29 @@ import * as schemaCmd from "./commands/schema";
 import * as statusCmd from "./commands/status";
 
 const program = new Command("commune-cli");
+
+// Make commander throw a CommanderError (with the exit code attached) instead
+// of calling `process.exit(1)` directly when it hits a usage error — missing
+// required option, unknown option, bad argument, etc. Without this, commander
+// bypasses `main()`'s catch block and we emit a plain-text stderr message
+// with exit 1, violating I6 (every exit code a command declares in
+// `withMeta({exitCodes})` must be reachable).
+//
+// The `main()` catch block already handles the thrown CommanderError — when
+// `err.exitCode === 0` (help/version short-circuit) it returns cleanly, and
+// any non-zero case falls through to the E_USAGE wrapping branch which
+// writes a proper `{ok: false, error: {...}}` envelope via `writeError` and
+// sets `process.exitCode = 2`.
+program.exitOverride();
+
+// Commander's default error sink writes a plain-text "error: …" line to
+// stderr BEFORE the exitOverride callback runs. That would leave two copies
+// of the same error visible: commander's plain text on stderr plus our JSON
+// envelope from `writeError`. Suppress commander's line — its `.message`
+// field is preserved on the thrown CommanderError and flows into our
+// envelope via `err.message` in the catch block, so no information is lost.
+program.configureOutput({ outputError: () => {} });
+
 program
   .version(CLI_VERSION, "-v, --version", "Print the CLI version")
   .description(
@@ -125,9 +148,13 @@ async function main(): Promise<void> {
       process.exitCode = err.exitCode;
       return;
     }
+    // Strip commander's "error: " prefix from the wrapped message so the
+    // envelope text reads cleanly ("required option '--x' not specified"
+    // rather than "error: required option '--x' not specified").
+    const rawMessage = (err as Error).message || "Invalid usage";
     const wrapped = new CliError({
       code: "E_USAGE",
-      message: (err as Error).message || "Invalid usage",
+      message: rawMessage.replace(/^error:\s*/i, ""),
       cause: err,
     });
     writeError(wrapped);
