@@ -7,8 +7,6 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
     "strict": true,
     "strictNullChecks": true,
     "noUncheckedIndexedAccess": true,

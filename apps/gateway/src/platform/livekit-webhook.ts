@@ -1,6 +1,7 @@
 // LiveKit Webhook Verification
 // Verifies webhook signatures using JWT and SHA-256 body hash
 
+import { timingSafeEqual } from "crypto";
 import { jwtVerify, type JWTPayload } from "jose";
 import type { LiveKitWebhookEvent } from "../modules/voice/webhook-types";
 import { getLogger } from "@commune/utils/logger";
@@ -61,19 +62,12 @@ async function sha256Base64(data: string): Promise<string> {
 }
 
 /**
- * Constant-time string comparison to prevent timing attacks
+ * Constant-time string comparison to prevent timing attacks.
+ * Wraps Node.js/Bun's built-in crypto.timingSafeEqual.
  */
-function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) {
-    return false;
-  }
-
-  let result = 0;
-  for (let i = 0; i < a.length; i++) {
-    result |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-
-  return result === 0;
+function timingSafeEqualStr(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(Buffer.from(a), Buffer.from(b));
 }
 
 /**
@@ -131,7 +125,7 @@ export async function verifyLiveKitWebhook(
     const computedHash = await sha256Base64(body);
 
     // Compare hashes using constant-time comparison
-    if (!timingSafeEqual(livekitPayload.sha256, computedHash)) {
+    if (!timingSafeEqualStr(livekitPayload.sha256, computedHash)) {
       return { ok: false, error: "Body hash mismatch" };
     }
 
