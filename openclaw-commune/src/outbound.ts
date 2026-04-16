@@ -136,7 +136,12 @@ async function performSendText(
 
   if (!response.ok) {
     const errorBody = await response.text();
-    throw httpError("Failed to send message", response.status, errorBody);
+    throw httpError(
+      "Failed to send message",
+      response.status,
+      errorBody,
+      response,
+    );
   }
 
   const result = await response.json();
@@ -181,6 +186,7 @@ export async function sendMedia(
         `Failed to upload file ${file.name}`,
         uploadResponse.status,
         errorBody,
+        uploadResponse,
       );
     }
 
@@ -224,6 +230,7 @@ async function resolveConversation(
       "Failed to resolve DM conversation",
       response.status,
       errorBody,
+      response,
     );
   }
 

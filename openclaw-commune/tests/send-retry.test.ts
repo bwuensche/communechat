@@ -4,7 +4,7 @@ import {
   isRetryable,
   DEFAULT_RETRY_OPTIONS,
 } from "../src/send-retry.js";
-import { HttpStatusError } from "../src/runtime.js";
+import { HttpStatusError, parseRetryAfter, httpError } from "../src/runtime.js";
 
 // ─── isRetryable classification ─────────────────────────────────────
 
@@ -239,6 +239,9 @@ describe("sendWithRetry", () => {
     expect(DEFAULT_RETRY_OPTIONS.maxDelayMs).toBeGreaterThanOrEqual(
       DEFAULT_RETRY_OPTIONS.baseDelayMs,
     );
+    expect(DEFAULT_RETRY_OPTIONS.maxRetryAfterMs).toBeGreaterThanOrEqual(
+      DEFAULT_RETRY_OPTIONS.maxDelayMs,
+    );
   });
 
   it("never re-invokes the operation after a non-retryable failure", async () => {
@@ -253,5 +256,239 @@ describe("sendWithRetry", () => {
       vi.runAllTimersAsync(),
     ]);
     expect(op).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ─── parseRetryAfter — RFC 7231 §7.1.3 ─────────────────────────────
+
+describe("parseRetryAfter", () => {
+  it("parses a non-negative integer as delta seconds", () => {
+    expect(parseRetryAfter("0")).toBe(0);
+    expect(parseRetryAfter("1")).toBe(1000);
+    expect(parseRetryAfter("30")).toBe(30_000);
+    expect(parseRetryAfter("120")).toBe(120_000);
+  });
+
+  it("trims surrounding whitespace", () => {
+    expect(parseRetryAfter("  5  ")).toBe(5000);
+  });
+
+  it("parses an HTTP-date as an absolute instant", () => {
+    const now = Date.parse("Fri, 31 Dec 1999 23:59:58 GMT");
+    // Header says retry at 23:59:59, i.e. 1 second in the future.
+    expect(parseRetryAfter("Fri, 31 Dec 1999 23:59:59 GMT", now)).toBe(1000);
+  });
+
+  it("returns null for a malformed header", () => {
+    expect(parseRetryAfter("not-a-date-or-int")).toBeNull();
+    expect(parseRetryAfter("")).toBeNull();
+    expect(parseRetryAfter("  ")).toBeNull();
+  });
+
+  it("returns null when the header is missing", () => {
+    expect(parseRetryAfter(null)).toBeNull();
+    expect(parseRetryAfter(undefined)).toBeNull();
+  });
+
+  it("returns null for HTTP-dates that are already in the past", () => {
+    const now = Date.parse("Sat, 01 Jan 2000 00:00:00 GMT");
+    expect(parseRetryAfter("Fri, 31 Dec 1999 23:59:00 GMT", now)).toBeNull();
+  });
+});
+
+// ─── httpError — attaches retryAfterMs from Response ───────────────
+
+describe("httpError", () => {
+  it("attaches retryAfterMs for 429 with integer Retry-After", () => {
+    const res = new Response("too many", {
+      status: 429,
+      headers: { "Retry-After": "3" },
+    });
+    const err = httpError("op", 429, "too many", res);
+    expect(err.retryAfterMs).toBe(3000);
+  });
+
+  it("attaches retryAfterMs for 503 with integer Retry-After", () => {
+    const res = new Response("down", {
+      status: 503,
+      headers: { "Retry-After": "5" },
+    });
+    const err = httpError("op", 503, "down", res);
+    expect(err.retryAfterMs).toBe(5000);
+  });
+
+  it("does NOT attach retryAfterMs for 4xx other than 429", () => {
+    const res = new Response("bad", {
+      status: 400,
+      headers: { "Retry-After": "1" },
+    });
+    const err = httpError("op", 400, "bad", res);
+    expect(err.retryAfterMs).toBeUndefined();
+  });
+
+  it("leaves retryAfterMs undefined when header is absent", () => {
+    const res = new Response("too many", { status: 429 });
+    const err = httpError("op", 429, "too many", res);
+    expect(err.retryAfterMs).toBeUndefined();
+  });
+
+  it("leaves retryAfterMs undefined when Response is omitted (legacy callers)", () => {
+    const err = httpError("op", 429, "too many");
+    expect(err.retryAfterMs).toBeUndefined();
+  });
+});
+
+// ─── sendWithRetry — Retry-After honoring ──────────────────────────
+
+describe("sendWithRetry with Retry-After", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  it("honors integer Retry-After larger than backoff (retry-after wins)", async () => {
+    // baseDelayMs=100 → first backoff would be 100ms. Server asks for 1500ms.
+    let calls = 0;
+    const op = vi.fn().mockImplementation(async () => {
+      calls++;
+      if (calls === 1) {
+        const err = new HttpStatusError("op", 429, "slow down", 1500);
+        throw err;
+      }
+      return "done";
+    });
+
+    const promise = sendWithRetry(op, {
+      maxAttempts: 3,
+      baseDelayMs: 100,
+      maxDelayMs: 200,
+    });
+
+    await Promise.resolve();
+    expect(op).toHaveBeenCalledTimes(1);
+
+    // After 100ms (backoff would have fired) — still waiting on retry-after.
+    await vi.advanceTimersByTimeAsync(100);
+    expect(op).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1399);
+    expect(op).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(op).toHaveBeenCalledTimes(2);
+
+    await expect(promise).resolves.toBe("done");
+  });
+
+  it("uses backoff when Retry-After is smaller (backoff wins as floor)", async () => {
+    // baseDelayMs=1000 → first backoff is 1000ms. Server asks for 200ms.
+    // max(backoff, retryAfter) = 1000ms should win.
+    let calls = 0;
+    const op = vi.fn().mockImplementation(async () => {
+      calls++;
+      if (calls === 1) {
+        throw new HttpStatusError("op", 429, "slow", 200);
+      }
+      return "done";
+    });
+
+    const promise = sendWithRetry(op, {
+      maxAttempts: 3,
+      baseDelayMs: 1000,
+      maxDelayMs: 5000,
+    });
+
+    await Promise.resolve();
+    expect(op).toHaveBeenCalledTimes(1);
+
+    // After retry-after alone (200ms) the call must NOT have fired yet.
+    await vi.advanceTimersByTimeAsync(200);
+    expect(op).toHaveBeenCalledTimes(1);
+    // At the full backoff (1000ms) it fires.
+    await vi.advanceTimersByTimeAsync(799);
+    expect(op).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(op).toHaveBeenCalledTimes(2);
+
+    await expect(promise).resolves.toBe("done");
+  });
+
+  it("caps Retry-After at maxRetryAfterMs", async () => {
+    // Server asks for 10 minutes (600_000 ms). Cap at 5000ms.
+    let calls = 0;
+    const op = vi.fn().mockImplementation(async () => {
+      calls++;
+      if (calls === 1) {
+        throw new HttpStatusError("op", 429, "slow", 600_000);
+      }
+      return "done";
+    });
+
+    const promise = sendWithRetry(op, {
+      maxAttempts: 3,
+      baseDelayMs: 100,
+      maxDelayMs: 200,
+      maxRetryAfterMs: 5000,
+    });
+
+    await Promise.resolve();
+    expect(op).toHaveBeenCalledTimes(1);
+
+    // After the cap, retry fires — even though the server asked for longer.
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(op).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(op).toHaveBeenCalledTimes(2);
+
+    await expect(promise).resolves.toBe("done");
+  });
+
+  it("falls back to exponential backoff when retryAfterMs is absent", async () => {
+    // HttpStatusError without retryAfterMs — behaves as before the fix.
+    let calls = 0;
+    const op = vi.fn().mockImplementation(async () => {
+      calls++;
+      if (calls === 1) {
+        throw new HttpStatusError("op", 429, "no hint");
+      }
+      return "done";
+    });
+
+    const promise = sendWithRetry(op, {
+      maxAttempts: 3,
+      baseDelayMs: 250,
+      maxDelayMs: 2000,
+    });
+
+    await Promise.resolve();
+    expect(op).toHaveBeenCalledTimes(1);
+
+    // Exactly the original exponential-backoff value.
+    await vi.advanceTimersByTimeAsync(249);
+    expect(op).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(op).toHaveBeenCalledTimes(2);
+
+    await expect(promise).resolves.toBe("done");
+  });
+
+  it("ignores retryAfterMs on non-HttpStatusError retryable failures", async () => {
+    // A TypeError (network failure) carries no retryAfterMs. Must use
+    // plain exponential backoff.
+    let calls = 0;
+    const op = vi.fn().mockImplementation(async () => {
+      calls++;
+      if (calls === 1) throw new TypeError("fetch failed");
+      return "done";
+    });
+
+    const promise = sendWithRetry(op, {
+      maxAttempts: 3,
+      baseDelayMs: 50,
+      maxDelayMs: 100,
+    });
+
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(op).toHaveBeenCalledTimes(2);
+
+    await expect(promise).resolves.toBe("done");
   });
 });

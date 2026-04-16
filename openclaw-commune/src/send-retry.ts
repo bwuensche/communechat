@@ -27,12 +27,18 @@ export interface RetryOptions {
   baseDelayMs: number;
   /** Upper bound on any single delay, to avoid runaway backoff. Default: 2000. */
   maxDelayMs: number;
+  /**
+   * Upper bound on a `Retry-After` wait. Separate from `maxDelayMs` because
+   * the server may legitimately ask us to wait tens of seconds — longer than
+   * our own backoff cap — and obeying that is the polite thing to do. Default: 30000. */
+  maxRetryAfterMs: number;
 }
 
 export const DEFAULT_RETRY_OPTIONS: RetryOptions = {
   maxAttempts: 3,
   baseDelayMs: 200,
   maxDelayMs: 2000,
+  maxRetryAfterMs: 30_000,
 };
 
 /**
@@ -108,10 +114,23 @@ export async function sendWithRetry<T>(
         throw error;
       }
       // Exponential backoff: base * 2^(attempt-1), capped at maxDelayMs.
-      const delay = Math.min(
+      const backoff = Math.min(
         opts.baseDelayMs * Math.pow(2, attempt - 1),
         opts.maxDelayMs,
       );
+      // If the error carries a `Retry-After` value (429 / 503), use it as a
+      // FLOOR — when the server is flapping we don't want to undercut our
+      // own backoff, but we also must not retry faster than the server
+      // asked. Cap the server's ask at `maxRetryAfterMs` so a misbehaving
+      // upstream can't force us to sleep for minutes.
+      let delay = backoff;
+      if (error instanceof HttpStatusError && error.retryAfterMs != null) {
+        const cappedRetryAfter = Math.min(
+          error.retryAfterMs,
+          opts.maxRetryAfterMs,
+        );
+        delay = Math.max(backoff, cappedRetryAfter);
+      }
       await new Promise<void>((resolve) => setTimeout(resolve, delay));
     }
   }

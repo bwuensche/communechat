@@ -4,6 +4,7 @@
 import type { CommuneRuntime } from "./runtime.js";
 import type { InboundMessage } from "./types/plugin-sdk.js";
 import { getAccountConfig } from "./config.js";
+import { parseRetryAfter } from "./runtime.js";
 import { normalizeWsEvent, tryNormalizeArtifactEvent } from "./inbound.js";
 import { dispatchArtifactEvent } from "./artifact-events.js";
 
@@ -11,11 +12,21 @@ const MAX_RETRIES = 10;
 const BASE_DELAY_MS = 1000;
 const MAX_DELAY_MS = 30_000;
 const AUTH_FAILURE_CODE = 4001;
+/** Close codes the plugin recognizes as "clean" — not logged at warn level. */
+const CLEAN_CLOSE_CODES = new Set<number>([1000, 1001]);
 
 // Reconnect backfill safety bounds (F061 Theme A)
 const BACKFILL_MAX_MESSAGES_PER_CHANNEL = 500;
 const BACKFILL_MAX_GAP_MS = 60 * 60 * 1000; // 1 hour
 const BACKFILL_PAGE_LIMIT = 100;
+// 429/503-aware retry bounds for a single backfill page fetch. Kept small so
+// a persistently-throttled channel cannot stall the overall backfill; the
+// 500-message / 1-hour outer caps still apply across the whole channel.
+const BACKFILL_MAX_RETRIES_PER_PAGE = 3;
+const BACKFILL_MAX_RETRY_AFTER_MS = 30_000;
+// Minimum sleep between throttled retries. Guards against a server returning
+// `Retry-After: 0` and causing the retry budget to be burned in a tight loop.
+const BACKFILL_MIN_RETRY_WAIT_MS = 50;
 
 interface AccountState {
   retries: number;
@@ -219,11 +230,29 @@ async function connect(
   });
 
   ws.addEventListener("close", (event) => {
-    log.warn("WebSocket closed", {
-      accountId,
-      code: event.code,
-      reason: event.reason,
-    });
+    // WS-001: the gateway enforces single-connection-per-user, but the
+    // displacement path in apps/gateway/src/ws/connection-manager.ts calls
+    // removeConnection() WITHOUT invoking ws.close(), so a displaced plugin
+    // socket receives no deterministic close code — just an eventual
+    // transport error. There is no signal here to branch on, so we do not
+    // special-case displacement; normal reconnect backoff covers the case.
+    // If the gateway later starts sending an explicit code on displacement,
+    // add a branch here mirroring AUTH_FAILURE_CODE (but with a longer
+    // backoff floor to prevent flap).
+    const isClean = CLEAN_CLOSE_CODES.has(event.code);
+    if (isClean) {
+      log.info("WebSocket closed cleanly", {
+        accountId,
+        code: event.code,
+        reason: event.reason,
+      });
+    } else {
+      log.warn("WebSocket closed", {
+        accountId,
+        code: event.code,
+        reason: event.reason,
+      });
+    }
     runtime.ws.delete(accountId);
 
     // Auth failure: do not reconnect
@@ -331,20 +360,28 @@ async function backfillChannel(
         channelId,
       )}/messages?after=${encodeURIComponent(cursor)}&limit=${limit}`;
 
-      const response = await runtime.http.fetch(accountId, path, {
-        method: "GET",
-      });
+      // F064 hardening: the gateway now rate-limits GET /messages. On 429
+      // (or 503) respect `Retry-After` and retry up to a small cap before
+      // giving up. Any other non-ok response — or too many 429s in a row —
+      // bails out of this channel's backfill without propagating to peers.
+      const fetchResult = await fetchPageWith429Retry(
+        runtime,
+        accountId,
+        channelId,
+        path,
+      );
 
-      if (!response.ok) {
-        const body = await safeReadText(response);
+      if (fetchResult.kind === "abort") {
         log.warn("Reconnect backfill fetch failed", {
           accountId,
           channelId,
-          status: response.status,
-          body: body.slice(0, 200),
+          status: fetchResult.status,
+          body: fetchResult.body.slice(0, 200),
         });
         return;
       }
+
+      const response = fetchResult.response;
 
       const data = (await response.json()) as {
         messages?: Array<Record<string, unknown>>;
@@ -409,6 +446,81 @@ async function backfillChannel(
       error: String(err),
     });
   }
+}
+
+/**
+ * Result of a single backfill-page fetch attempt sequence. `kind === "ok"`
+ * gives the caller a usable Response; `kind === "abort"` means the channel's
+ * backfill should be skipped (non-retryable error, or retry budget exhausted).
+ */
+type BackfillFetchResult =
+  | { kind: "ok"; response: Response }
+  | { kind: "abort"; status: number; body: string };
+
+/**
+ * Fetch a single backfill page, honoring `Retry-After` on 429 / 503 up to
+ * `BACKFILL_MAX_RETRIES_PER_PAGE` times. Any other non-ok status, or too
+ * many 429s in a row, returns `{ kind: "abort" }` so the caller can log
+ * and skip the channel without propagating to peers (F061 isolation).
+ */
+async function fetchPageWith429Retry(
+  runtime: CommuneRuntime,
+  accountId: string,
+  channelId: string,
+  path: string,
+): Promise<BackfillFetchResult> {
+  const log = runtime.api.logger;
+
+  for (let attempt = 0; attempt <= BACKFILL_MAX_RETRIES_PER_PAGE; attempt++) {
+    const response = await runtime.http.fetch(accountId, path, {
+      method: "GET",
+    });
+
+    if (response.ok) {
+      return { kind: "ok", response };
+    }
+
+    const isThrottled = response.status === 429 || response.status === 503;
+    if (!isThrottled) {
+      const body = await safeReadText(response);
+      return { kind: "abort", status: response.status, body };
+    }
+
+    // Last attempt already burned — give up.
+    if (attempt >= BACKFILL_MAX_RETRIES_PER_PAGE) {
+      const body = await safeReadText(response);
+      log.warn("Reconnect backfill throttled past retry cap", {
+        accountId,
+        channelId,
+        status: response.status,
+        attempts: attempt + 1,
+      });
+      return { kind: "abort", status: response.status, body };
+    }
+
+    const retryAfterMs = parseRetryAfter(response.headers.get("retry-after"));
+    // Discard the body to free the underlying stream before we sleep.
+    await safeReadText(response);
+    const waitMs = Math.max(
+      BACKFILL_MIN_RETRY_WAIT_MS,
+      retryAfterMs != null
+        ? Math.min(retryAfterMs, BACKFILL_MAX_RETRY_AFTER_MS)
+        : BASE_DELAY_MS * Math.pow(2, attempt),
+    );
+
+    log.info("Reconnect backfill throttled, waiting before retry", {
+      accountId,
+      channelId,
+      status: response.status,
+      waitMs,
+      attempt: attempt + 1,
+    });
+
+    await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
+  }
+
+  // Unreachable — loop body always returns when attempt === max.
+  return { kind: "abort", status: 0, body: "" };
 }
 
 async function safeReadText(response: Response): Promise<string> {

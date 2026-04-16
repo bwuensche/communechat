@@ -165,17 +165,61 @@ export async function safeFetch(
 }
 
 /**
+ * Parse an RFC 7231 §7.1.3 `Retry-After` header value into milliseconds.
+ * The header is either a non-negative integer (delta seconds) or an
+ * HTTP-date. Returns `null` if the value is absent, malformed, or non-positive.
+ *
+ * `nowMs` is injected for testability; defaults to `Date.now()`.
+ */
+export function parseRetryAfter(
+  raw: string | null | undefined,
+  nowMs: number = Date.now(),
+): number | null {
+  if (raw == null) return null;
+  const trimmed = String(raw).trim();
+  if (trimmed.length === 0) return null;
+
+  // Integer form — delta seconds.
+  if (/^\d+$/.test(trimmed)) {
+    const secs = Number(trimmed);
+    if (!Number.isFinite(secs) || secs < 0) return null;
+    return Math.floor(secs * 1000);
+  }
+
+  // HTTP-date form — Date.parse handles RFC 1123/850/asctime on modern runtimes.
+  const ts = Date.parse(trimmed);
+  if (!Number.isFinite(ts)) return null;
+  const delta = ts - nowMs;
+  if (delta <= 0) return null;
+  return delta;
+}
+
+/**
  * Error class for HTTP failures. Exposes the numeric `status` so callers —
  * notably the outbound retry logic — can classify errors as retryable
  * (5xx, 429) vs non-retryable (4xx). Strips Bearer tokens and client_secret
  * values from the response body before building the message. Body is
  * truncated to 200 characters.
+ *
+ * For 429 / 503, `retryAfterMs` is populated from the response's
+ * `Retry-After` header if present and parseable. `sendWithRetry` uses this
+ * as a FLOOR on the next wait duration (see `send-retry.ts`).
  */
 export class HttpStatusError extends Error {
   override readonly name = "HttpStatusError";
   readonly status: number;
+  /**
+   * Milliseconds until the caller may retry, parsed from `Retry-After`.
+   * `undefined` when the header was absent or unparseable.
+   */
+  readonly retryAfterMs?: number;
 
-  constructor(operation: string, status: number, body: string) {
+  constructor(
+    operation: string,
+    status: number,
+    body: string,
+    retryAfterMs?: number,
+  ) {
     const safeBody = body
       .replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]")
       .replace(/client_secret=[^&\s"']*/gi, "client_secret=[REDACTED]");
@@ -183,6 +227,7 @@ export class HttpStatusError extends Error {
       safeBody.length > 200 ? safeBody.slice(0, 200) + "..." : safeBody;
     super(`${operation}: HTTP ${status} — ${truncated}`);
     this.status = status;
+    if (retryAfterMs != null) this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -191,13 +236,23 @@ export class HttpStatusError extends Error {
  * returns an HttpStatusError. Callers treat the return value as an `Error`
  * today; code that needs retry classification can `instanceof HttpStatusError`
  * to read `.status`.
+ *
+ * If `response` is provided, its `Retry-After` header is parsed and attached
+ * to the error so `sendWithRetry` can honor it. Callers who do not have
+ * access to the Response (e.g., synthesized errors) may omit it.
  */
 export function httpError(
   operation: string,
   status: number,
   body: string,
+  response?: Response,
 ): HttpStatusError {
-  return new HttpStatusError(operation, status, body);
+  let retryAfterMs: number | undefined;
+  if (response && (status === 429 || status === 503)) {
+    const parsed = parseRetryAfter(response.headers.get("retry-after"));
+    if (parsed != null) retryAfterMs = parsed;
+  }
+  return new HttpStatusError(operation, status, body, retryAfterMs);
 }
 
 const FETCH_TIMEOUT_MS = 30_000;

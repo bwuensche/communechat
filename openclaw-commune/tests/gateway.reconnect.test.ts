@@ -356,4 +356,259 @@ describe("gateway reconnect backfill", () => {
       ),
     ).toBe(true);
   });
+
+  it("retries after a 429 with Retry-After and delivers messages on success", async () => {
+    vi.useFakeTimers();
+    try {
+      const api = mockApi();
+
+      let call = 0;
+      const fetchImpl = vi.fn(async () => {
+        call++;
+        if (call === 1) {
+          return new Response("slow", {
+            status: 429,
+            headers: { "Retry-After": "1" },
+          });
+        }
+        return jsonResponse({
+          messages: [
+            makeRawMessage("msg-2", "chan-1", "hello"),
+            makeRawMessage("msg-3", "chan-1", "world"),
+          ],
+          hasMore: false,
+        });
+      });
+
+      const { runtime, fetchCalls } = makeFakeRuntime(api, fetchImpl);
+      const state = getAccountState("default");
+      state.lastSeenByChannel.set("chan-1", {
+        id: "msg-1",
+        seenAt: Date.now(),
+      });
+
+      const received: InboundMessage[] = [];
+      const promise = performReconnectBackfill(runtime, "default", (m) =>
+        received.push(m),
+      );
+
+      // After one macrotask, the first fetch has fired.
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(fetchCalls).toHaveLength(1);
+
+      // Advance past the 1s retry-after — second fetch should fire.
+      await vi.advanceTimersByTimeAsync(1000);
+      await promise;
+
+      expect(fetchCalls).toHaveLength(2);
+      expect(received.map((m) => m.id)).toEqual(["msg-2", "msg-3"]);
+
+      const infoCalls = (api.logger.info as unknown as ReturnType<typeof vi.fn>)
+        .mock.calls;
+      expect(
+        infoCalls.some((c) =>
+          String(c[0]).includes("Reconnect backfill throttled"),
+        ),
+      ).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("enforces a minimum floor so Retry-After: 0 does not trigger instant retry", async () => {
+    vi.useFakeTimers();
+    try {
+      const api = mockApi();
+
+      let call = 0;
+      const fetchImpl = vi.fn(async () => {
+        call++;
+        if (call === 1) {
+          return new Response("slow", {
+            status: 429,
+            headers: { "Retry-After": "0" },
+          });
+        }
+        return jsonResponse({
+          messages: [makeRawMessage("msg-2", "chan-1", "hello")],
+          hasMore: false,
+        });
+      });
+
+      const { runtime, fetchCalls } = makeFakeRuntime(api, fetchImpl);
+      const state = getAccountState("default");
+      state.lastSeenByChannel.set("chan-1", {
+        id: "msg-1",
+        seenAt: Date.now(),
+      });
+
+      const received: InboundMessage[] = [];
+      const promise = performReconnectBackfill(runtime, "default", (m) =>
+        received.push(m),
+      );
+
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(fetchCalls).toHaveLength(1);
+
+      // Below the 50ms floor — second fetch must NOT have fired yet.
+      await vi.advanceTimersByTimeAsync(40);
+      expect(fetchCalls).toHaveLength(1);
+
+      // Past the floor — second fetch fires and backfill completes.
+      await vi.advanceTimersByTimeAsync(20);
+      await promise;
+
+      expect(fetchCalls).toHaveLength(2);
+      expect(received.map((m) => m.id)).toEqual(["msg-2"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("falls back to exponential wait when 429 has no Retry-After header", async () => {
+    vi.useFakeTimers();
+    try {
+      const api = mockApi();
+
+      let call = 0;
+      const fetchImpl = vi.fn(async () => {
+        call++;
+        if (call === 1) {
+          return new Response("slow", { status: 429 });
+        }
+        return jsonResponse({
+          messages: [makeRawMessage("msg-2", "chan-1", "x")],
+          hasMore: false,
+        });
+      });
+
+      const { runtime, fetchCalls } = makeFakeRuntime(api, fetchImpl);
+      const state = getAccountState("default");
+      state.lastSeenByChannel.set("chan-1", {
+        id: "msg-1",
+        seenAt: Date.now(),
+      });
+
+      const received: InboundMessage[] = [];
+      const promise = performReconnectBackfill(runtime, "default", (m) =>
+        received.push(m),
+      );
+
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(fetchCalls).toHaveLength(1);
+
+      // Gateway BASE_DELAY_MS is 1000ms. After the fallback wait, retry fires.
+      await vi.advanceTimersByTimeAsync(1000);
+      await promise;
+
+      expect(fetchCalls).toHaveLength(2);
+      expect(received).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gives up after the 429 retry cap and logs a warning without propagating", async () => {
+    vi.useFakeTimers();
+    try {
+      const api = mockApi();
+
+      const fetchImpl = vi.fn(async () => {
+        return new Response("slow", {
+          status: 429,
+          headers: { "Retry-After": "1" },
+        });
+      });
+
+      const { runtime, fetchCalls } = makeFakeRuntime(api, fetchImpl);
+      const state = getAccountState("default");
+      state.lastSeenByChannel.set("chan-1", {
+        id: "msg-1",
+        seenAt: Date.now(),
+      });
+
+      const received: InboundMessage[] = [];
+      const promise = performReconnectBackfill(runtime, "default", (m) =>
+        received.push(m),
+      );
+
+      // Drain through 4 attempts (initial + 3 retries) — each separated by 1s.
+      await vi.runAllTimersAsync();
+      await promise; // must NOT throw — per-channel isolation.
+
+      // One initial + BACKFILL_MAX_RETRIES_PER_PAGE (3) retries = 4 total.
+      expect(fetchCalls).toHaveLength(4);
+      expect(received).toHaveLength(0);
+
+      const warnings = (api.logger.warn as unknown as ReturnType<typeof vi.fn>)
+        .mock.calls;
+      expect(
+        warnings.some((c) =>
+          String(c[0]).includes("Reconnect backfill throttled past retry cap"),
+        ),
+      ).toBe(true);
+      expect(
+        warnings.some((c) =>
+          String(c[0]).includes("Reconnect backfill fetch failed"),
+        ),
+      ).toBe(true);
+
+      // Cursor untouched because nothing was applied.
+      expect(state.lastSeenByChannel.get("chan-1")?.id).toBe("msg-1");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("treats 503 like 429 and honors Retry-After", async () => {
+    vi.useFakeTimers();
+    try {
+      const api = mockApi();
+
+      let call = 0;
+      const fetchImpl = vi.fn(async () => {
+        call++;
+        if (call === 1) {
+          return new Response("maintenance", {
+            status: 503,
+            headers: { "Retry-After": "2" },
+          });
+        }
+        return jsonResponse({
+          messages: [makeRawMessage("msg-2", "chan-1", "x")],
+          hasMore: false,
+        });
+      });
+
+      const { runtime, fetchCalls } = makeFakeRuntime(api, fetchImpl);
+      const state = getAccountState("default");
+      state.lastSeenByChannel.set("chan-1", {
+        id: "msg-1",
+        seenAt: Date.now(),
+      });
+
+      const received: InboundMessage[] = [];
+      const promise = performReconnectBackfill(runtime, "default", (m) =>
+        received.push(m),
+      );
+
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(fetchCalls).toHaveLength(1);
+
+      // Before the 2s retry-after expires — no second fetch.
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(fetchCalls).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1);
+      await promise;
+
+      expect(fetchCalls).toHaveLength(2);
+      expect(received).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
