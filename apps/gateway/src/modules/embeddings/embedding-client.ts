@@ -49,7 +49,9 @@ async function fetchEmbed(
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error));
       if (attempt < MAX_RETRIES) {
-        await new Promise((r) => setTimeout(r, 100 * (attempt + 1)));
+        await new Promise((r) => {
+          setTimeout(r, 100 * (attempt + 1));
+        });
       }
     } finally {
       clearTimeout(timeout);

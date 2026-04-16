@@ -70,6 +70,28 @@ export default tseslint.config(
       "no-console": "error",
     },
   },
+  // Security hardening — prevent code injection patterns in backend
+  {
+    files: [
+      "apps/gateway/src/**/*.ts",
+      "apps/admin-gateway/src/**/*.ts",
+      "packages/*/src/**/*.ts",
+    ],
+    ignores: [
+      "**/__tests__/**",
+      "**/__integration__/**",
+      "**/*.test.ts",
+      "**/*.test.tsx",
+    ],
+    rules: {
+      "no-eval": "error",
+      "no-implied-eval": "error",
+      "no-new-func": "error",
+      "prefer-promise-reject-errors": "error",
+      "no-promise-executor-return": "error",
+      "no-template-curly-in-string": "warn",
+    },
+  },
   // Test files: allow `any` for mock casts (e.g., `(db.query.foo as any).mockResolvedValue(...)`)
   // Vitest mocks require escaping through `any` because vi.fn() returns
   // `Mock<...>` which is not assignable to the mocked module's type.

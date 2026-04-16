@@ -69,7 +69,9 @@ export async function startEmbeddingWorker(): Promise<void> {
     } catch (error) {
       log.error("Error in processing loop", { error });
       // Back off on error
-      await new Promise((r) => setTimeout(r, 2000));
+      await new Promise((r) => {
+        setTimeout(r, 2000);
+      });
     }
   }
 }

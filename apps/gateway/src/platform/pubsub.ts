@@ -854,7 +854,9 @@ export async function publishWithRetry<T>(
           error:
             lastError instanceof Error ? lastError.message : String(lastError),
         });
-        await new Promise((resolve) => setTimeout(resolve, delay));
+        await new Promise((resolve) => {
+          setTimeout(resolve, delay);
+        });
       }
     }
   }
