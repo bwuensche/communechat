@@ -1,0 +1,162 @@
+name: commune-cli Release
+
+on:
+  push:
+    tags:
+      - 'commune-cli-v*'
+    branches:
+      - main
+    paths:
+      - 'tools/commune-cli/**'
+      - 'apps/gateway/src/meta/**'
+      - 'apps/gateway/src/modules/meta/**'
+      - '.github/workflows/commune-cli-release.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: commune-cli-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Fetch the gateway's live routeHash so the CLI binaries embed a value
+  # that matches the gateway they will talk to. See Phase 4.1 in
+  # tools/commune-cli/ROADMAP.md and tools/commune-cli/DESIGN.md.
+  route-hash:
+    name: Compute gateway route hash
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: commune
+          POSTGRES_PASSWORD: commune
+          POSTGRES_DB: commune_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    outputs:
+      route_hash: ${{ steps.extract.outputs.route_hash }}
+      commune_version: ${{ steps.extract.outputs.commune_version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Push schema to gateway DB
+        run: pnpm db:push
+        env:
+          DATABASE_URL: postgresql://commune:commune@127.0.0.1:5433/commune_test
+      - name: Start gateway and fetch /meta/version
+        id: extract
+        run: |
+          bun run apps/gateway/src/index.ts &
+          gateway_pid=$!
+          trap "kill $gateway_pid 2>/dev/null || true" EXIT
+          for i in $(seq 1 20); do
+            if curl -sf http://localhost:3333/api/v1/meta/version > /tmp/meta.json; then
+              break
+            fi
+            echo "Waiting for gateway... attempt $i/20"
+            sleep 2
+          done
+          if [ ! -s /tmp/meta.json ]; then
+            echo "Gateway never responded on /api/v1/meta/version"
+            exit 1
+          fi
+          cat /tmp/meta.json
+          hash="$(jq -r .routeHash /tmp/meta.json)"
+          version="$(jq -r .commune /tmp/meta.json)"
+          if [ -z "$hash" ] || [ "$hash" = "null" ] || [ "$hash" = "uninitialized" ]; then
+            echo "Unexpected routeHash: $hash"
+            exit 1
+          fi
+          echo "route_hash=$hash" >> "$GITHUB_OUTPUT"
+          echo "commune_version=$version" >> "$GITHUB_OUTPUT"
+        env:
+          DATABASE_URL: postgresql://commune:commune@127.0.0.1:5433/commune_test
+          REDIS_URL: redis://127.0.0.1:6379
+          JWT_SECRET: test-jwt-secret-for-release-workflow
+          EMAIL_ENABLED: 'false'
+          ALLOWED_ORIGINS: http://localhost:3000
+          PORT: '3333'
+
+  # Cross-compile a single binary for each supported target. The embedded
+  # BUILD_ROUTE_HASH must match the gateway's hash (above) or the binary
+  # will refuse to run against the current gateway.
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    needs: route-hash
+    strategy:
+      matrix:
+        target:
+          - bun-darwin-arm64
+          - bun-darwin-x64
+          - bun-linux-x64
+          - bun-linux-arm64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Compile standalone binary
+        run: |
+          set -eu
+          out="commune-cli-${ASSET_SUFFIX}"
+          bun build --compile \
+            --target=${{ matrix.target }} \
+            --define BUILD_ROUTE_HASH='"${{ needs.route-hash.outputs.route_hash }}"' \
+            --define BUILD_COMMIT='"'"${GITHUB_SHA}"'"' \
+            tools/commune-cli/src/cli.ts \
+            --outfile "$out"
+          chmod +x "$out"
+          sha256sum "$out" > "$out.sha256"
+          ls -lh "$out"
+        env:
+          ASSET_SUFFIX: ${{ matrix.target == 'bun-darwin-arm64' && 'darwin-arm64' || matrix.target == 'bun-darwin-x64' && 'darwin-x64' || matrix.target == 'bun-linux-x64' && 'linux-x64' || 'linux-arm64' }}
+      - name: Smoke test (linux-x64 only, matches runner arch)
+        if: matrix.target == 'bun-linux-x64'
+        run: |
+          set -eu
+          ./commune-cli-linux-x64 --version
+          ./commune-cli-linux-x64 schema --json | jq '.data.commands | length'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: commune-cli-${{ matrix.target == 'bun-darwin-arm64' && 'darwin-arm64' || matrix.target == 'bun-darwin-x64' && 'darwin-x64' || matrix.target == 'bun-linux-x64' && 'linux-x64' || 'linux-arm64' }}
+          path: |
+            commune-cli-*
+            !commune-cli-*/
+
+  # Publish to the GitHub Release when a tag was pushed.
+  release:
+    name: Upload to GitHub Release
+    runs-on: ubuntu-latest
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/commune-cli-v')
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Flatten artifact dirs
+        run: |
+          mkdir -p release
+          find artifacts -type f \( -name 'commune-cli-*' -o -name '*.sha256' \) -exec cp {} release/ \;
+          ls -lh release
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          gh release upload "$tag" release/* --clobber

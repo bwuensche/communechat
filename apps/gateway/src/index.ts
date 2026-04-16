@@ -47,7 +47,7 @@ import { livekitWebhookRoutes } from "./modules/voice/webhook-routes";
 import { webhookManagementRoutes } from "./modules/webhooks/routes"; // F057: Inbound Webhooks
 import { webhookIngestRoutes } from "./modules/webhooks/ingest-routes"; // F057: Webhook ingest
 import { devRoutes } from "./modules/dev/routes"; // Phase 0 commune-cli: env-gated bootstrap endpoint
-import { createMetaRoutes } from "./modules/meta/routes";
+import { metaRoutes, setRouteHash } from "./modules/meta/routes";
 import { computeRouteHash } from "./meta/route-hash";
 import { resolveDevBootstrapSecret } from "./platform/dev-secret";
 import { cleanupOldDeliveries } from "./modules/webhooks/ingest-service"; // F057: Delivery cleanup
@@ -238,6 +238,10 @@ const app = new Hono()
   // DEV_BOOTSTRAP_TOKEN is unset, preserving the "invisible in production"
   // property. Still CSRF-exempt via apps/gateway/src/platform/csrf.ts.
   .route("/api/v1/dev", devRoutes)
+  // Route-drift handshake endpoint (Phase 4.1). Mounted here for the same
+  // reason as /api/v1/dev — the /api/v1 catch-alls below would otherwise
+  // intercept /api/v1/meta/version. The hash ref is populated post-chain.
+  .route("/api/v1/meta", metaRoutes)
   // Channel routes (mounted at root to support mixed paths)
   .route("/api/v1", channelRoutes)
   // Message routes (mounted at root to support mixed paths)
@@ -289,11 +293,10 @@ const app = new Hono()
   // Webhook ingest routes (F057) - Public endpoint for external services
   .route("/api/v1/webhooks", webhookIngestRoutes);
 
-// Route-drift handshake endpoint. The hash is computed from the current
-// app.routes set and captured in the handler closure; compiled commune-cli
-// binaries refuse to talk to a gateway whose hash does not match their
-// embedded BUILD_ROUTE_HASH. See apps/gateway/src/meta/route-hash.ts.
-app.route("/api/v1/meta", createMetaRoutes(computeRouteHash(app)));
+// Compute the route hash from the fully-built app.routes registry and
+// feed it to the meta module so `/api/v1/meta/version` serves the real
+// value. See apps/gateway/src/meta/route-hash.ts for the drift story.
+setRouteHash(computeRouteHash(app));
 
 // Export the app type for hono/client RPC (type-only, never bundled into frontend)
 export type AppType = typeof app;

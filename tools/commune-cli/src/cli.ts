@@ -80,6 +80,14 @@ program
     "--dev-token <token>",
     "DEV_BOOTSTRAP_TOKEN (overrides COMMUNE_DEV_BOOTSTRAP_TOKEN). WARNING: token is visible in `ps aux` — prefer the env var for anything beyond one-off local debugging.",
   )
+  .option(
+    "--profile-dir <dir>",
+    "Profile directory (overrides COMMUNE_CLI_PROFILE_DIR and auto-detection). Useful on CI workers or standalone-binary hosts.",
+  )
+  .option(
+    "--allow-version-drift",
+    "Bypass the gateway route-hash handshake (exit code 10). Standalone binaries only; dev (tsx) runs don't perform the check.",
+  )
   .addHelpText(
     "after",
     `
@@ -94,15 +102,18 @@ Exit codes:
   7  rate limited (HTTP 429)
   8  network / transport failure
   9  server error (HTTP 5xx)
+  10 gateway route-hash mismatch (standalone binary)
 
 Environment:
-  COMMUNE_API_URL            Default API URL (default: http://localhost:3000)
-  COMMUNE_ADMIN_URL          Admin gateway URL (default: http://localhost:3005)
-  COMMUNE_ADMIN_API_KEY      Admin API key for \`admin\` commands
-  COMMUNE_TOKEN              Default bearer token
+  COMMUNE_API_URL             Default API URL (default: http://localhost:3000)
+  COMMUNE_ADMIN_URL           Admin gateway URL (default: http://localhost:3005)
+  COMMUNE_ADMIN_API_KEY       Admin API key for \`admin\` commands
+  COMMUNE_TOKEN               Default bearer token
   COMMUNE_DEV_BOOTSTRAP_TOKEN Dev bootstrap token for \`dev bootstrap\` and \`user create\`
-  COMMUNE_SERVER_ID          Default --server-id (below env; profile defaults below that)
-  COMMUNE_CHANNEL_ID         Default --channel-id (below env; profile defaults below that)
+  COMMUNE_SERVER_ID           Default --server-id (below env; profile defaults below that)
+  COMMUNE_CHANNEL_ID          Default --channel-id (below env; profile defaults below that)
+  COMMUNE_CLI_PROFILE_DIR     Override profile directory (below --profile-dir flag)
+  COMMUNE_ALLOW_VERSION_DRIFT Set to 1 to bypass the route-hash handshake (standalone only)
 
 Machine-readable catalog:
   commune-cli schema --json   # full command reference for agents

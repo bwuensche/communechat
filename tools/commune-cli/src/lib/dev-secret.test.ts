@@ -5,10 +5,13 @@ import { promises as fs } from "fs";
 import path from "path";
 
 import { readDevSecretFile } from "./dev-secret";
-import { createTempProfileLocation, type ProfileLocation } from "./profile";
+import {
+  createTempProfileLocation,
+  type MonorepoProfileLocation,
+} from "./profile";
 
 describe("readDevSecretFile", () => {
-  let loc: ProfileLocation;
+  let loc: MonorepoProfileLocation;
 
   beforeEach(async () => {
     loc = await createTempProfileLocation("commune-cli-dev-secret-");

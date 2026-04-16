@@ -1205,15 +1205,16 @@
     },
     {
       "name": "doctor",
-      "summary": "Run diagnostic checks: profile, token, gateway, auth, dev-token, gitignore, defaults",
-      "description": "Run diagnostic checks: profile, token, gateway, auth, dev-token, gitignore, defaults",
+      "summary": "Run diagnostic checks: profile-dir, profile, token, gateway, auth, dev-token, gitignore, defaults",
+      "description": "Run diagnostic checks: profile-dir, profile, token, gateway, auth, dev-token, gitignore, defaults",
       "args": [],
       "options": [],
       "exitCodes": [0, 1],
       "examples": [
         "commune-cli doctor",
         "commune-cli doctor --json",
-        "commune-cli doctor --url http://staging.example.com:3000"
+        "commune-cli doctor --url http://staging.example.com:3000",
+        "commune-cli doctor --profile-dir /tmp/commune-cli"
       ]
     },
     {

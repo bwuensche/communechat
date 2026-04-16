@@ -14,7 +14,6 @@ import { CliError } from "../lib/errors";
 import type { CliClient } from "../lib/client";
 import {
   checkGitignore,
-  getProfileLocation,
   readProfileFile,
   type ProfileLocation,
   type ResolvedProfile,
@@ -190,6 +189,15 @@ export function checkDevToken(devBootstrapToken?: string): CheckResult {
 export async function checkGitignoreEntry(
   profileLocation: ProfileLocation,
 ): Promise<CheckResult> {
+  // Outside a monorepo there is nothing to gitignore — profile lives in
+  // the user's config dir (XDG fallback). Report pass with a clear detail.
+  if (!profileLocation.repoRoot) {
+    return {
+      name: "gitignore",
+      status: "pass",
+      detail: `skipped (profile outside any repo: ${profileLocation.dir})`,
+    };
+  }
   const warning = await checkGitignore(profileLocation);
   if (warning) {
     return {
@@ -202,6 +210,28 @@ export async function checkGitignoreEntry(
     name: "gitignore",
     status: "pass",
     detail: ".commune-cli/ found in .gitignore",
+  };
+}
+
+/**
+ * Report which precedence tier produced the resolved profile directory,
+ * so agents debugging on remote boxes can see whether the flag, env,
+ * monorepo walk, or XDG fallback is in effect.
+ */
+export function checkProfileDir(profileLocation: ProfileLocation): CheckResult {
+  const source = profileLocation.source;
+  const tier =
+    source === "flag"
+      ? "--profile-dir flag"
+      : source === "env"
+        ? "COMMUNE_CLI_PROFILE_DIR env"
+        : source === "monorepo"
+          ? "monorepo walk (pnpm-workspace.yaml)"
+          : "XDG fallback";
+  return {
+    name: "profile-dir",
+    status: "pass",
+    detail: `${tier}: ${profileLocation.dir}`,
   };
 }
 
@@ -244,6 +274,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
   // results (token + gateway), so it runs after the first batch.
   const tokenCheck = checkToken(deps.profile);
   const defaultsCheck = checkDefaults(deps.defaults);
+  const profileDirCheck = checkProfileDir(deps.profileLocation);
   const [profileCheck, gatewayCheck, devTokenCheck, gitignoreCheck] =
     await Promise.all([
       checkProfile(deps.profile, deps.profileLocation),
@@ -260,6 +291,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
 
   // Preserve stable output order regardless of resolution order.
   const checks: CheckResult[] = [
+    profileDirCheck,
     profileCheck,
     tokenCheck,
     gatewayCheck,
@@ -285,16 +317,14 @@ export function register(program: Command): void {
   const cmd = program
     .command("doctor")
     .description(
-      "Run diagnostic checks: profile, token, gateway, auth, dev-token, gitignore, defaults",
+      "Run diagnostic checks: profile-dir, profile, token, gateway, auth, dev-token, gitignore, defaults",
     )
     .action(
       runHandler<DoctorOptions>(async (_opts, ctx) => {
-        const profileLocation = getProfileLocation();
-
         const result = await runDoctor({
           client: ctx.client,
           profile: ctx.profile,
-          profileLocation,
+          profileLocation: ctx.profileLocation,
           devBootstrapToken: ctx.devBootstrapToken,
           defaults: ctx.defaults,
         });
@@ -310,11 +340,12 @@ export function register(program: Command): void {
 
   withMeta(cmd, {
     summary:
-      "Run diagnostic checks: profile, token, gateway, auth, dev-token, gitignore, defaults",
+      "Run diagnostic checks: profile-dir, profile, token, gateway, auth, dev-token, gitignore, defaults",
     examples: [
       "commune-cli doctor",
       "commune-cli doctor --json",
       "commune-cli doctor --url http://staging.example.com:3000",
+      "commune-cli doctor --profile-dir /tmp/commune-cli",
     ],
     // 0 = all checks pass/warn, 1 = at least one check failed.
     exitCodes: [0, 1],

@@ -449,13 +449,48 @@ Bearer <token>`) bypass the Origin header check. Tokens are NOT
 
 Lower priority than surface expansion. Ship when someone has a concrete reason.
 
-### 4.1 Standalone install
+### 4.1 Standalone install ✅
 
-- [ ] ⬜️ `bun build --target=bun --compile` the CLI to a single binary
-- [ ] ⬜️ Homebrew tap OR a one-liner `curl | sh` install script
-- [ ] ⬜️ Post-install smoke: `commune-cli schema --json | jq '.data.commands | length'`
+Shipped. Empirical spike confirmed `bun build --compile` produces a working
+binary on the current tree in ~216ms (155 modules, 58 MB), so Phase 4.2
+(ESM migration) was deferred rather than gated.
+
+- [x] ✅ `bun build --compile --target=bun-<platform>` for 4 targets
+      (darwin-arm64, darwin-x64, linux-x64, linux-arm64). Build happens in
+      `.github/workflows/commune-cli-release.yml` and is tagged per release
+      (tag pattern `commune-cli-v*`).
+- [x] ✅ `tools/commune-cli/install.sh` — platform detection via `uname -sm`,
+      sha256 verification, install to `${PREFIX:-$HOME/.local}/bin/commune-cli`.
+      One-liner: `curl -fsSL <raw-url>/install.sh | sh`. No self-update in the
+      installed binary (DESIGN §7 non-goal).
+- [x] ✅ Gateway `GET /api/v1/meta/version` endpoint — unauth JSON
+      handshake for standalone binaries. Serves `{commune, routeHash, gitCommit}`.
+      Policy entry added to `route-security.ts`.
+- [x] ✅ `computeRouteHash(app)` in `apps/gateway/src/meta/route-hash.ts` —
+      stable sha256 of sorted (METHOD, PATH) pairs, sliced to 16 hex chars.
+      Middleware catch-alls filtered out. 8 unit tests cover determinism,
+      order-insensitivity, and drift sensitivity.
+- [x] ✅ CLI side: `tools/commune-cli/src/lib/client.ts::ensureGatewayCompatible()`
+      runs at most once per process, compares live hash to embedded
+      `BUILD_ROUTE_HASH`, throws `E_GATEWAY_VERSION_MISMATCH` (exit 10) on
+      mismatch unless `--allow-version-drift` / `COMMUNE_ALLOW_VERSION_DRIFT=1`.
+- [x] ✅ Standalone profile path: `resolveProfileLocation()` with 4-tier
+      precedence — flag, env, monorepo walk, XDG fallback
+      (`~/.config/commune-cli/`). 9 unit tests. `doctor` surfaces the
+      active tier.
+- [x] ✅ Post-install smoke in CI: `./commune-cli schema --json | jq '.data.commands | length'`
+      asserts ≥50.
+- [x] ✅ Schema walker: 50 leaf commands unchanged. Globals (`--profile-dir`,
+      `--allow-version-drift`) parse cleanly through `schema --json`.
+
+### 4.1b Homebrew tap (deferred)
+
+- [ ] ⬜️ `homebrew-commune-cli` repo with formula auto-updated on release
+- [ ] ⬜️ Document `brew tap <org>/commune-cli && brew install commune-cli`
 
 ### 4.2 ESM migration for `@commune/utils`
+
+No longer blocks Phase 4.1 — deferred as cleanup.
 
 - [ ] ⬜️ Add `"type": "module"` to `packages/utils/package.json`
 - [ ] ⬜️ Rewrite imports / exports to pure ESM

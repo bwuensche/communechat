@@ -59,6 +59,8 @@ function getGlobalFlags(cmd: Command): GlobalFlags {
     ...(opts.adminKey ? { adminKey: String(opts.adminKey) } : {}),
     ...(opts.profile ? { profile: String(opts.profile) } : {}),
     ...(opts.devToken ? { devToken: String(opts.devToken) } : {}),
+    ...(opts.profileDir ? { profileDir: String(opts.profileDir) } : {}),
+    ...(opts.allowVersionDrift ? { allowVersionDrift: true } : {}),
   };
 }
 

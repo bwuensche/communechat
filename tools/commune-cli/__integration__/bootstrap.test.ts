@@ -23,7 +23,7 @@ import {
   createTempProfileLocation,
   loadProfile,
   saveProfile,
-  type ProfileLocation,
+  type MonorepoProfileLocation,
 } from "../src/lib/profile";
 import { runBootstrap, E2E_AGENT_EMAIL } from "../src/lib/bootstrap";
 import { CliClient } from "../src/lib/client";
@@ -59,7 +59,7 @@ async function s3Reachable(): Promise<boolean> {
 }
 
 describe.skipIf(!runIntegration)("dev bootstrap (integration)", () => {
-  let loc: ProfileLocation;
+  let loc: MonorepoProfileLocation;
   let s3Up = false;
 
   beforeAll(async () => {

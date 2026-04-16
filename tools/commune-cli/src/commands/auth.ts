@@ -163,13 +163,17 @@ export function register(program: Command): void {
         });
 
         const profileName = opts.profile ?? ctx.profile.name ?? "dev";
-        await saveProfile(profileName, {
-          apiUrl: ctx.profile.apiUrl,
-          token: result.accessToken,
-          ...(result.csrfToken ? { csrfToken: result.csrfToken } : {}),
-          ...(result.user?.id ? { userId: result.user.id } : {}),
-          ...(result.user?.email ? { email: result.user.email } : {}),
-        });
+        await saveProfile(
+          profileName,
+          {
+            apiUrl: ctx.profile.apiUrl,
+            token: result.accessToken,
+            ...(result.csrfToken ? { csrfToken: result.csrfToken } : {}),
+            ...(result.user?.id ? { userId: result.user.id } : {}),
+            ...(result.user?.email ? { email: result.user.email } : {}),
+          },
+          ctx.profileLocation,
+        );
 
         emitSuccess(
           {
@@ -199,11 +203,15 @@ export function register(program: Command): void {
     .action(
       runHandler<LogoutOptions>(async (opts, ctx) => {
         const profileName = opts.profile ?? ctx.profile.name ?? "dev";
-        await saveProfile(profileName, {
-          apiUrl: ctx.profile.apiUrl,
-          token: undefined,
-          csrfToken: undefined,
-        });
+        await saveProfile(
+          profileName,
+          {
+            apiUrl: ctx.profile.apiUrl,
+            token: undefined,
+            csrfToken: undefined,
+          },
+          ctx.profileLocation,
+        );
         emitSuccess({ profile: profileName, tokenCleared: true });
       }),
     );

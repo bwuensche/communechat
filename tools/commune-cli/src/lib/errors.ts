@@ -17,6 +17,8 @@
 //   7 — rate limited (HTTP 429)
 //   8 — network / transport failure
 //   9 — server error (HTTP 5xx)
+//  10 — gateway route-hash mismatch (standalone binary against a
+//       gateway it was not built against; see Phase 4.1)
 
 export type CliErrorCode =
   | "E_GENERIC"
@@ -29,7 +31,8 @@ export type CliErrorCode =
   | "E_NETWORK"
   | "E_SERVER"
   | "E_BOOTSTRAP"
-  | "E_NOT_IMPLEMENTED";
+  | "E_NOT_IMPLEMENTED"
+  | "E_GATEWAY_VERSION_MISMATCH";
 
 export interface CliErrorOptions {
   code: CliErrorCode;
@@ -73,6 +76,7 @@ export const EXIT_CODE_BY_ERROR_CODE: Record<CliErrorCode, number> = {
   E_SERVER: 9,
   E_BOOTSTRAP: 1,
   E_NOT_IMPLEMENTED: 1,
+  E_GATEWAY_VERSION_MISMATCH: 10,
 };
 
 // Default hint strings keyed off of error code. Commands may override by
@@ -93,6 +97,8 @@ export const DEFAULT_HINT_BY_CODE: Record<CliErrorCode, string | undefined> = {
   E_BOOTSTRAP:
     "`dev bootstrap` aborted mid-flight. Re-run — it is idempotent — or pass --fresh to start over.",
   E_NOT_IMPLEMENTED: "This command is not implemented in the MVP.",
+  E_GATEWAY_VERSION_MISMATCH:
+    "This commune-cli binary was built against a different gateway route set. Install a matching version or pass --allow-version-drift / set COMMUNE_ALLOW_VERSION_DRIFT=1 to bypass (agents: only if you know the drift is benign).",
 };
 
 /**

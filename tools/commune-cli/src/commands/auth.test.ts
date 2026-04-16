@@ -20,7 +20,7 @@ import {
   createTempProfileLocation,
   saveProfile,
   readProfileFile,
-  type ProfileLocation,
+  type MonorepoProfileLocation,
 } from "../lib/profile";
 
 // ---------------------------------------------------------------------------
@@ -103,7 +103,7 @@ describe("extractCookie", () => {
 // ---------------------------------------------------------------------------
 
 describe("profile csrfToken", () => {
-  let loc: ProfileLocation;
+  let loc: MonorepoProfileLocation;
 
   beforeEach(async () => {
     loc = await createTempProfileLocation();

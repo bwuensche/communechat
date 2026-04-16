@@ -9,8 +9,9 @@ import { CliClient } from "./client";
 import { readDevSecretFile } from "./dev-secret";
 import {
   DEFAULT_ADMIN_URL,
-  getProfileLocation,
   resolveProfile,
+  resolveProfileLocation,
+  type ProfileLocation,
   type ResolvedProfile,
   type ResolveOptions,
 } from "./profile";
@@ -26,6 +27,17 @@ export interface GlobalFlags {
   adminKey?: string;
   profile?: string;
   devToken?: string;
+  /**
+   * Override the profile directory. Lets agents on remote boxes point at a
+   * custom path without relying on XDG or a monorepo walk.
+   */
+  profileDir?: string;
+  /**
+   * Skip the runtime route-hash handshake against the gateway. Only makes
+   * sense for standalone binaries — dev (tsx) builds bypass the check
+   * unconditionally. Also honored via COMMUNE_ALLOW_VERSION_DRIFT=1.
+   */
+  allowVersionDrift?: boolean;
 }
 
 export interface CommandContext {
@@ -34,6 +46,8 @@ export interface CommandContext {
   /** Lazy admin gateway client (port 3005). Constructed on first access. */
   adminClient: CliClient;
   flags: GlobalFlags;
+  /** Resolved profile directory (with source tier — surfaced by `doctor`). */
+  profileLocation: ProfileLocation;
   /** DEV_BOOTSTRAP_TOKEN resolved from --dev-token or the environment. */
   devBootstrapToken?: string;
   /**
@@ -47,7 +61,12 @@ export interface CommandContext {
 export async function buildContext(
   flags: GlobalFlags,
 ): Promise<CommandContext> {
+  const profileLocation = resolveProfileLocation({
+    ...(flags.profileDir ? { flagDir: flags.profileDir } : {}),
+  });
+
   const resolveOpts: ResolveOptions = {
+    location: profileLocation,
     ...(flags.profile ? { profileName: flags.profile } : {}),
     ...(flags.token ? { tokenFlag: flags.token } : {}),
     ...(flags.url ? { urlFlag: flags.url } : {}),
@@ -59,17 +78,23 @@ export async function buildContext(
   // Dev bootstrap token precedence: flag > env > .commune-cli/dev-secret file.
   // The file is written by the gateway on first dev startup (see
   // apps/gateway/src/platform/dev-secret.ts) so a fresh checkout needs no
-  // hand-synchronized env vars — just run `pnpm dev` then bootstrap.
+  // hand-synchronized env vars — just run `pnpm dev` then bootstrap. Outside
+  // the monorepo the file is unlikely to exist, so this falls through to the
+  // usual "missing token" error with a hint if an operator needs it.
   let devBootstrapToken =
     flags.devToken ?? process.env.COMMUNE_DEV_BOOTSTRAP_TOKEN;
   if (!devBootstrapToken) {
     try {
-      devBootstrapToken = readDevSecretFile(getProfileLocation().dir);
+      devBootstrapToken = readDevSecretFile(profileLocation.dir);
     } catch {
-      // Ignore — findRepoRoot or a read error is non-fatal here; callers
-      // still get the normal "missing token" error from downstream code.
+      // Non-fatal; downstream callers surface the missing-token error
+      // with the standard hint.
     }
   }
+
+  const allowVersionDrift =
+    flags.allowVersionDrift === true ||
+    process.env.COMMUNE_ALLOW_VERSION_DRIFT === "1";
 
   const client = new CliClient({
     apiUrl: profile.apiUrl,
@@ -78,6 +103,7 @@ export async function buildContext(
     ...(devBootstrapToken ? { devBootstrapToken } : {}),
     ...(flags.debug ? { debug: true } : {}),
     ...(flags.trace ? { trace: true } : {}),
+    allowVersionDrift,
   });
 
   // Lazy: only constructed when a handler accesses ctx.adminClient.
@@ -95,6 +121,7 @@ export async function buildContext(
 
   const ctx: CommandContext = {
     profile,
+    profileLocation,
     client,
     get adminClient(): CliClient {
       if (!_adminClient) {
@@ -106,6 +133,10 @@ export async function buildContext(
         _adminClient = new CliClient({
           apiUrl: profile.adminUrl ?? DEFAULT_ADMIN_URL,
           ...(adminToken ? { token: adminToken } : {}),
+          // Admin gateway has its own route set; the embedded
+          // BUILD_ROUTE_HASH is computed against the main gateway and
+          // would spuriously fail on /meta/version here.
+          skipVersionCheck: true,
         });
       }
       return _adminClient;

@@ -9,7 +9,11 @@ import { CliError } from "../lib/errors";
 import type { CliClient } from "../lib/client";
 import { runBootstrap, BOOTSTRAP_TOKEN_NAME } from "../lib/bootstrap";
 import { DEV_BOOTSTRAP_TOKEN_HINT } from "../lib/dev-secret";
-import { clearProfile, loadProfile } from "../lib/profile";
+import {
+  clearProfile,
+  loadProfile,
+  type ProfileLocation,
+} from "../lib/profile";
 
 interface DevBootstrapOptions {
   fresh?: boolean;
@@ -58,7 +62,7 @@ export function register(program: Command): void {
         }
         const profileName = opts.profile ?? ctx.profile.name ?? "dev";
         if (opts.fresh) {
-          await runResetState(ctx.client, profileName);
+          await runResetState(ctx.client, profileName, ctx.profileLocation);
         }
         const result = await runBootstrap({
           devBootstrapToken: ctx.devBootstrapToken,
@@ -67,6 +71,7 @@ export function register(program: Command): void {
           fresh: opts.fresh,
           grantArtifacts: opts.grantArtifacts === true,
           setDefaults: opts.setDefaults,
+          location: ctx.profileLocation,
         });
         emitSuccess(result);
       }),
@@ -93,7 +98,11 @@ export function register(program: Command): void {
     .action(
       runHandler<DevResetOptions>(async (opts, ctx) => {
         const profileName = opts.profile ?? ctx.profile.name ?? "dev";
-        const summary = await runResetState(ctx.client, profileName);
+        const summary = await runResetState(
+          ctx.client,
+          profileName,
+          ctx.profileLocation,
+        );
         emitSuccess(summary);
       }),
     );
@@ -157,13 +166,14 @@ export function register(program: Command): void {
 export async function runResetState(
   client: CliClient,
   profileName: string,
+  location?: ProfileLocation,
 ): Promise<{
   profile: string;
   deletedServer: string | null;
   revokedTokens: string[];
   cleared: boolean;
 }> {
-  const loaded = await loadProfile(profileName);
+  const loaded = await loadProfile(profileName, location);
   let deletedServer: string | null = null;
   const revokedTokens: string[] = [];
 
@@ -203,7 +213,7 @@ export async function runResetState(
     }
   }
 
-  await clearProfile(profileName);
+  await clearProfile(profileName, location);
 
   return {
     profile: profileName,

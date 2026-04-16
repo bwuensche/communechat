@@ -1,20 +1,31 @@
 // Repo-local profile store for commune-cli.
 //
-// Lives at `.commune-cli/profile.json` at the repo root so:
+// In the monorepo, profile files live at `.commune-cli/profile.json` at the
+// repo root so:
 //   - Multiple checkouts of the repo can hold independent profiles.
 //   - `git clean -fdx` wipes dev credentials cleanly.
 //   - The monorepo-invoked use case (`pnpm commune-cli …`) is the primary
 //     path, and we don't pollute the user's home directory.
 //
-// Invariants:
+// For standalone-binary users (Phase 4.1, no monorepo), the CLI falls back
+// to `$XDG_CONFIG_HOME/commune-cli/` (default `~/.config/commune-cli/`).
+//
+// Resolution precedence (profile directory):
+//   1. --profile-dir flag
+//   2. COMMUNE_CLI_PROFILE_DIR env var
+//   3. Walk up from cwd for `pnpm-workspace.yaml` (monorepo mode)
+//   4. XDG fallback: $XDG_CONFIG_HOME ?? ~/.config → `<base>/commune-cli/`
+//
+// Invariants (all tiers):
 //   - The directory is created with mode 0700 and the file with mode 0600.
 //   - Writes go through an atomic temp-file + rename.
 //   - Every write is protected by a `proper-lockfile` lock on the directory.
 //   - On read, the JSON is parsed through a Zod schema; corrupt files throw.
-//   - `.commune-cli/` MUST be in the repo `.gitignore` — we self-test this at
-//     bootstrap startup and emit a warning if it is not.
+//   - Monorepo mode: `.commune-cli/` MUST be in the repo `.gitignore` —
+//     self-tested at bootstrap startup. Standalone mode skips the check
+//     (the config lives outside any git tree by construction).
 //
-// Override precedence (from highest to lowest):
+// Override precedence (for token/URL resolution inside a profile):
 //   1. Explicit CLI flag (--token, --url, --profile)
 //   2. Environment variable (COMMUNE_TOKEN, COMMUNE_API_URL)
 //   3. Active profile file entry
@@ -30,6 +41,7 @@ import { CliError } from "./errors";
 
 const PROFILE_DIR_NAME = ".commune-cli";
 const PROFILE_FILE_NAME = "profile.json";
+const STANDALONE_SUBDIR = "commune-cli";
 
 // Defaults used when the profile is missing and no env/flag override exists.
 export const DEFAULT_API_URL = "http://localhost:3000";
@@ -88,13 +100,38 @@ const profileFileSchema = z.object({
 export type ProfileEntry = z.infer<typeof profileEntrySchema>;
 export type ProfileFile = z.infer<typeof profileFileSchema>;
 
+export type ProfileDirSource = "flag" | "env" | "monorepo" | "xdg";
+
+/**
+ * ProfileLocation narrowed to the monorepo tier. Used by tests that build
+ * a throwaway repo via `createTempProfileLocation` and want to clean up
+ * `loc.repoRoot` without a non-null assertion.
+ */
+export type MonorepoProfileLocation = ProfileLocation & { repoRoot: string };
+
+export interface ProfileLocation {
+  /** Which precedence tier produced this location. */
+  source: ProfileDirSource;
+  /**
+   * Monorepo root when `source === "monorepo"`, undefined otherwise. Used
+   * only by `checkGitignore()` — a standalone binary outside any repo has
+   * nothing to check.
+   */
+  repoRoot?: string;
+  /** The `.commune-cli/` (monorepo) or `commune-cli/` (standalone) directory. */
+  dir: string;
+  /** Absolute path to profile.json inside `dir`. */
+  file: string;
+}
+
 /**
  * Locate the repo root by walking upward from `startDir` until we find a
- * `pnpm-workspace.yaml` file. Throws with a helpful hint if we cannot find
- * one — the CLI is monorepo-local in MVP, so running it from outside the
- * tree is a real failure, not a soft fallback.
+ * `pnpm-workspace.yaml` file. Returns undefined (not an error) when the
+ * marker is not found — the XDG fallback handles the non-monorepo case.
  */
-export function findRepoRoot(startDir: string = process.cwd()): string {
+export function findRepoRoot(
+  startDir: string = process.cwd(),
+): string | undefined {
   let dir = path.resolve(startDir);
   const root = path.parse(dir).root;
   while (true) {
@@ -103,29 +140,87 @@ export function findRepoRoot(startDir: string = process.cwd()): string {
       return dir;
     }
     if (dir === root) {
-      throw new CliError({
-        code: "E_GENERIC",
-        message: "Could not locate repo root (pnpm-workspace.yaml not found)",
-        hint: "commune-cli must be run from inside the commune repository in MVP.",
-      });
+      return undefined;
     }
     dir = path.dirname(dir);
   }
 }
 
-export interface ProfileLocation {
-  repoRoot: string;
-  dir: string;
-  file: string;
+function xdgConfigHome(env: NodeJS.ProcessEnv): string {
+  return env.XDG_CONFIG_HOME && env.XDG_CONFIG_HOME.length > 0
+    ? env.XDG_CONFIG_HOME
+    : path.join(os.homedir(), ".config");
 }
 
+export interface ResolveProfileDirOptions {
+  /** --profile-dir <dir> flag value, if the user passed one. */
+  flagDir?: string;
+  /** Process environment, for testing. Defaults to process.env. */
+  env?: NodeJS.ProcessEnv;
+  /** Cwd for the monorepo walk. Defaults to process.cwd(). */
+  startDir?: string;
+}
+
+/**
+ * Resolve the profile directory according to the 4-tier precedence. Pure
+ * (no I/O) — returns the computed location without creating anything on
+ * disk. `writeProfileFile()` creates the directory lazily on first write
+ * with the required 0700 mode.
+ */
+export function resolveProfileLocation(
+  opts: ResolveProfileDirOptions = {},
+): ProfileLocation {
+  const env = opts.env ?? process.env;
+  const startDir = opts.startDir ?? process.cwd();
+
+  if (opts.flagDir && opts.flagDir.length > 0) {
+    const dir = path.resolve(opts.flagDir);
+    return {
+      source: "flag",
+      dir,
+      file: path.join(dir, PROFILE_FILE_NAME),
+    };
+  }
+
+  const envDir = env.COMMUNE_CLI_PROFILE_DIR;
+  if (envDir && envDir.length > 0) {
+    const dir = path.resolve(envDir);
+    return {
+      source: "env",
+      dir,
+      file: path.join(dir, PROFILE_FILE_NAME),
+    };
+  }
+
+  const repoRoot = findRepoRoot(startDir);
+  if (repoRoot) {
+    const dir = path.join(repoRoot, PROFILE_DIR_NAME);
+    return {
+      source: "monorepo",
+      repoRoot,
+      dir,
+      file: path.join(dir, PROFILE_FILE_NAME),
+    };
+  }
+
+  const dir = path.join(xdgConfigHome(env), STANDALONE_SUBDIR);
+  return {
+    source: "xdg",
+    dir,
+    file: path.join(dir, PROFILE_FILE_NAME),
+  };
+}
+
+/**
+ * Legacy wrapper preserved for existing callers that pass a `startDir`
+ * string (tests, dev-secret resolver). New code should call
+ * `resolveProfileLocation({ flagDir, env })` directly so the flag and env
+ * tiers are honored.
+ */
 export function getProfileLocation(
   startDir: string = process.cwd(),
 ): ProfileLocation {
-  const repoRoot = findRepoRoot(startDir);
-  const dir = path.join(repoRoot, PROFILE_DIR_NAME);
-  const file = path.join(dir, PROFILE_FILE_NAME);
-  return { repoRoot, dir, file };
+  return resolveProfileLocation({ startDir });
 }
 
 async function ensureDir(dir: string): Promise<void> {
@@ -319,6 +414,7 @@ export interface ResolveOptions {
   urlFlag?: string;
   adminUrlFlag?: string;
   env?: NodeJS.ProcessEnv;
+  location?: ProfileLocation;
 }
 
 export interface ResolvedProfile {
@@ -333,7 +429,7 @@ export async function resolveProfile(
   opts: ResolveOptions = {},
 ): Promise<ResolvedProfile> {
   const env = opts.env ?? process.env;
-  const loaded = await loadProfile(opts.profileName);
+  const loaded = await loadProfile(opts.profileName, opts.location);
 
   const apiUrl =
     opts.urlFlag ??
@@ -359,11 +455,16 @@ export async function resolveProfile(
  * Self-test: verify that `.commune-cli/` is in the repo `.gitignore`. Called
  * on `dev bootstrap` entry so that agents never accidentally commit a profile
  * containing their API token. Returns a warning string when misconfigured;
- * returns null when all good. Deliberately non-fatal.
+ * returns null when all good or when the check is not applicable (standalone
+ * binary mode, not inside a monorepo). Deliberately non-fatal.
  */
 export async function checkGitignore(
   location: ProfileLocation = getProfileLocation(),
 ): Promise<string | null> {
+  if (!location.repoRoot) {
+    // Not in a monorepo — profile is stored under XDG, nothing to gitignore.
+    return null;
+  }
   const gitignorePath = path.join(location.repoRoot, ".gitignore");
   try {
     const contents = await fs.readFile(gitignorePath, "utf8");
@@ -381,11 +482,13 @@ export async function checkGitignore(
 
 /**
  * For tests: build a ProfileLocation rooted at a temp directory. The caller
- * is responsible for cleanup.
+ * is responsible for cleanup. Returns a narrowed type that guarantees
+ * `repoRoot` is defined, so tests can `fs.rm(loc.repoRoot, …)` without
+ * asserting.
  */
 export async function createTempProfileLocation(
   prefix = "commune-cli-test-",
-): Promise<ProfileLocation> {
+): Promise<ProfileLocation & { repoRoot: string }> {
   const repoRoot = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
   // Fake a pnpm-workspace.yaml so findRepoRoot can locate it if needed.
   await fs.writeFile(
@@ -394,5 +497,19 @@ export async function createTempProfileLocation(
   );
   const dir = path.join(repoRoot, PROFILE_DIR_NAME);
   const file = path.join(dir, PROFILE_FILE_NAME);
-  return { repoRoot, dir, file };
+  return { source: "monorepo", repoRoot, dir, file };
+}
+
+/**
+ * For tests: build a standalone-mode ProfileLocation (simulates the XDG
+ * fallback when running outside the monorepo). The caller is responsible
+ * for cleanup.
+ */
+export async function createTempXdgProfileLocation(
+  prefix = "commune-cli-test-xdg-",
+): Promise<ProfileLocation> {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
+  const dir = path.join(base, STANDALONE_SUBDIR);
+  const file = path.join(dir, PROFILE_FILE_NAME);
+  return { source: "xdg", dir, file };
 }

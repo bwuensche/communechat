@@ -31,13 +31,22 @@
 
 import { hc } from "hono/client";
 import type { AppType } from "@commune/gateway";
+import type { MetaVersionResponse } from "@commune/types";
 import { customAlphabet } from "nanoid";
 
 import { DEV_BOOTSTRAP_TOKEN_HINT } from "./dev-secret";
 import { CliError, cliErrorCodeFromStatus } from "./errors";
-import { emitDebug } from "./output";
+import { emitDebug, writeWarning } from "./output";
+import {
+  getBuildCommit,
+  getBuildRouteHash,
+  isStandaloneBuild,
+} from "./version";
 
 const REQUEST_TIMEOUT_MS = 15_000;
+const META_VERSION_PATH = "/api/v1/meta/version";
+const DRIFT_HINT =
+  "Install a matching commune-cli or pass --allow-version-drift / set COMMUNE_ALLOW_VERSION_DRIFT=1.";
 
 // Must stay in sync with PROTECTED_METHODS in packages/gateway-shared/src/csrf.ts.
 const CSRF_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -67,6 +76,20 @@ export interface ClientOptions {
   debug?: boolean;
   /** Like debug but includes full request/response bodies. Implies debug. */
   trace?: boolean;
+  /**
+   * Skip the route-hash handshake with the gateway. Only meaningful for
+   * standalone binaries (dev builds never run the check). When set, the
+   * binary does not fetch /meta/version at all — version mismatches are
+   * silently accepted. Honored via --allow-version-drift flag and the
+   * COMMUNE_ALLOW_VERSION_DRIFT env var.
+   */
+  allowVersionDrift?: boolean;
+  /**
+   * Disable the handshake for this client regardless of build mode. Used
+   * by `ctx.adminClient`, which talks to a different gateway (port 3005)
+   * whose routes are not captured by the embedded BUILD_ROUTE_HASH.
+   */
+  skipVersionCheck?: boolean;
 }
 
 export interface RawRequestInit {
@@ -114,6 +137,25 @@ export class CliClient {
   private readonly timeoutMs: number;
   private readonly debug: boolean;
   private readonly trace: boolean;
+  private readonly allowVersionDrift: boolean;
+  private readonly skipVersionCheck: boolean;
+  /**
+   * Lazy cached handshake. `null` = not yet checked. Once set to a promise,
+   * subsequent requests await the same result. Only populated when the
+   * binary is a standalone build and the check is enabled.
+   */
+  private versionCheckPromise: Promise<void> | null = null;
+  /**
+   * Process-global flag so the `--allow-version-drift` bypass advisory
+   * emits to stderr exactly once, no matter how many CliClient instances
+   * are constructed in the lifetime of the process.
+   */
+  private static driftBypassWarned = false;
+
+  /** Test hook — resets the once-per-process bypass advisory flag. */
+  static __resetDriftBypassWarnedForTests(): void {
+    CliClient.driftBypassWarned = false;
+  }
 
   /** Whether this client has an auth token configured. */
   get hasAuth(): boolean {
@@ -129,6 +171,8 @@ export class CliClient {
     this.timeoutMs = opts.timeoutMs ?? REQUEST_TIMEOUT_MS;
     this.trace = Boolean(opts.trace);
     this.debug = this.trace || Boolean(opts.debug);
+    this.allowVersionDrift = Boolean(opts.allowVersionDrift);
+    this.skipVersionCheck = Boolean(opts.skipVersionCheck);
 
     // hc() uses the base URL and our custom fetch. We bind `customFetch` so
     // the closure captures `this`.
@@ -227,6 +271,85 @@ export class CliClient {
     return { data: parsed as T, requestId };
   }
 
+  /**
+   * Run the route-hash handshake against the gateway at most once per
+   * process. Standalone binaries embed BUILD_ROUTE_HASH at compile time;
+   * if the live gateway reports a different hash, (METHOD, PATH) pairs
+   * have drifted and requests may silently send wrong-shape payloads. To
+   * preserve the P7 "types are the API" guarantee at the network boundary
+   * we refuse the call unless `allowVersionDrift` was set.
+   *
+   * Noop when:
+   *   - isStandaloneBuild() is false (dev tsx — AppType already protects)
+   *   - allowVersionDrift is true (user opted out; skip the network call)
+   *   - skipVersionCheck is true (admin client; hash does not apply)
+   */
+  async ensureGatewayCompatible(): Promise<void> {
+    if (!isStandaloneBuild()) return;
+    if (this.skipVersionCheck) return;
+    if (this.allowVersionDrift) {
+      if (!CliClient.driftBypassWarned) {
+        CliClient.driftBypassWarned = true;
+        writeWarning(
+          "route-hash check bypassed via --allow-version-drift; request may misinterpret a drifted gateway.",
+        );
+      }
+      return;
+    }
+    if (!this.versionCheckPromise) {
+      this.versionCheckPromise = this.performVersionCheck();
+    }
+    return this.versionCheckPromise;
+  }
+
+  private async performVersionCheck(): Promise<void> {
+    let body: MetaVersionResponse;
+    try {
+      const url = `${this.apiUrl}${META_VERSION_PATH}`;
+      const response = await this.fetchImpl(url, {
+        method: "GET",
+        headers: { accept: "application/json" },
+      });
+      if (!response.ok) {
+        // Older gateways that predate Phase 4.1 will 404 here. We treat
+        // that as a hard drift: the CLI has no way to verify compatibility,
+        // so refuse. Operators can pass --allow-version-drift if they know
+        // the mismatch is benign.
+        const detail =
+          response.status === 404
+            ? `Gateway has no ${META_VERSION_PATH} endpoint — it predates the route-hash handshake.`
+            : `Gateway returned ${response.status} for ${META_VERSION_PATH}`;
+        throw new CliError({
+          code: "E_GATEWAY_VERSION_MISMATCH",
+          message: detail,
+          hint: DRIFT_HINT,
+        });
+      }
+      body = (await response.json()) as MetaVersionResponse;
+    } catch (err) {
+      if (err instanceof CliError) throw err;
+      // Network failure on the handshake itself — surface as a normal
+      // network error so the user sees the real diagnostic.
+      throw new CliError({
+        code: "E_NETWORK",
+        message:
+          (err as Error).message ||
+          `Failed to fetch ${META_VERSION_PATH} during route-hash handshake`,
+        hint: `Is the gateway running at ${this.apiUrl}?`,
+        cause: err,
+      });
+    }
+
+    const embedded = getBuildRouteHash();
+    if (body.routeHash === embedded) return;
+
+    throw new CliError({
+      code: "E_GATEWAY_VERSION_MISMATCH",
+      message: `Gateway reports routeHash=${body.routeHash}, this binary was built with routeHash=${embedded} at ${getBuildCommit()}. Gateway commune=${body.commune}.`,
+      hint: DRIFT_HINT,
+    });
+  }
+
   // -------------------------------------------------------------------------
   // Private: the one place in the package that actually calls fetch.
   // -------------------------------------------------------------------------
@@ -236,6 +359,19 @@ export class CliClient {
     useDevBootstrapToken: boolean,
     noTimeout = false,
   ): Promise<Response> {
+    // Route-hash handshake — skipped in dev (tsx), noop after first success.
+    // The handshake itself uses `fetchImpl` directly and does not go through
+    // customFetch, so there is no recursion.
+    if (isStandaloneBuild()) {
+      const url = String(input);
+      // The handshake request itself (direct fetchImpl call above) never
+      // enters customFetch, but guard anyway in case a future helper uses
+      // raw() to hit /meta/version.
+      if (!url.endsWith(META_VERSION_PATH)) {
+        await this.ensureGatewayCompatible();
+      }
+    }
+
     const headers = new Headers(init?.headers);
 
     // Authorization: dev-bootstrap routes use a different token.

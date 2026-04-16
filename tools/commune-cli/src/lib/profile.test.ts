@@ -11,11 +11,11 @@ import {
   listProfiles,
   checkGitignore,
   writeProfileFile,
-  type ProfileLocation,
+  type MonorepoProfileLocation,
 } from "./profile";
 
 describe("profile store", () => {
-  let loc: ProfileLocation;
+  let loc: MonorepoProfileLocation;
 
   beforeEach(async () => {
     loc = await createTempProfileLocation();

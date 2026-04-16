@@ -17,20 +17,30 @@ pipe output straight into `jq`.
 
 Inside this repo: nothing to install — `pnpm commune-cli` is already wired in the workspace.
 
-Outside this repo (e.g. on a CI worker or an OpenClaw host) the CLI is published to the GitLab npm registry on protected default-branch or tag pipelines as `@commune/cli`. To install it, configure the `@commune` scope against GitLab's package endpoint and run a standard install:
+Outside this repo (CI worker, remote admin box, OpenClaw host), install the standalone binary. One-liner:
 
 ```bash
-# Point the @commune scope at the GitLab project registry.
-# Requires a GitLab personal-access or deploy token with `read_api` scope.
-npm config set @commune:registry "https://<gitlab-host>/api/v4/projects/<project-id>/packages/npm/"
-npm config set "//<gitlab-host>/api/v4/projects/<project-id>/packages/npm/:_authToken" "$GITLAB_TOKEN"
-
-# Install as a dev dependency or globally.
-npm install -g @commune/cli
-commune-cli --version
+curl -fsSL https://raw.githubusercontent.com/bwuensche/communechat/main/tools/commune-cli/install.sh | sh
 ```
 
-The published package is a single bundled `dist/cli.mjs` (ESM, Node 20+) with a `commune-cli` bin. It has no workspace-local peer dependencies — everything the CLI needs at runtime is either an npm dependency (`commander`, `hono`, `nanoid`, `proper-lockfile`, `zod`) or inlined into the bundle.
+The installer detects your platform (`uname -sm`), downloads the matching binary from the GitHub Release, verifies the SHA-256 checksum, and installs it as `${PREFIX:-$HOME/.local}/bin/commune-cli` with mode 0755. Supported targets: `darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`.
+
+To pin a version or install to a custom prefix:
+
+```bash
+COMMUNE_CLI_VERSION=commune-cli-v0.1.0 curl -fsSL https://raw.githubusercontent.com/bwuensche/communechat/main/tools/commune-cli/install.sh | sh
+PREFIX=/opt/commune                    curl -fsSL https://raw.githubusercontent.com/bwuensche/communechat/main/tools/commune-cli/install.sh | sh
+```
+
+For a private repo, forward a GitHub token so the installer can see the release assets:
+
+```bash
+GITHUB_TOKEN="$(gh auth token)" curl -fsSL https://raw.githubusercontent.com/bwuensche/communechat/main/tools/commune-cli/install.sh | sh
+```
+
+There is no self-update in the binary (DESIGN §7 non-goal) — re-run the installer to upgrade. Each release is tagged against a specific gateway version; running a binary against a gateway whose route set has drifted exits with code 10 (`E_GATEWAY_VERSION_MISMATCH`). Override with `--allow-version-drift` only if you know the drift is benign.
+
+Alternative npm distribution (ESM, Node 20+) is still available via `@commune/cli` on the GitLab project registry — see `tools/commune-cli/package.json`. The standalone binary is the recommended path for agents on non-monorepo hosts.
 
 ## Quickstart (human)
 
@@ -117,14 +127,20 @@ underlying data shape never changes.
 | 7    | Rate limited            | 429                      |
 | 8    | Network / transport     | ECONNREFUSED, timeout, … |
 | 9    | Server error            | 5xx                      |
+| 10   | Gateway route mismatch  | standalone binary only   |
 
 ## Profile storage
 
-Credentials live at `.commune-cli/profile.json` at the repo root. The
-directory is created mode 0700 and the file mode 0600. Writes are atomic
-(tmp → fsync → rename) and protected by `proper-lockfile`. `.commune-cli/`
-is in the repo `.gitignore`; `dev bootstrap` also self-tests that rule on
-startup and warns (but does not fail) if it is missing.
+Credentials live in one of four locations, resolved in this precedence order:
+
+1. `--profile-dir <dir>` flag (highest).
+2. `COMMUNE_CLI_PROFILE_DIR` env var.
+3. Monorepo mode: `.commune-cli/profile.json` at the repo root (walks up from cwd for `pnpm-workspace.yaml`).
+4. Standalone fallback: `$XDG_CONFIG_HOME/commune-cli/profile.json` (default `~/.config/commune-cli/profile.json`).
+
+In all cases the directory is created mode 0700 and the file mode 0600. Writes are atomic (tmp → fsync → rename) and protected by `proper-lockfile`. `commune-cli doctor` prints which tier is active.
+
+In monorepo mode, `.commune-cli/` is in the repo `.gitignore`; `dev bootstrap` self-tests that rule on startup and warns if it is missing. Standalone mode skips the gitignore check (the profile is outside any git tree).
 
 ## Environment variables
 
@@ -137,6 +153,11 @@ startup and warns (but does not fail) if it is missing.
 - `COMMUNE_SERVER_ID` / `COMMUNE_CHANNEL_ID` — fallback when `--server-id`
   / `--channel-id` is omitted. Lower priority than the flag, higher than
   the profile's `defaults` block.
+- `COMMUNE_CLI_PROFILE_DIR` — override the profile directory. Lower priority
+  than `--profile-dir`.
+- `COMMUNE_ALLOW_VERSION_DRIFT` — set to `1` to bypass the route-hash
+  handshake (standalone binaries only; dev `tsx` runs never check). Lower
+  priority than `--allow-version-drift` flag.
 
 Precedence:
 

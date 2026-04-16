@@ -12,6 +12,26 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-16: commune-cli Phase 4.1 — Standalone binary & route-drift handshake
+
+Shipped the distribution story for agents outside the monorepo (CI workers, remote admin boxes, OpenClaw hosts). The CLI no longer requires a `pnpm-workspace.yaml` checkout — a single compiled binary now runs anywhere.
+
+- **Gateway `/api/v1/meta/version`** — unauth JSON endpoint serving `{commune, routeHash, gitCommit}`. `routeHash` is a 16-char sha256 of sorted `(METHOD, PATH)` pairs (middleware catch-alls filtered). Computed once at gateway startup from `app.routes`. 8 unit tests cover determinism + drift sensitivity. New route-security policy entry.
+- **Runtime drift handshake** — standalone binaries embed `BUILD_ROUTE_HASH` + `BUILD_COMMIT` via `bun build --define`. First RPC call per process fetches `/meta/version`, compares to embedded hash, throws `E_GATEWAY_VERSION_MISMATCH` (exit 10) on mismatch. Opt-out via `--allow-version-drift` / `COMMUNE_ALLOW_VERSION_DRIFT=1` (stderr warning emitted on bypass). Dev (`tsx`) skips the check — compile-time `AppType` import already enforces P7 there.
+- **Profile-dir resolver** — 4-tier precedence: `--profile-dir` flag → `COMMUNE_CLI_PROFILE_DIR` env → monorepo walk (`pnpm-workspace.yaml`) → XDG fallback (`$XDG_CONFIG_HOME/commune-cli/`, default `~/.config/commune-cli/`). Monorepo behavior unchanged. `doctor` now leads with a `profile-dir` check reporting the active tier.
+- **Install pipeline** — `tools/commune-cli/install.sh` (curl \| sh installer with sha256 verify) + `.github/workflows/commune-cli-release.yml` (4-target matrix: `darwin-arm64/x64`, `linux-x64/arm64`; cross-compiles via `bun build --compile`; uploads to GitHub Releases on `commune-cli-v*` tags).
+- **Empirical spike** — `bun build --compile` produces a 58 MB standalone binary in ~216ms with 155 modules bundled, no CJS/ESM friction from `@commune/utils`. **Phase 4.2 (ESM migration) deferred, not gated.**
+- **New error code**: `E_GATEWAY_VERSION_MISMATCH` → exit code **10**. Added to table in README / DESIGN / cli.ts help epilogue.
+- **Tests**: 8 route-hash + 9 profile-resolve + 8 drift-check unit tests (+ the bypass-once advisory) + 3 mount-order regression guards for `/api/v1/meta/version`. 560 CLI + 998 gateway tests green. Schema walker: 50 leaf commands unchanged. Typecheck + lint clean across the monorepo.
+- **Bugs found + fixed during validation**:
+  - `/api/v1/meta/version` was mounted **after** the `/api/v1` catch-alls in the original Phase 4.1 draft, so their `authMiddleware` intercepted the handshake and returned 401. Fixed by hoisting `metaRoutes` to a module-level `const` (validator-compatible) with a `setRouteHash()` setter the chain-post code calls with the computed hash. Three new regression tests (`apps/gateway/src/modules/meta/routes.test.ts`) lock in the "meta must sit before the catch-alls" contract.
+  - `--profile-dir` resolved correctly in the context but was not threaded through to any write path, so `auth login`, `dev bootstrap`, `dev reset`, and `config defaults {set,show,clear}` still wrote to the monorepo profile. All four now pass `ctx.profileLocation` explicitly.
+  - `--allow-version-drift` short-circuited silently — the documented stderr bypass advisory did not emit. Now emits exactly once per process via a new `writeWarning()` in `lib/output.ts`; new unit test asserts the single-emit contract.
+  - `install.sh` defaulted to a nonexistent `boriswuensche/better-chat` repo and the README install one-liner still had the `<org>/<repo>` placeholder; both fixed, plus `install.sh` now forwards `GITHUB_TOKEN` via a `gh_curl` helper so the installer works against private repos.
+- **Out of scope**: Homebrew tap (4.1b, deferred), ESM migration (4.2, deferred), pre-commit hook (4.6), OpenClaw plugin wiring (downstream consumer).
+
+**Files**: `apps/gateway/src/meta/`, `apps/gateway/src/modules/meta/` (incl. `routes.test.ts`), `apps/gateway/src/index.ts`, `apps/gateway/src/platform/route-security.ts`, `packages/types/src/meta.ts`, `tools/commune-cli/src/lib/{client,profile,version,errors,context,output}.ts`, `tools/commune-cli/src/commands/{auth,config,dev,doctor,_helpers}.ts`, `tools/commune-cli/src/cli.ts`, `tools/commune-cli/install.sh`, `tools/commune-cli/{DESIGN,ROADMAP,README}.md`, `docs/commune-cli-schema.json`, `.github/workflows/commune-cli-release.yml`.
+
 ### 2026-04-16: Auth Security Hardening (all phases complete)
 
 Comprehensive auth hardening across 7 phases. Fresh-deploy assumption eliminated backward-compat burden.

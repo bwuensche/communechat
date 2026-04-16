@@ -1683,6 +1683,15 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
   },
   {
     method: "GET",
+    path: "/api/v1/meta/version",
+    visibility: "public",
+    auth: "none",
+    authorization: "none",
+    rationale:
+      "commune-cli route-drift handshake. Unauth JSON response with the gateway's commune version and 16-char routeHash of sorted (METHOD, PATH) pairs; standalone CLI binaries compare against a build-time embedded hash and refuse on mismatch (Phase 4.1).",
+  },
+  {
+    method: "GET",
     path: "/api/v1/avatars/:userId",
     visibility: "public",
     auth: "none",

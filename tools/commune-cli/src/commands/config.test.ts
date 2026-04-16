@@ -9,11 +9,11 @@ import {
   createTempProfileLocation,
   loadProfile,
   saveProfile,
-  type ProfileLocation,
+  type MonorepoProfileLocation,
 } from "../lib/profile";
 
 describe("config defaults", () => {
-  let loc: ProfileLocation;
+  let loc: MonorepoProfileLocation;
 
   beforeEach(async () => {
     loc = await createTempProfileLocation();

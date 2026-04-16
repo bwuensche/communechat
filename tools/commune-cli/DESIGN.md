@@ -107,6 +107,10 @@ stable forever, documented in `--help`, and mapped mechanically from HTTP status
 9  server error (HTTP 5xx)
 ```
 
+```
+10 gateway route-hash mismatch (standalone binary only — see §8 and Phase 4.1)
+```
+
 Never add new codes without a major version bump. Never reuse a code with a
 different meaning.
 
@@ -143,6 +147,12 @@ different meaning.
 - A raw escape hatch (`client.raw()`, `client.rawResponse()`) exists for the few
   endpoints not in `AppType` (today: the env-gated `/api/v1/dev/users`). Every
   raw call is a papercut; minimize them.
+- **Standalone binaries preserve P7 at the network boundary, not at build
+  time.** A compiled `commune-cli` (Phase 4.1) embeds a build-time
+  `BUILD_ROUTE_HASH` that is compared to `GET /api/v1/meta/version` on first
+  use per process. Mismatch ⇒ exit 10 (`E_GATEWAY_VERSION_MISMATCH`). The
+  type-only `AppType` import still protects the in-monorepo dev path; the
+  runtime hash is the out-of-tree substitute.
 
 ### P8 — Separation of concerns: "use" vs "maintain"
 
@@ -347,7 +357,9 @@ something we _considered_ and said no to on purpose.
 - **No state caching beyond the profile.** No request memoization, no offline
   mode, no "saved queries". The gateway is the source of truth.
 - **No auto-update, telemetry, or crash reporting.** Dev tool. If the user wants
-  something different, they update the repo and re-run.
+  something different, they update the repo and re-run. Standalone binaries
+  installed via `install.sh` follow the same rule — there is no self-update
+  code in the binary. Re-run the installer to upgrade.
 - **No plugin system.** Every command lives in-repo, passes through the schema
   walker, is version-pinned. Plugins mean unreviewed code in an authenticated
   context — trivial supply-chain attack.
@@ -383,7 +395,19 @@ Documented so future agents don't rediscover them from scratch.
   binary content to stdout (I11).
 - **`@commune/utils` is CJS-shaped.** Forces `tools/commune-cli/package.json`
   NOT to set `"type": "module"`. `moduleResolution: "bundler"` in tsconfig
-  keeps types and imports working. Migration to ESM is ROADMAP Phase 4.
+  keeps types and imports working. Migration to ESM remains a ROADMAP
+  Phase 4.2 cleanup item but is **no longer a prerequisite for Phase 4.1
+  (standalone binary)** — empirically, `bun build --compile` handles the
+  mixed-shape bundle fine (155 modules, 58 MB, 216ms).
+- **Route-hash handshake for standalone binaries.** A compiled CLI embeds
+  `BUILD_ROUTE_HASH` and `BUILD_COMMIT` at bun --define time. The first RPC
+  call per process fetches `GET /api/v1/meta/version` (unauth, no CSRF) and
+  compares the live hash to the embedded one. Mismatch ⇒ `CliError(
+E_GATEWAY_VERSION_MISMATCH, exit 10)` with a hint pointing at
+  `--allow-version-drift`. Route-set coverage only — body-schema drift
+  inside a stable `(METHOD, PATH)` is already caught by the CLI's
+  type-only `AppType` import at gateway-build time (CI builds both from
+  the same commit).
 - **WebSocket streams.** `hc<AppType>()` covers HTTP only. `events tail`
   (phase 3) will need a native WebSocket client.
 - **Admin gateway.** `admin *` commands hit `:3005`, which is VPN-scoped in

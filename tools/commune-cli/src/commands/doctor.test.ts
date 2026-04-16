@@ -16,6 +16,7 @@ import {
 } from "./doctor";
 import {
   createTempProfileLocation,
+  type MonorepoProfileLocation,
   type ProfileLocation,
   type ResolvedProfile,
 } from "../lib/profile";
@@ -54,7 +55,7 @@ describe("maskToken", () => {
 // ---------------------------------------------------------------------------
 
 describe("checkProfile", () => {
-  let loc: ProfileLocation;
+  let loc: MonorepoProfileLocation;
   beforeEach(async () => {
     loc = await createTempProfileLocation("doctor-test-");
   });
@@ -218,7 +219,7 @@ describe("checkDevToken", () => {
 // ---------------------------------------------------------------------------
 
 describe("checkGitignoreEntry", () => {
-  let loc: ProfileLocation;
+  let loc: MonorepoProfileLocation;
   beforeEach(async () => {
     loc = await createTempProfileLocation("doctor-test-");
   });
@@ -322,11 +323,14 @@ describe("runDoctor", () => {
       defaults: { serverId: "srv_1", channelId: "ch_1" },
     });
 
-    expect(result.checks).toHaveLength(7);
-    expect(result.summary).toEqual({ pass: 7, warn: 0, fail: 0 });
+    expect(result.checks).toHaveLength(8);
+    expect(result.summary).toEqual({ pass: 8, warn: 0, fail: 0 });
     for (const c of result.checks) {
       expect(c.status).toBe("pass");
     }
+    // Profile-dir check now leads the output, reporting the resolution tier.
+    expect(result.checks[0]?.name).toBe("profile-dir");
+    expect(result.checks[0]?.detail).toContain("monorepo walk");
   });
 
   it("reports independent failures without short-circuiting", async () => {
@@ -348,10 +352,11 @@ describe("runDoctor", () => {
       defaults: {},
     });
 
-    expect(result.checks).toHaveLength(7);
-    // All 7 checks should have run — none short-circuited
+    expect(result.checks).toHaveLength(8);
+    // All 8 checks should have run — none short-circuited
     const names = result.checks.map((c) => c.name);
     expect(names).toEqual([
+      "profile-dir",
       "profile",
       "token",
       "gateway",
@@ -361,9 +366,9 @@ describe("runDoctor", () => {
       "defaults",
     ]);
 
-    // profile: warn, token: fail, gateway: fail, auth: fail,
-    // dev-token: warn, gitignore: warn, defaults: warn
-    expect(result.summary.pass).toBe(0);
+    // profile-dir: pass, profile: warn, token: fail, gateway: fail,
+    // auth: fail, dev-token: warn, gitignore: warn, defaults: warn
+    expect(result.summary.pass).toBe(1);
     expect(result.summary.fail + result.summary.warn).toBe(7);
   });
 

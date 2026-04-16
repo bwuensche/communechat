@@ -241,6 +241,17 @@ export function writeProgress(event: ProgressEvent): void {
   writeStderrLine(JSON.stringify(event));
 }
 
+/**
+ * Emit a single warning line to stderr. Used for one-off operator notices
+ * like the `--allow-version-drift` bypass advisory. Plain text, not an
+ * envelope — callers should pass a short human-readable sentence. Suppressed
+ * by `--quiet`.
+ */
+export function writeWarning(message: string): void {
+  if (prefs.quiet) return;
+  writeStderrLine(`warning: ${message}`);
+}
+
 // ---------------------------------------------------------------------------
 // Debug diagnostics on stderr (--debug / --trace). Suppressed by --quiet.
 // ---------------------------------------------------------------------------

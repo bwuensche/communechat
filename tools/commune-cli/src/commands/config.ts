@@ -173,10 +173,14 @@ export function register(program: Command): void {
     )
     .action(
       runHandler<SetOptions>(async (opts, ctx) => {
-        const result = await setDefaults(ctx.profile.name, {
-          ...(opts.serverId ? { serverId: opts.serverId } : {}),
-          ...(opts.channelId ? { channelId: opts.channelId } : {}),
-        });
+        const result = await setDefaults(
+          ctx.profile.name,
+          {
+            ...(opts.serverId ? { serverId: opts.serverId } : {}),
+            ...(opts.channelId ? { channelId: opts.channelId } : {}),
+          },
+          ctx.profileLocation,
+        );
         emitSuccess(result);
       }),
     );
@@ -196,7 +200,10 @@ export function register(program: Command): void {
     .description("Show the current defaults for the active profile")
     .action(
       runHandler<ShowOptions>(async (_opts, ctx) => {
-        const result = await showDefaults(ctx.profile.name);
+        const result = await showDefaults(
+          ctx.profile.name,
+          ctx.profileLocation,
+        );
         emitSuccess(result);
       }),
     );
@@ -215,11 +222,15 @@ export function register(program: Command): void {
     .option("--all", "Clear both defaults")
     .action(
       runHandler<ClearOptions>(async (opts, ctx) => {
-        const result = await clearDefaults(ctx.profile.name, {
-          ...(opts.serverId ? { serverId: true } : {}),
-          ...(opts.channelId ? { channelId: true } : {}),
-          ...(opts.all ? { all: true } : {}),
-        });
+        const result = await clearDefaults(
+          ctx.profile.name,
+          {
+            ...(opts.serverId ? { serverId: true } : {}),
+            ...(opts.channelId ? { channelId: true } : {}),
+            ...(opts.all ? { all: true } : {}),
+          },
+          ctx.profileLocation,
+        );
         emitSuccess(result);
       }),
     );

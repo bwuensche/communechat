@@ -39,7 +39,7 @@ describe("runResetState", () => {
     expect(result.revokedTokens).toEqual([]);
     // fetch should never be called when there is nothing to tear down
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(profile.clearProfile).toHaveBeenCalledWith("dev");
+    expect(profile.clearProfile).toHaveBeenCalledWith("dev", undefined);
   });
 
   it("deletes server and revokes bootstrap tokens when profile has full state (exit 0)", async () => {
@@ -95,7 +95,7 @@ describe("runResetState", () => {
     // "other-token" should NOT be revoked (name filter)
     expect(result.revokedTokens).not.toContain("tok_2");
     expect(result.cleared).toBe(true);
-    expect(profile.clearProfile).toHaveBeenCalledWith("dev");
+    expect(profile.clearProfile).toHaveBeenCalledWith("dev", undefined);
   });
 
   it("swallows server deletion failure — still returns exit 0", async () => {
@@ -232,6 +232,6 @@ describe("runResetState", () => {
     expect(result.deletedServer).toBe("srv_staging");
     expect(result.revokedTokens).toEqual([]);
     expect(result.cleared).toBe(true);
-    expect(profile.clearProfile).toHaveBeenCalledWith("staging");
+    expect(profile.clearProfile).toHaveBeenCalledWith("staging", undefined);
   });
 });
