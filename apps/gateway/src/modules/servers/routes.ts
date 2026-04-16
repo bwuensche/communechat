@@ -202,7 +202,12 @@ const serverRoutes = new Hono()
       }
     }
 
-    const updates: Record<string, any> = {};
+    const updates: {
+      name?: string;
+      description?: string | null;
+      iconKey?: string | null;
+      iconUrl?: string | null;
+    } = {};
     if (name) updates.name = name.trim();
     if (description !== null) updates.description = description;
     if (newIconKey !== undefined) {

@@ -450,7 +450,7 @@ import("./modules/embeddings/embedding-worker")
 export default {
   port,
   maxRequestBodySize: 26 * 1024 * 1024, // 25MB file limit + 1MB headroom (safety net for chunked encoding)
-  fetch: async (request: Request, server: any) => {
+  fetch: async (request: Request, server: import("bun").Server<unknown>) => {
     // Check if this is a WebSocket upgrade request to /ws
     const url = new URL(request.url);
     if (url.pathname === "/ws") {

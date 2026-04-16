@@ -84,6 +84,23 @@ function resolveSearchMode(requested?: SearchMode): SearchMode {
   return requested;
 }
 
+/** Raw row shape returned by the hybrid/vector search SQL queries. */
+interface SearchResultRow {
+  message_id: string;
+  content: string;
+  author_id: string;
+  author_username: string;
+  author_display_name: string | null;
+  author_avatar_url: string | null;
+  channel_id: string;
+  channel_name: string;
+  created_at: string;
+  edited_at: string | null;
+  similarity: number | null;
+  rrf_score: number;
+  total_count: number;
+}
+
 // ============ Hybrid Search (F051) ============
 
 interface HybridSearchResult {
@@ -189,8 +206,8 @@ async function hybridSearch(
 
   // ARCH-004: Total count extracted from window function in the main query,
   // eliminating the duplicate CTE execution that previously doubled CPU cost.
-  const rows = results as unknown as any[];
-  const total = rows.length > 0 ? Number(rows[0].total_count) : 0;
+  const rows = results as unknown as SearchResultRow[];
+  const total = rows.length > 0 ? Number(rows[0]!.total_count) : 0;
 
   return {
     results: rows.map((r) => ({
@@ -262,8 +279,8 @@ async function semanticSearch(
   `);
 
   // ARCH-004: Total count from window function eliminates duplicate vector scan
-  const rows = results as unknown as any[];
-  const total = rows.length > 0 ? Number(rows[0].total_count) : 0;
+  const rows = results as unknown as SearchResultRow[];
+  const total = rows.length > 0 ? Number(rows[0]!.total_count) : 0;
 
   return {
     results: rows.map((r) => ({

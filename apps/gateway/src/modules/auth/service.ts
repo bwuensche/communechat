@@ -217,7 +217,7 @@ export async function resendVerification(
 
 // F020: Helper function to track login attempt
 async function recordLoginAttempt(
-  userId: string,
+  userId: string | null,
   success: boolean,
   failureReason?: string,
   ipAddress?: string,
@@ -228,6 +228,11 @@ async function recordLoginAttempt(
     log.warn("Login failed", { reason: failureReason, email, ipAddress });
     loginFailuresCounter?.inc({ type: failureReason });
   }
+
+  // user_login_history.user_id is NOT NULL — skip the insert when the user
+  // doesn't exist (e.g., USER_NOT_FOUND). The structured log + counter above
+  // still fire, which is sufficient for alerting on brute-force attempts.
+  if (!userId) return;
 
   try {
     await db.insert(userLoginHistory).values({
@@ -276,7 +281,7 @@ export async function loginUser(
   if (!row) {
     // Record failed login attempt
     await recordLoginAttempt(
-      null as any,
+      null,
       false,
       "USER_NOT_FOUND",
       ipAddress,

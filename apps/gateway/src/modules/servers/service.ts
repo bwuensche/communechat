@@ -345,6 +345,7 @@ export async function updateServer(
   updates: {
     name?: string;
     description?: string | null;
+    iconKey?: string | null;
     iconUrl?: string | null;
   },
 ): Promise<ServerResult<Server>> {

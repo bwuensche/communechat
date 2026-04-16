@@ -258,75 +258,75 @@ export function validateBlock(
       break;
 
     case "card":
-      validateCardBlock(block as any, path, errors);
+      validateCardBlock(block, path, errors);
       break;
 
     case "list":
-      validateListBlock(block as any, path, errors);
+      validateListBlock(block, path, errors);
       break;
 
     case "progress":
-      validateProgressBlock(block as any, path, errors);
+      validateProgressBlock(block, path, errors);
       break;
 
     case "alert":
-      validateAlertBlock(block as any, path, errors);
+      validateAlertBlock(block, path, errors);
       break;
 
     case "badge-group":
-      validateBadgeGroupBlock(block as any, path, errors);
+      validateBadgeGroupBlock(block, path, errors);
       break;
 
     case "accordion":
-      validateAccordionBlock(block as any, path, errors);
+      validateAccordionBlock(block, path, errors);
       break;
 
     case "svg":
-      validateSvgBlock(block as any, path, errors);
+      validateSvgBlock(block, path, errors);
       break;
 
     case "stat-delta":
-      validateStatDeltaBlock(block as any, path, errors);
+      validateStatDeltaBlock(block, path, errors);
       break;
 
     case "comparison":
-      validateComparisonBlock(block as any, path, errors);
+      validateComparisonBlock(block, path, errors);
       break;
 
     case "timeline":
-      validateTimelineBlock(block as any, path, errors);
+      validateTimelineBlock(block, path, errors);
       break;
 
     case "stepper":
-      validateStepperBlock(block as any, path, errors);
+      validateStepperBlock(block, path, errors);
       break;
 
     case "approval":
-      validateApprovalBlock(block as any, path, errors);
+      validateApprovalBlock(block, path, errors);
       break;
 
     case "diff-viewer":
-      validateDiffViewerBlock(block as any, path, errors);
+      validateDiffViewerBlock(block, path, errors);
       break;
 
     case "sparkline-row":
-      validateSparklineRowBlock(block as any, path, errors);
+      validateSparklineRowBlock(block, path, errors);
       break;
 
     case "poll":
-      validatePollBlock(block as any, path, errors);
+      validatePollBlock(block, path, errors);
       break;
 
     case "checklist":
-      validateChecklistBlock(block as any, path, errors);
+      validateChecklistBlock(block, path, errors);
       break;
 
     case "heatmap-calendar":
-      validateHeatmapCalendarBlock(block as any, path, errors);
+      validateHeatmapCalendarBlock(block, path, errors);
       break;
 
     case "map":
-      validateMapBlock(block as any, path, errors);
+      validateMapBlock(block, path, errors);
       break;
 
     default:
