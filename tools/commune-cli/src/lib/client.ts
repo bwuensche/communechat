@@ -35,6 +35,7 @@ import { customAlphabet } from "nanoid";
 
 import { DEV_BOOTSTRAP_TOKEN_HINT } from "./dev-secret";
 import { CliError, cliErrorCodeFromStatus } from "./errors";
+import { emitDebug } from "./output";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -62,6 +63,10 @@ export interface ClientOptions {
   fetch?: typeof fetch;
   /** Override the per-request timeout. Mostly for tests. */
   timeoutMs?: number;
+  /** Emit HTTP request/response diagnostics to stderr. */
+  debug?: boolean;
+  /** Like debug but includes full request/response bodies. Implies debug. */
+  trace?: boolean;
 }
 
 export interface RawRequestInit {
@@ -107,6 +112,8 @@ export class CliClient {
   private readonly csrfToken?: string;
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
+  private readonly debug: boolean;
+  private readonly trace: boolean;
 
   /** Whether this client has an auth token configured. */
   get hasAuth(): boolean {
@@ -120,6 +127,8 @@ export class CliClient {
     this.csrfToken = opts.csrfToken;
     this.fetchImpl = opts.fetch ?? fetch;
     this.timeoutMs = opts.timeoutMs ?? REQUEST_TIMEOUT_MS;
+    this.trace = Boolean(opts.trace);
+    this.debug = this.trace || Boolean(opts.debug);
 
     // hc() uses the base URL and our custom fetch. We bind `customFetch` so
     // the closure captures `this`.
@@ -273,6 +282,19 @@ export class CliClient {
       headers.set("content-type", "application/json");
     }
 
+    const method = (init?.method ?? "GET").toUpperCase();
+    const url = String(input);
+
+    if (this.debug) {
+      emitDebug("debug:request", {
+        method,
+        url,
+        headers: redactHeaders(headers),
+        body: formatRequestBody(init?.body, this.trace),
+      });
+    }
+
+    const startTime = performance.now();
     const controller = new AbortController();
     const timeout = noTimeout
       ? null
@@ -284,6 +306,25 @@ export class CliClient {
         headers,
         signal: controller.signal,
       });
+
+      if (this.debug) {
+        const timingMs = Math.round(performance.now() - startTime);
+        const resData: Record<string, unknown> = {
+          status: response.status,
+          statusText: response.statusText,
+          headers: redactResponseHeaders(response.headers),
+          timingMs,
+        };
+        if (this.trace) {
+          // Clone before reading body so downstream consumers still get it.
+          const cloned = response.clone();
+          const bodyText = await cloned.text();
+          resData.body =
+            bodyText.length > 2000 ? bodyText.slice(0, 2000) + "..." : bodyText;
+        }
+        emitDebug("debug:response", resData);
+      }
+
       return response;
     } catch (err) {
       // AbortError + network errors both land here.
@@ -301,6 +342,101 @@ export class CliClient {
       if (timeout) clearTimeout(timeout);
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Debug helpers (private to this module).
+// ---------------------------------------------------------------------------
+
+const DEBUG_BODY_PREVIEW_LENGTH = 200;
+const SENSITIVE_COOKIES = new Set([
+  "csrf_token",
+  "access_token",
+  "refresh_token",
+]);
+
+type HeaderRedactor = (value: string) => string;
+
+/** Apply per-header-name redaction transforms; pass through unmatched headers. */
+function buildRedactedHeaders(
+  headers: Headers,
+  rules: Record<string, HeaderRedactor>,
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  headers.forEach((value, key) => {
+    const rule = rules[key.toLowerCase()];
+    result[key] = rule ? rule(value) : value;
+  });
+  return result;
+}
+
+const REQUEST_HEADER_RULES: Record<string, HeaderRedactor> = {
+  authorization: redactAuthorization,
+  cookie: redactCookieHeader,
+  "x-csrf-token": () => "<redacted>",
+};
+
+const RESPONSE_HEADER_RULES: Record<string, HeaderRedactor> = {
+  "set-cookie": redactSetCookieValue,
+  authorization: redactAuthorization,
+};
+
+function redactHeaders(headers: Headers): Record<string, string> {
+  return buildRedactedHeaders(headers, REQUEST_HEADER_RULES);
+}
+
+function redactResponseHeaders(headers: Headers): Record<string, string> {
+  return buildRedactedHeaders(headers, RESPONSE_HEADER_RULES);
+}
+
+/**
+ * Redact an Authorization header value:
+ * - JWT (starts with "Bearer eyJ"): "Bearer <redacted>"
+ * - cmc_* API token: "Bearer cmc_<redacted>" (prefix only, no entropy)
+ * - Anything else (devBootstrap, adminkey_, unknown): "Bearer <redacted>"
+ */
+function redactAuthorization(value: string): string {
+  if (!value.startsWith("Bearer ")) return "<redacted>";
+  const token = value.slice(7);
+  if (token.startsWith("cmc_")) return "Bearer cmc_<redacted>";
+  return "Bearer <redacted>";
+}
+
+function redactCookieHeader(value: string): string {
+  return value
+    .split("; ")
+    .map((pair) => {
+      const eq = pair.indexOf("=");
+      if (eq === -1) return pair;
+      const name = pair.slice(0, eq).trim().toLowerCase();
+      if (SENSITIVE_COOKIES.has(name)) return `${pair.slice(0, eq)}=<redacted>`;
+      return pair;
+    })
+    .join("; ");
+}
+
+/** Blanks the cookie value but preserves name and attributes (Path, HttpOnly, etc.). */
+function redactSetCookieValue(raw: string): string {
+  const eq = raw.indexOf("=");
+  if (eq === -1) return raw;
+  const semi = raw.indexOf(";", eq);
+  const attrs = semi !== -1 ? raw.slice(semi) : "";
+  return `${raw.slice(0, eq)}=<redacted>${attrs}`;
+}
+
+function formatRequestBody(
+  body: BodyInit | null | undefined,
+  trace: boolean,
+): string | undefined {
+  if (body == null) return undefined;
+  if (typeof FormData !== "undefined" && body instanceof FormData)
+    return "[FormData]";
+  if (typeof body === "string") {
+    if (trace) return body;
+    if (body.length <= DEBUG_BODY_PREVIEW_LENGTH) return body;
+    return body.slice(0, DEBUG_BODY_PREVIEW_LENGTH) + "...";
+  }
+  return "[binary]";
 }
 
 /**

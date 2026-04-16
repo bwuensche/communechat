@@ -18,6 +18,8 @@ import {
 export interface GlobalFlags {
   json?: boolean;
   quiet?: boolean;
+  debug?: boolean;
+  trace?: boolean;
   token?: string;
   url?: string;
   adminUrl?: string;
@@ -68,6 +70,8 @@ export async function buildContext(
     ...(profile.token ? { token: profile.token } : {}),
     ...(profile.entry?.csrfToken ? { csrfToken: profile.entry.csrfToken } : {}),
     ...(devBootstrapToken ? { devBootstrapToken } : {}),
+    ...(flags.debug ? { debug: true } : {}),
+    ...(flags.trace ? { trace: true } : {}),
   });
 
   // Lazy: only constructed when a handler accesses ctx.adminClient.

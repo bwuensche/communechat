@@ -136,6 +136,26 @@ Precedence:
 - Profile fields (`--token`, `--url`): flag > env var > profile file.
 - Dev bootstrap token (`--dev-token`): flag > env var > `.commune-cli/dev-secret` file.
 
+## Debugging
+
+Two flags emit HTTP diagnostics to stderr (never stdout — I11 is preserved):
+
+```bash
+# Show method, URL, redacted headers, status, timing on every request:
+pnpm -s commune-cli --debug auth whoami 2>debug.log
+
+# Everything --debug does, plus full request/response bodies:
+pnpm -s commune-cli --trace auth whoami 2>trace.log
+
+# Inspect the NDJSON output:
+cat debug.log | jq .
+```
+
+`--trace` implies `--debug`. Both are suppressed by `--quiet`. All sensitive
+headers (Authorization, Cookie, X-CSRF-Token, Set-Cookie) are automatically
+redacted — JWTs appear as `Bearer <redacted>`, API tokens as
+`Bearer cmc_<redacted>`.
+
 ## Schema dump
 
 ```bash

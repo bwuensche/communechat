@@ -51,6 +51,8 @@ program
     "Force JSON output (otherwise: pretty on TTY, JSON when piped)",
   )
   .option("--quiet", "Suppress progress events on stderr")
+  .option("--debug", "Emit HTTP request/response diagnostics to stderr")
+  .option("--trace", "Like --debug but includes full request/response bodies")
   .option(
     "--token <token>",
     "Bearer token (overrides profile and env). WARNING: visible in `ps aux` — prefer COMMUNE_TOKEN env or the active profile.",

@@ -444,6 +444,39 @@ file against the CLI maintainer.
   list them until they ship. Don't ask the CLI to do them yet. (File
   commands now ship — see Recipe 6.)
 
+## Recipe 11 — Debug auth/CSRF failures
+
+When a command fails with `E_AUTH` or an unexpected status, use `--debug` to
+see exactly what was sent and received:
+
+```bash
+# See request/response diagnostics on stderr:
+pnpm -s commune-cli --debug auth whoami 2>debug.log
+cat debug.log | jq .
+
+# Example output (each line is valid NDJSON):
+# {"type":"debug:request","data":{"method":"GET","url":"http://localhost:3000/api/v1/users/@me","headers":{"authorization":"Bearer <redacted>","x-request-id":"req_abc123"}}}
+# {"type":"debug:response","data":{"status":200,"statusText":"OK","headers":{...},"timingMs":42}}
+```
+
+For more detail (full bodies), use `--trace`:
+
+```bash
+# Includes request + response bodies:
+pnpm -s commune-cli --trace token create --name test --scopes messages:send 2>trace.log
+cat trace.log | jq .
+```
+
+Key things to check in debug output:
+
+- **CSRF issues**: verify `cookie` and `x-csrf-token` headers are present
+  (values are redacted but their presence confirms injection)
+- **Auth issues**: verify `authorization` header exists
+- **Routing issues**: check the URL matches your expectation
+- **Timing issues**: `timingMs` shows latency per request
+
+Both flags are suppressed by `--quiet` and never contaminate stdout (I11).
+
 ## Related skills
 
 - `.claude/skills/frontend-test/SKILL.md` — the E2E browser test skill. Phase 2

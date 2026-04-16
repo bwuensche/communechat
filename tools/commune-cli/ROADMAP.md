@@ -490,11 +490,19 @@ Lower priority than surface expansion. Ship when someone has a concrete reason.
 
 ## Phase 5 — Observability and DX polish
 
-### 5.1 Verbose error diagnostics
+### 5.1 Verbose error diagnostics ✅
 
-- [ ] ⬜️ `--debug` flag — emits the full HTTP request (method, URL, headers
-      minus Authorization, redacted body) to stderr before the envelope
-- [ ] ⬜️ `--trace` flag — also dumps the response headers + body
+- [x] ✅ `--debug` flag — emits `debug:request` and `debug:response`
+      NDJSON envelopes to stderr on every HTTP request. Includes method,
+      URL, redacted headers (Authorization, Cookie, X-CSRF-Token, Set-Cookie
+      all redacted), body preview (first 200 chars), status, and timing.
+- [x] ✅ `--trace` flag — everything `--debug` does, plus full request body
+      and response body (first 2000 chars). `--trace` implies `--debug`.
+- [x] ✅ Security hardened: Authorization fully redacted for JWT/devBootstrap
+      tokens, `cmc_<redacted>` for API tokens. Cookie values redacted.
+      Set-Cookie values redacted (preserves attributes). Passed security review.
+- [x] ✅ 18 new unit tests (12 debug/trace + 3 security redaction + 3 format).
+      Baseline 213 → 231. Schema walker: 45 commands unchanged.
 
 ### 5.2 Performance budget for `commune-cli schema`
 

@@ -38,6 +38,7 @@ tools/commune-cli/
 │   │   ├── permissions.ts # CLI-side BigInt permission helpers (parse/format/decode/resolve names)
 │   │   ├── ws-client.ts   # reconnecting WebSocket wrapper (ws package, Bearer auth at upgrade)
 │   │   ├── csrf.test.ts   # CSRF double-submit header injection tests
+│   │   ├── debug.test.ts  # --debug/--trace HTTP diagnostics + header redaction tests
 │   │   └── version.ts     # CLI_VERSION string
 │   ├── commands/
 │   │   ├── _helpers.ts    # runHandler(), emitSuccess(), withMeta()

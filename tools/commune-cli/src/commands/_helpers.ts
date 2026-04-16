@@ -51,6 +51,8 @@ function getGlobalFlags(cmd: Command): GlobalFlags {
   return {
     json: Boolean(opts.json),
     quiet: Boolean(opts.quiet),
+    ...(opts.debug ? { debug: true } : {}),
+    ...(opts.trace ? { trace: true } : {}),
     ...(opts.token ? { token: String(opts.token) } : {}),
     ...(opts.url ? { url: String(opts.url) } : {}),
     ...(opts.adminUrl ? { adminUrl: String(opts.adminUrl) } : {}),

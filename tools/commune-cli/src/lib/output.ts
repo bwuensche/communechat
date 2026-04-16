@@ -233,6 +233,29 @@ export function writeProgress(event: ProgressEvent): void {
 }
 
 // ---------------------------------------------------------------------------
+// Debug diagnostics on stderr (--debug / --trace). Suppressed by --quiet.
+// ---------------------------------------------------------------------------
+
+export interface DebugEnvelope {
+  type: "debug:request" | "debug:response";
+  data: Record<string, unknown>;
+}
+
+/**
+ * Emit a debug diagnostic line to stderr as NDJSON.
+ * Follows the same convention as `writeProgress` — stderr-only, one JSON
+ * object per line, suppressed by `--quiet`.
+ */
+export function emitDebug(
+  type: DebugEnvelope["type"],
+  data: Record<string, unknown>,
+): void {
+  if (prefs.quiet) return;
+  const envelope: DebugEnvelope = { type, data };
+  writeStderrLine(JSON.stringify(envelope));
+}
+
+// ---------------------------------------------------------------------------
 // Pretty renderers. Kept intentionally lightweight — no heavy deps.
 // ---------------------------------------------------------------------------
 
