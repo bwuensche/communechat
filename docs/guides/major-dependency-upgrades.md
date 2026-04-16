@@ -170,8 +170,8 @@ Checklist of pending major version bumps. Each section explains the key advantag
 
 **Tasks:**
 
-- [ ] Bump `stylelint` to `^17.0.0` in root `package.json` and `packages/stylelint-plugin-commune/package.json`
-- [ ] Bump `stylelint-config-*` and any other stylelint plugin packages to versions that declare stylelint 17 as a peer dep
-- [ ] If CI uses `--formatter github`, switch to `stylelint-formatter-github` package or remove the flag
-- [ ] Replace any programmatic `output` references with `result.code` in custom scripts
-- [ ] Run `pnpm lint` and verify the custom `stylelint-plugin-commune` rules still work under v17
+- [x] Bump `stylelint` to `^17.0.0` in root `package.json` and `packages/stylelint-plugin-commune/package.json`
+- [x] Bump `stylelint-config-*` and any other stylelint plugin packages to versions that declare stylelint 17 as a peer dep
+- [x] If CI uses `--formatter github`, switch to `stylelint-formatter-github` package or remove the flag
+- [x] Replace any programmatic `output` references with `result.code` in custom scripts
+- [x] Run `pnpm lint` and verify the custom `stylelint-plugin-commune` rules still work under v17

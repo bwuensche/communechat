@@ -7,6 +7,7 @@
  */
 
 import stylelint from "stylelint";
+import type { Root, Declaration } from "postcss";
 import { loadValidTokens, findSimilarTokens } from "../utils/extract-tokens.js";
 
 const ruleName = "@commune/no-undefined-tokens";
@@ -25,8 +26,12 @@ const meta = {
   url: "https://github.com/your-org/commune/blob/main/packages/stylelint-plugin-commune/docs/no-undefined-tokens.md",
 };
 
-const ruleFunction: stylelint.Rule = (primary, _secondaryOptions, _context) => {
-  return (root, result) => {
+const ruleFunction: stylelint.Rule = (
+  primary: boolean,
+  _secondaryOptions: Record<string, unknown>,
+  _context: stylelint.RuleContext,
+) => {
+  return (root: Root, result: stylelint.PostcssResult) => {
     const validOptions = stylelint.utils.validateOptions(result, ruleName, {
       actual: primary,
     });
@@ -51,7 +56,7 @@ const ruleFunction: stylelint.Rule = (primary, _secondaryOptions, _context) => {
     }
 
     // Walk through all declarations in the CSS
-    root.walkDecls((decl) => {
+    root.walkDecls((decl: Declaration) => {
       // Match var(--token-name) patterns in the declaration value
       // eslint-disable-next-line security/detect-unsafe-regex -- Pattern bounded by CSS value length
       const varPattern = /var\((--[\w-]+)(?:,\s*[^)]+)?\)/g;
