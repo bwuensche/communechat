@@ -14,9 +14,11 @@
 import { describe, it, expect } from "vitest";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const REPO_ROOT = path.resolve(__dirname, "../../..");
-const CLI_ENTRY = path.resolve(__dirname, "./cli.ts");
+const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(TEST_DIR, "../../..");
+const CLI_ENTRY = path.resolve(TEST_DIR, "./cli.ts");
 
 interface CliResult {
   exitCode: number;

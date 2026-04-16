@@ -393,12 +393,15 @@ Documented so future agents don't rediscover them from scratch.
   file) or `--metadata-only` (skip the binary, return the `file` metadata
   envelope). Passing neither is a hard `E_USAGE` — the CLI never writes
   binary content to stdout (I11).
-- **`@commune/utils` is CJS-shaped.** Forces `tools/commune-cli/package.json`
-  NOT to set `"type": "module"`. `moduleResolution: "bundler"` in tsconfig
-  keeps types and imports working. Migration to ESM remains a ROADMAP
-  Phase 4.2 cleanup item but is **no longer a prerequisite for Phase 4.1
-  (standalone binary)** — empirically, `bun build --compile` handles the
-  mixed-shape bundle fine (155 modules, 58 MB, 216ms).
+- **CJS/ESM — Resolved (Phase 4.2).** `@commune/utils`, `@commune/types`,
+  `@commune/permissions`, and `tools/commune-cli` all declare
+  `"type": "module"` in their `package.json`. All source is already ESM
+  syntax (no `require()` / `module.exports`); Node-style `__dirname`
+  usage in `cli.test.ts` and `scripts/generate-schema.ts` was replaced
+  with `fileURLToPath(import.meta.url)`. `moduleResolution: "bundler"`
+  in tsconfig still handles in-repo `.ts` imports without extensions,
+  and `bun build --compile` produces an identically-sized bundle (155
+  modules, ~186ms).
 - **Route-hash handshake for standalone binaries.** A compiled CLI embeds
   `BUILD_ROUTE_HASH` and `BUILD_COMMIT` at bun --define time. The first RPC
   call per process fetches `GET /api/v1/meta/version` (unauth, no CSRF) and

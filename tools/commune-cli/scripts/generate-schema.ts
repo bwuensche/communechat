@@ -18,10 +18,7 @@ import { CLI_VERSION } from "../src/lib/version";
 const program = buildFullProgram();
 const schema = buildSchema(program, CLI_VERSION);
 
-const scriptDir =
-  typeof __dirname !== "undefined"
-    ? __dirname
-    : dirname(fileURLToPath(import.meta.url));
+const scriptDir = dirname(fileURLToPath(import.meta.url));
 
 const outPath = resolve(scriptDir, "../../../docs/commune-cli-schema.json");
 const json = JSON.stringify(schema, null, 2) + "\n";

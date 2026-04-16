@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": false,
   "description": "Agent + human friendly CLI for the Commune API gateway",
+  "type": "module",
   "bin": {
     "commune-cli": "./dist/cli.mjs"
   },

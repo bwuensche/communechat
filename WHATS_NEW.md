@@ -12,6 +12,22 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-16: commune-cli Phase 4.2 — ESM migration cleanup
+
+Retired the CJS/ESM note in DESIGN §8. Four workspace packages gained `"type": "module"` in their `package.json`: `@commune/utils`, `@commune/types`, `@commune/permissions`, and `@commune/cli` (`tools/commune-cli/`). All four already used pure ESM syntax — no `require()` / `module.exports` anywhere — so the "migration" was really just flipping the flag.
+
+Two stubborn CJS idioms in the CLI test + script layer needed swapping:
+
+- `tools/commune-cli/src/cli.test.ts` — `__dirname` replaced with `fileURLToPath(import.meta.url)` so the subprocess-spawning cli-wiring tests still locate the CLI entry.
+- `tools/commune-cli/scripts/generate-schema.ts` — dropped the `typeof __dirname !== "undefined"` fallback; now always uses `import.meta.url`.
+
+**Verified**:
+
+- 560 CLI + 998 gateway + 29 admin-gateway + 119 gateway-shared + 21 permissions + 14 utils = **1741 tests green**. Typecheck + lint clean monorepo-wide.
+- `bun build --compile --target=bun-darwin-arm64` against the standalone CLI produces the same 155-module bundle in ~186ms; the resulting binary runs `status` against a live gateway and exits 0.
+
+**Files**: `packages/{utils,types,permissions}/package.json`, `tools/commune-cli/package.json`, `tools/commune-cli/src/cli.test.ts`, `tools/commune-cli/scripts/generate-schema.ts`, `tools/commune-cli/{DESIGN,ROADMAP}.md`.
+
 ### 2026-04-16: commune-cli Phase 4.1 — Standalone binary & route-drift handshake
 
 Shipped the distribution story for agents outside the monorepo (CI workers, remote admin boxes, OpenClaw hosts). The CLI no longer requires a `pnpm-workspace.yaml` checkout — a single compiled binary now runs anywhere.

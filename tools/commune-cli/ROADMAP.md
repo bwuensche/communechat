@@ -488,15 +488,24 @@ binary on the current tree in ~216ms (155 modules, 58 MB), so Phase 4.2
 - [ ] ⬜️ `homebrew-commune-cli` repo with formula auto-updated on release
 - [ ] ⬜️ Document `brew tap <org>/commune-cli && brew install commune-cli`
 
-### 4.2 ESM migration for `@commune/utils`
+### 4.2 ESM migration for `@commune/utils` ✅
 
-No longer blocks Phase 4.1 — deferred as cleanup.
-
-- [ ] ⬜️ Add `"type": "module"` to `packages/utils/package.json`
-- [ ] ⬜️ Rewrite imports / exports to pure ESM
-- [ ] ⬜️ Re-enable `"type": "module"` in `tools/commune-cli/package.json`
-- [ ] ⬜️ Verify `hc<AppType>()` + commander + zod imports still work
-- [ ] ⬜️ Update `DESIGN.md` section 8 to retire the CJS/ESM note
+- [x] ✅ `"type": "module"` added to `packages/utils/package.json`,
+      `packages/types/package.json`, `packages/permissions/package.json`,
+      and `tools/commune-cli/package.json`. All four already contained
+      pure ESM syntax (no `require()` / `module.exports`) so no code
+      rewrite was needed — only the `package.json` flag.
+- [x] ✅ `__dirname` replaced with `fileURLToPath(import.meta.url)` in
+      `tools/commune-cli/src/cli.test.ts` and the `typeof __dirname`
+      fallback removed from `tools/commune-cli/scripts/generate-schema.ts`.
+- [x] ✅ Verified `hc<AppType>()` + commander + zod imports still work:
+      560 CLI tests pass, `bun build --compile` still produces a working
+      binary (155 modules, ~186ms, identical shape) that responds
+      `exit=0` to `status` against a live gateway.
+- [x] ✅ Full suite: 560 CLI + 998 gateway + 29 admin-gateway + 119
+      gateway-shared + 21 permissions + 14 utils = **1741 tests green**.
+      Typecheck + lint clean monorepo-wide.
+- [x] ✅ DESIGN.md §8 CJS/ESM note retired.
 
 ### 4.3 Schema catalog as a published artifact ✅
 
