@@ -217,7 +217,9 @@ export async function addConnection(
     return false;
   }
 
-  // Remove existing connection for this user (force single connection)
+  // Single-connection-per-user is intentional, and eviction here is
+  // strictly same-user (gated on `connections.has(userId)`) — User A's
+  // `addConnection` cannot reach User B's entry. Not a cross-user DoS vector.
   if (isReconnect) {
     await removeConnection(userId);
   }

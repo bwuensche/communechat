@@ -361,6 +361,56 @@ describe("connection-manager", () => {
       // Should not throw
       await expect(removeConnection("non-existent")).resolves.not.toThrow();
     });
+
+    // ───── WS-001 regression (audit 2026-04-16) ─────
+    //
+    // The 2026-04-16 security audit raised WS-001 claiming any authenticated
+    // user could persistently disconnect a targeted victim by re-opening the
+    // victim's WebSocket. That premise requires *cross-user* eviction.
+    //
+    // Eviction in `addConnection()` is gated on `isReconnect = connections.has(userId)`
+    // — strictly same-user. These tests pin that invariant so a future
+    // refactor can't silently introduce a cross-user eviction path.
+
+    it("WS-001: addConnection for one user does NOT evict another user", async () => {
+      const wsA = createMockWs("user-A");
+      const wsB = createMockWs("user-B");
+
+      await addTrackedConnection("user-A", "Alice", wsA, [serverId1]);
+      expect(isConnected("user-A")).toBe(true);
+
+      // Different user opens a connection.
+      await addTrackedConnection("user-B", "Bob", wsB, [serverId1]);
+
+      // Both users still connected; the existing user A's socket is untouched.
+      expect(isConnected("user-A")).toBe(true);
+      expect(isConnected("user-B")).toBe(true);
+      expect(getStats().totalConnections).toBe(2);
+
+      // Critically: User A's socket was not closed.
+      expect(wsA.close).not.toHaveBeenCalled();
+      // And User A's connection still references the original socket.
+      expect(getConnection("user-A")?.ws).toBe(wsA);
+    });
+
+    it("WS-001: same-user reconnect closes only the prior socket, not other users", async () => {
+      const wsA1 = createMockWs("user-A");
+      const wsA2 = createMockWs("user-A"); // Same user reconnect
+      const wsB = createMockWs("user-B");
+
+      await addTrackedConnection("user-A", "Alice", wsA1, [serverId1]);
+      await addTrackedConnection("user-B", "Bob", wsB, [serverId1]);
+
+      // User A reconnects.
+      await addTrackedConnection("user-A", "Alice", wsA2, [serverId1]);
+
+      // User A's connection is replaced (still 1 connection for them).
+      expect(getConnection("user-A")?.ws).toBe(wsA2);
+      // User B's connection is untouched — no cross-user impact.
+      expect(getConnection("user-B")?.ws).toBe(wsB);
+      expect(wsB.close).not.toHaveBeenCalled();
+      expect(getStats().totalConnections).toBe(2);
+    });
   });
 
   describe("dynamic server membership updates", () => {
