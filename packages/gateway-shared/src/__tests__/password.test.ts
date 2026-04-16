@@ -10,6 +10,8 @@ import {
   hashPassword,
   verifyPassword,
   passwordNeedsRehash,
+  isPasswordHashSaturated,
+  PasswordHashSaturatedError,
   _testing,
 } from "../password";
 
@@ -51,6 +53,56 @@ describe("password utilities", () => {
       parallelism: 4,
     });
     expect(passwordNeedsRehash(oldHash)).toBe(true);
+  });
+
+  describe("RFC 9106 compliance", () => {
+    it("uses SECOND RECOMMENDED parameters (t=3, p=4, m=2^16)", async () => {
+      const { ARGON2_OPTIONS } = await import("../password");
+      // RFC 9106 Section 4 SECOND RECOMMENDED:
+      //   Argon2id, t=3 iterations, p=4 lanes, m=2^16 (64 MiB)
+      expect(ARGON2_OPTIONS.timeCost).toBe(3);
+      expect(ARGON2_OPTIONS.parallelism).toBe(4);
+      expect(ARGON2_OPTIONS.memoryCost).toBe(65536);
+    });
+  });
+
+  describe("saturation guard", () => {
+    it("isPasswordHashSaturated is false when idle", () => {
+      expect(isPasswordHashSaturated()).toBe(false);
+    });
+
+    it("exposes MAX_QUEUE_DEPTH and timeout for testability", () => {
+      expect(_testing.MAX_QUEUE_DEPTH).toBeGreaterThan(0);
+      expect(_testing.QUEUE_WAIT_TIMEOUT_MS).toBeGreaterThan(0);
+    });
+
+    it("PasswordHashSaturatedError carries the PASSWORD_HASH_SATURATED code", () => {
+      const err = new PasswordHashSaturatedError("queue_full");
+      expect(err.code).toBe("PASSWORD_HASH_SATURATED");
+      expect(err).toBeInstanceOf(Error);
+    });
+
+    it("reports saturated=true while all slots are occupied AND a waiter is queued", async () => {
+      // Kick off MAX_CONCURRENT_HASHES + 1 hashes. The +1 must queue.
+      const { MAX_CONCURRENT_HASHES } = _testing;
+      const total = MAX_CONCURRENT_HASHES + 1;
+      const inFlight: Array<Promise<string>> = [];
+
+      let observedSaturated = false;
+      for (let i = 0; i < total; i++) {
+        inFlight.push(hashPassword(`saturation-probe-${i}`));
+        // Sample saturation midway — at least once during the batch the
+        // queue must have had a waiter while slots were full.
+        if (i === total - 1 && isPasswordHashSaturated()) {
+          observedSaturated = true;
+        }
+      }
+
+      await Promise.all(inFlight);
+      expect(observedSaturated).toBe(true);
+      // After drain, saturation flag should clear again.
+      expect(isPasswordHashSaturated()).toBe(false);
+    });
   });
 
   describe("concurrency semaphore", () => {

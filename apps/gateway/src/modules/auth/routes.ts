@@ -303,12 +303,22 @@ const authRoutes = new Hono()
     let refreshToken = getCookie(c, REFRESH_TOKEN_COOKIE);
 
     if (!refreshToken) {
-      // Fallback to body for backward compatibility
+      // Fallback to body for backward compatibility. Validate shape and
+      // bound length — a refresh JWT is ~200-400 chars; 1024 is generous.
       try {
-        const body = await c.req.json();
-        refreshToken = body.refreshToken;
+        const body = (await c.req.json()) as unknown;
+        const candidate =
+          body &&
+          typeof body === "object" &&
+          "refreshToken" in body &&
+          typeof (body as { refreshToken: unknown }).refreshToken === "string"
+            ? (body as { refreshToken: string }).refreshToken
+            : undefined;
+        if (candidate && candidate.length > 0 && candidate.length <= 1024) {
+          refreshToken = candidate;
+        }
       } catch {
-        // No body provided
+        // No body / invalid JSON — fall through to MISSING_TOKEN below
       }
     }
 

@@ -4,4 +4,6 @@ export {
   hashPassword,
   verifyPassword,
   passwordNeedsRehash,
+  isPasswordHashSaturated,
+  PasswordHashSaturatedError,
 } from "@commune/gateway-shared";

@@ -11,6 +11,10 @@ export {
   type TokenPayload,
   type TokenError,
   type TokenResult,
+  type TokenAudience,
+  type TokenIssueOptions,
+  type TokenVerifyOptions,
+  AUDIENCES,
   generateAccessToken,
   generateRefreshToken,
   verifyToken,
@@ -23,7 +27,17 @@ export {
   hashPassword,
   verifyPassword,
   passwordNeedsRehash,
+  isPasswordHashSaturated,
+  setPasswordMetricsCounters,
+  PasswordHashSaturatedError,
 } from "./password";
+
+// Login helpers (shared timing equalization, per-account rate limit, rehash)
+export {
+  verifyPasswordConstantTime,
+  checkPerAccountLoginRateLimit,
+  maybeRehashInBackground,
+} from "./auth-login";
 
 // Cookie utilities
 export {
@@ -84,7 +98,7 @@ export { markPublic, authGate } from "./auth-gate";
 export { requestContextMiddleware } from "./request-context";
 
 // Client IP extraction
-export { getClientIp } from "./client-ip";
+export { getClientIp, type GetClientIpOptions } from "./client-ip";
 
 // Metrics (F059)
 export {

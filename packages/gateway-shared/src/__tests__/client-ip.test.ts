@@ -128,6 +128,33 @@ describe("getClientIp", () => {
     });
   });
 
+  describe("headerOrder override (Cloudflare-first)", () => {
+    const cfOrder = [
+      "cf-connecting-ip",
+      "x-forwarded-for",
+      "x-real-ip",
+    ] as const;
+
+    it("prefers cf-connecting-ip when configured", () => {
+      const ctx = makeCtx({
+        "cf-connecting-ip": "203.0.113.5",
+        "x-real-ip": "10.0.0.1",
+      });
+      expect(getClientIp(ctx, { headerOrder: cfOrder })).toBe("203.0.113.5");
+    });
+
+    it("falls through the configured chain in order", () => {
+      const ctx = makeCtx({ "x-real-ip": "198.51.100.9" });
+      expect(getClientIp(ctx, { headerOrder: cfOrder })).toBe("198.51.100.9");
+    });
+
+    it("returns null when every header in the chain is invalid (production)", () => {
+      process.env.NODE_ENV = "production";
+      const ctx = makeCtx({ "cf-connecting-ip": "not-an-ip" });
+      expect(getClientIp(ctx, { headerOrder: cfOrder })).toBeNull();
+    });
+  });
+
   describe("IP validation", () => {
     it("rejects IPs with leading zeros (potential octal confusion)", () => {
       // 0192.168.1.1 is syntactically invalid for our regex

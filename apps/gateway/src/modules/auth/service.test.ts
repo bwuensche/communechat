@@ -133,6 +133,64 @@ describe("auth-service", () => {
       expect(storeSession).toHaveBeenCalled();
     });
 
+    it("stores the NEW session BEFORE deleting the OLD one (SEC-002 TOCTOU)", async () => {
+      const mockSession = {
+        userId: "user-id",
+        deviceId: "device-123",
+        createdAt: new Date().toISOString(),
+      };
+      const mockTokens = {
+        accessToken: "new-access-token",
+        refreshToken: "new-refresh-token",
+        expiresIn: 900,
+      };
+
+      (getSession as any).mockResolvedValue(mockSession);
+      (generateTokenPair as any).mockResolvedValue(mockTokens);
+
+      // Capture call order — regression guard against the old TOCTOU where
+      // deleteSession ran before storeSession. If storeSession throws, the
+      // user must not be left without any session (ergo store-before-delete).
+      const order: string[] = [];
+      (storeSession as any).mockImplementation(async () => {
+        order.push("storeSession");
+      });
+      (deleteSession as any).mockImplementation(async () => {
+        order.push("deleteSession");
+      });
+
+      const result = await refreshTokens("old-refresh-token");
+
+      expect(result.ok).toBe(true);
+      expect(order).toEqual(["storeSession", "deleteSession"]);
+    });
+
+    it("still returns the new token pair even if old-session cleanup fails", async () => {
+      const mockSession = {
+        userId: "user-id",
+        deviceId: "device-123",
+        createdAt: new Date().toISOString(),
+      };
+      const mockTokens = {
+        accessToken: "new-access-token",
+        refreshToken: "new-refresh-token",
+        expiresIn: 900,
+      };
+
+      (getSession as any).mockResolvedValue(mockSession);
+      (generateTokenPair as any).mockResolvedValue(mockTokens);
+      (storeSession as any).mockResolvedValue(undefined);
+      // The old-session delete is best-effort; a transient Redis hiccup
+      // must NOT fail the rotation — the new session is authoritative.
+      (deleteSession as any).mockRejectedValueOnce(new Error("redis flaky"));
+
+      const result = await refreshTokens("old-refresh-token");
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.accessToken).toBe("new-access-token");
+      }
+    });
+
     it("should rotate tokens and store new session", async () => {
       const mockSession = {
         userId: "user-id",

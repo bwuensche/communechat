@@ -6,6 +6,7 @@ import { verifyToken } from "./jwt";
 import { isGlobalAdmin } from "./permissions";
 import { redis } from "./redis";
 import { getCookie, ACCESS_TOKEN_COOKIE } from "./cookies";
+import { getClientIp } from "@commune/gateway-shared";
 
 /**
  * Middleware to protect global admin routes
@@ -43,6 +44,19 @@ export async function globalAdminMiddleware(c: Context, next: Next) {
       {
         code: "INVALID_TOKEN",
         message: "Invalid or expired token",
+      },
+      401,
+    );
+  }
+
+  // JWT-002: reject refresh tokens on protected routes (defense-in-depth;
+  // cookie path already scopes them, but this closes the Authorization: Bearer
+  // bypass where a caller could present a refresh JWT directly).
+  if (tokenResult.value.type !== "access") {
+    return c.json(
+      {
+        code: "INVALID_TOKEN",
+        message: "Invalid token type",
       },
       401,
     );
@@ -88,31 +102,11 @@ export async function globalAdminMiddleware(c: Context, next: Next) {
   return next();
 }
 
-// Validate IP address format (IPv4 or IPv6)
-// IP addresses have fixed max length (15 chars IPv4, 39 chars IPv6)
-const IPV4_REGEX =
-  // eslint-disable-next-line security/detect-unsafe-regex
-  /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
-const IPV6_REGEX =
-  // eslint-disable-next-line security/detect-unsafe-regex
-  /^(?:[a-fA-F0-9]{1,4}:){7}[a-fA-F0-9]{1,4}$|^::(?:[a-fA-F0-9]{1,4}:){0,6}[a-fA-F0-9]{1,4}$|^(?:[a-fA-F0-9]{1,4}:){1,6}::$/;
-
-function isValidIp(ip: string): boolean {
-  return IPV4_REGEX.test(ip) || IPV6_REGEX.test(ip);
-}
-
 function getValidatedClientIp(c: Context): string | null {
-  // Check X-Forwarded-For first (from reverse proxy)
-  const forwardedFor = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
-  if (forwardedFor && isValidIp(forwardedFor)) {
-    return forwardedFor;
-  }
-
-  // Check Cloudflare header
-  const cfIp = c.req.header("cf-connecting-ip");
-  if (cfIp && isValidIp(cfIp)) {
-    return cfIp;
-  }
-
-  return null;
+  // Main gateway: prefer the reverse-proxy-set headers, fall back to
+  // Cloudflare for customer deployments that chain through CF in front of
+  // our ingress.
+  return getClientIp(c, {
+    headerOrder: ["x-real-ip", "x-forwarded-for", "cf-connecting-ip"],
+  });
 }

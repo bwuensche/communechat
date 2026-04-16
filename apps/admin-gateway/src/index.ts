@@ -16,6 +16,7 @@ import {
   markPublic,
   createCsrfMiddleware,
   createMetrics,
+  setPasswordMetricsCounters,
 } from "@commune/gateway-shared";
 import { apiKeyMiddleware } from "./platform/api-key-middleware";
 import { ensureBootstrapAdmin } from "./platform/bootstrap";
@@ -28,12 +29,23 @@ import { auditRoutes } from "./modules/admin/audit-routes";
 const log = createLogger("admin-gateway");
 
 // F059: Prometheus metrics (HTTP only — no WebSocket or pub/sub in admin gateway)
-const { httpTimingMiddleware, metricsRoutes } = createMetrics({
+const {
+  httpTimingMiddleware,
+  metricsRoutes,
+  passwordHashSaturatedTotal,
+  passwordHashQueueTimeoutTotal,
+} = createMetrics({
   prefix: "commune_admin",
   buildInfo: {
     version: process.env.npm_package_version || "dev",
     gitCommit: process.env.GIT_COMMIT || "dev",
   },
+});
+
+// Feed Argon2 saturation/timeout events into admin gateway metrics as well.
+setPasswordMetricsCounters({
+  saturated: passwordHashSaturatedTotal,
+  timedOut: passwordHashQueueTimeoutTotal,
 });
 
 // Security: Parse allowed origins from environment

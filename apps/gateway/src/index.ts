@@ -82,6 +82,7 @@ import { setJobMetrics as setPermissionProjectionMetrics } from "./jobs/permissi
 import {
   createMetrics,
   setRateLimitMetricsCounter,
+  setPasswordMetricsCounters,
 } from "@commune/gateway-shared";
 import { securityHeaders } from "./platform/security-headers";
 import { csrfMiddleware } from "./platform/csrf";
@@ -112,6 +113,8 @@ const {
   artifactLockEventsTotal,
   artifactContentBytes,
   artifactLockDurationSeconds,
+  passwordHashSaturatedTotal,
+  passwordHashQueueTimeoutTotal,
   jobsCompletedTotal,
   jobsFailedTotal,
   jobsDurationSeconds,
@@ -134,6 +137,10 @@ setSearchMetrics(searchQueriesTotal, searchDurationSeconds);
 setDmsMetrics(dmMessagesTotal);
 setPresenceMetrics(presenceUpdatesTotal);
 setRateLimitMetricsCounter(rateLimitHitsTotal);
+setPasswordMetricsCounters({
+  saturated: passwordHashSaturatedTotal,
+  timedOut: passwordHashQueueTimeoutTotal,
+});
 setAgentMemoryMetrics(agentMemoryOpsTotal);
 setArtifactSaveMetrics(artifactSaveTotal);
 setArtifactLockMetrics(artifactLockEventsTotal);

@@ -3,7 +3,7 @@
 import type { Context } from "hono";
 import type { Result, ServiceError } from "./result";
 
-type StatusCode = 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500 | 502;
+type StatusCode = 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500 | 502 | 503;
 
 const ERROR_STATUS_MAP: Record<string, StatusCode> = {
   // 403 — Forbidden (permission / membership)
@@ -75,6 +75,9 @@ const ERROR_STATUS_MAP: Record<string, StatusCode> = {
 
   // 500 — LiveKit token generation failure
   LIVEKIT_ERROR: 500,
+
+  // 503 — Service Unavailable (back-pressure)
+  SERVICE_UNAVAILABLE: 503,
 };
 
 /**

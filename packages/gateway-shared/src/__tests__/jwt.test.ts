@@ -9,21 +9,24 @@ const TEST_SECRET = vi.hoisted(() => {
   return secret;
 });
 
-import { SignJWT } from "jose";
+import { SignJWT, type CryptoKey as JoseCryptoKey } from "jose";
 import {
   generateAccessToken,
   generateRefreshToken,
   generateTokenPair,
   verifyToken,
+  AUDIENCES,
 } from "../jwt";
 
-// Pre-compute CryptoKeys for manual token crafting in negative-path tests
+// Pre-compute CryptoKeys for manual token crafting in negative-path tests.
+// Type against jose's CryptoKey alias so this file compiles under the
+// non-DOM TS lib config (tsconfig.base.json uses lib: ["ES2025"]).
 const TEST_SECRET_BYTES = new TextEncoder().encode(TEST_SECRET);
-let testKey: CryptoKey;
+let testKey: JoseCryptoKey;
 
 const WRONG_SECRET = "a-completely-different-secret-that-is-also-long-enough!!";
 const WRONG_SECRET_BYTES = new TextEncoder().encode(WRONG_SECRET);
-let wrongKey: CryptoKey;
+let wrongKey: JoseCryptoKey;
 
 beforeAll(async () => {
   testKey = await crypto.subtle.importKey(
@@ -46,7 +49,7 @@ beforeAll(async () => {
 async function craftToken(
   claims: Record<string, unknown>,
   options: {
-    key?: CryptoKey;
+    key?: JoseCryptoKey;
     sub?: string;
     iss?: string;
     aud?: string;
@@ -282,6 +285,30 @@ describe("jwt utilities", () => {
       if (!result.ok) {
         expect(result.error.code).toBe("TOKEN_INVALID");
         expect(result.error.message).toContain("type");
+      }
+    });
+
+    it("accepts the admin audience when issued that way", async () => {
+      const token = await generateAccessToken("user-1", {
+        audience: AUDIENCES.admin,
+      });
+      const result = await verifyToken(token);
+
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.aud).toBe("commune-admin-api");
+      }
+    });
+
+    it("rejects tokens when expectedAudience is restricted to admin only", async () => {
+      const token = await generateAccessToken("user-1"); // main audience
+      const result = await verifyToken(token, {
+        expectedAudience: AUDIENCES.admin,
+      });
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe("TOKEN_INVALID");
       }
     });
 

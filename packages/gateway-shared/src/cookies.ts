@@ -49,13 +49,21 @@ const refreshTokenCookieOptions: CookieOptions = {
 };
 
 // CSRF token cookie: NOT httpOnly (client needs to read it)
-// Secure and SameSite protect against CSRF; the token-in-header pattern protects too
+// Secure and SameSite protect against CSRF; the token-in-header pattern protects too.
+//
+// TTL note (review CQ-024): the 24-hour maxAge is intentionally shorter than
+// the 7-day refresh cookie. `/api/v1/auth/refresh` re-issues the CSRF cookie
+// on every rotation (see routes.ts::/refresh), so within an active session
+// the CSRF token stays fresh. A returning user whose refresh cookie is still
+// valid but CSRF cookie has expired will see a 403 on the first mutating
+// request — clients MUST treat a `CSRF_COOKIE_MISSING` / 403 as a signal to
+// hit /refresh and retry, not as a hard auth failure.
 const csrfTokenCookieOptions: CookieOptions = {
   httpOnly: false, // Must be readable by JavaScript
   secure: isProduction,
   sameSite: isProduction ? "strict" : "lax",
   path: "/",
-  maxAge: 24 * 60 * 60, // 24 hours
+  maxAge: 24 * 60 * 60, // 24 hours; re-issued on /auth/refresh
 };
 
 // Set auth cookies on response

@@ -19,11 +19,13 @@ import type {
 import { nanoid } from "nanoid";
 
 import { type Result, ok, err } from "../../platform/result";
+import { hashPassword, verifyPassword } from "../../platform/password";
 import {
-  hashPassword,
-  verifyPassword,
-  passwordNeedsRehash,
-} from "../../platform/password";
+  verifyPasswordConstantTime,
+  maybeRehashInBackground,
+  checkPerAccountLoginRateLimit,
+  PasswordHashSaturatedError,
+} from "@commune/gateway-shared";
 import { generateTokenPair } from "../../platform/jwt";
 import {
   storeSession,
@@ -53,7 +55,9 @@ export type AuthErrorCode =
   | "TOKEN_EXPIRED"
   | "VERIFICATION_TOKEN_INVALID"
   | "ACCOUNT_SUSPENDED" // F020: User is suspended
-  | "PASSWORD_RESET_REQUIRED"; // F020: Admin forced password reset
+  | "PASSWORD_RESET_REQUIRED" // F020: Admin forced password reset
+  | "RATE_LIMITED" // PERF-008: per-account credential-stuffing guard
+  | "SERVICE_UNAVAILABLE"; // PERF-002: password-hash saturation
 
 export type AuthResult<T> = Result<T, AuthErrorCode>;
 
@@ -271,6 +275,18 @@ export async function loginUser(
 ): Promise<AuthResult<AuthResponse>> {
   const normalizedEmail = email.toLowerCase();
 
+  // PERF-008 / SEC-010: per-account rate limit complements the per-IP limit
+  // and blocks credential-stuffing attackers who rotate source IPs against
+  // a single email. Keyed on the claimed email so unknown accounts also
+  // burn budget, preventing account-existence probing.
+  const accountRate = await checkPerAccountLoginRateLimit(normalizedEmail);
+  if (!accountRate.allowed) {
+    return err(
+      "RATE_LIMITED",
+      `Too many login attempts for this account. Please try again in ${Math.ceil(accountRate.resetIn / 60)} minutes.`,
+    );
+  }
+
   // Find credential by email, JOIN actors for user info
   const rows = await db
     .select({
@@ -283,12 +299,33 @@ export async function loginUser(
 
   const row = rows[0];
 
-  if (!row) {
-    // Record failed login attempt
+  // SEC-005 / PERF-013: verify the submitted password BEFORE checking any
+  // account state. When the user doesn't exist we still run a full argon2
+  // verify against a dummy hash so the observable latency matches the real
+  // path — otherwise a timing side-channel leaks whether an email is
+  // registered. Also runs password before suspension check so we never
+  // reveal account status to an unauthenticated attacker.
+  let validPassword: boolean;
+  try {
+    validPassword = await verifyPasswordConstantTime(
+      row?.credential.passwordHash ?? null,
+      password,
+    );
+  } catch (e) {
+    if (e instanceof PasswordHashSaturatedError) {
+      return err(
+        "SERVICE_UNAVAILABLE",
+        "Authentication temporarily unavailable, please retry shortly",
+      );
+    }
+    throw e;
+  }
+
+  if (!row || !validPassword) {
     await recordLoginAttempt(
-      null,
+      row?.user.id ?? null,
       false,
-      "USER_NOT_FOUND",
+      row ? "INVALID_PASSWORD" : "USER_NOT_FOUND",
       ipAddress,
       userAgent,
       normalizedEmail,
@@ -298,7 +335,9 @@ export async function loginUser(
 
   const { user, credential } = row;
 
-  // F020: Check if user is suspended (now in userCredentials)
+  // F020: Only reveal account-status errors (suspended / unverified / reset
+  // required) AFTER the password has been verified. Prior to this we'd
+  // leak suspension status to unauthenticated probes (SEC-004).
   if (credential.suspendedAt) {
     await recordLoginAttempt(
       user.id,
@@ -311,41 +350,6 @@ export async function loginUser(
     return err("ACCOUNT_SUSPENDED", "Your account has been suspended");
   }
 
-  // Verify password (now from userCredentials)
-  const validPassword = await verifyPassword(credential.passwordHash, password);
-  if (!validPassword) {
-    await recordLoginAttempt(
-      user.id,
-      false,
-      "INVALID_PASSWORD",
-      ipAddress,
-      userAgent,
-      normalizedEmail,
-    );
-    return err("INVALID_CREDENTIALS", "Invalid email or password");
-  }
-
-  // Progressive rehash: update hash if argon2 params have changed
-  if (passwordNeedsRehash(credential.passwordHash)) {
-    hashPassword(password)
-      .then(async (newHash) => {
-        await db
-          .update(userCredentials)
-          .set({ passwordHash: newHash })
-          .where(eq(userCredentials.actorId, user.id));
-        log.info("Password rehashed with updated parameters", {
-          userId: user.id,
-        });
-      })
-      .catch((e) => {
-        log.warn("Background password rehash failed", {
-          error: e,
-          userId: user.id,
-        });
-      });
-  }
-
-  // Check if email is verified (now from userCredentials)
   if (!credential.emailVerified) {
     await recordLoginAttempt(
       user.id,
@@ -361,7 +365,6 @@ export async function loginUser(
     );
   }
 
-  // F020: Check if password reset is required (now from userCredentials)
   if (credential.passwordResetRequired) {
     await recordLoginAttempt(
       user.id,
@@ -377,11 +380,25 @@ export async function loginUser(
     );
   }
 
-  // F020: Check if user is global admin (for response enrichment)
-  const isAdmin = await getUserIsGlobalAdmin(user.id);
+  // Progressive rehash — opportunistic, gated by semaphore saturation.
+  maybeRehashInBackground({
+    storedHash: credential.passwordHash,
+    password,
+    userId: user.id,
+    onRehash: async (newHash) => {
+      await db
+        .update(userCredentials)
+        .set({ passwordHash: newHash })
+        .where(eq(userCredentials.actorId, user.id));
+    },
+  });
 
-  // Generate tokens and create session
-  const tokens = await generateTokenPair(user.id);
+  // PERF-007: isAdmin check and token generation are independent and can
+  // run in parallel once password verification has succeeded.
+  const [isAdmin, tokens] = await Promise.all([
+    getUserIsGlobalAdmin(user.id),
+    generateTokenPair(user.id),
+  ]);
   await storeSession(tokens.refreshToken, {
     userId: user.id,
     deviceId: nanoid(),
@@ -418,18 +435,29 @@ export async function refreshTokens(
     return err("TOKEN_EXPIRED", "Session expired. Please log in again.");
   }
 
-  // Delete old session (token rotation)
-  await deleteSession(refreshToken, session.userId);
-
-  // Generate new tokens
+  // Token rotation: generate and persist the NEW session first so a transient
+  // failure after deleting the old one can't strand the user without a valid
+  // session (SEC-002). Brief overlap where both old and new are valid is
+  // acceptable — the window is bounded by ACCESS_TOKEN_EXPIRY and the old
+  // session is removed on the same request.
   const tokens = await generateTokenPair(session.userId);
-
-  // Store new session — preserve original creation time for absolute timeout
   await storeSession(tokens.refreshToken, {
     userId: session.userId,
     deviceId: session.deviceId,
     createdAt: session.createdAt,
   });
+
+  // Old session deletion is best-effort: the new session is already the source
+  // of truth. If this throws, the old refresh token will expire via TTL, and
+  // leaving it alive briefly is the lesser evil compared to a dead session.
+  try {
+    await deleteSession(refreshToken, session.userId);
+  } catch (error) {
+    log.warn("Failed to delete old session after rotation", {
+      error,
+      userId: session.userId,
+    });
+  }
 
   return ok(tokens);
 }

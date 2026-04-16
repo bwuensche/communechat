@@ -70,6 +70,10 @@ export interface MetricsInstance {
   agentMemoryOpsTotal: Counter;
   artifactSaveTotal: Counter;
   artifactLockEventsTotal: Counter;
+  /** Argon2 semaphore — queue rejected because queue depth exceeded. */
+  passwordHashSaturatedTotal: Counter;
+  /** Argon2 semaphore — waiter exceeded queue wait timeout. */
+  passwordHashQueueTimeoutTotal: Counter;
   /** F063 hardening (ARCH-012) — artifact content size distribution on save. */
   artifactContentBytes: Histogram;
   /** F063 hardening (L-001) — artifact lock hold duration on release. */
@@ -257,6 +261,18 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     registers: [registry],
   });
 
+  const passwordHashSaturatedTotal = new Counter({
+    name: `${prefix}_password_hash_saturated_total`,
+    help: "Argon2 hash requests rejected because the semaphore queue was full",
+    registers: [registry],
+  });
+
+  const passwordHashQueueTimeoutTotal = new Counter({
+    name: `${prefix}_password_hash_queue_timeout_total`,
+    help: "Argon2 hash waiters that exceeded the queue wait timeout",
+    registers: [registry],
+  });
+
   const jobsCompletedTotal = new Counter({
     name: `${prefix}_jobs_completed_total`,
     help: "Total background job completions by job name",
@@ -338,6 +354,8 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     artifactLockEventsTotal,
     artifactContentBytes,
     artifactLockDurationSeconds,
+    passwordHashSaturatedTotal,
+    passwordHashQueueTimeoutTotal,
     jobsCompletedTotal,
     jobsFailedTotal,
     jobsDurationSeconds,

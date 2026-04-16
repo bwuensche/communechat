@@ -3,15 +3,10 @@
 
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
-import { z } from "zod";
-import {
-  db,
-  users,
-  userCredentials,
-  globalAdmins,
-  userLoginHistory,
-} from "@commune/db";
-import { eq, and, isNull } from "drizzle-orm";
+import { loginSchema } from "@commune/utils";
+import { db, users, userCredentials, userLoginHistory } from "@commune/db";
+import { eq } from "drizzle-orm";
+import { isGlobalAdmin } from "../../platform/global-admin";
 import {
   generateTokenPair,
   setAuthCookies,
@@ -27,33 +22,19 @@ import {
   REFRESH_TOKEN_COOKIE,
   ABSOLUTE_SESSION_TTL,
   markPublic,
-  hashPassword,
-  verifyPassword,
-  passwordNeedsRehash,
+  verifyPasswordConstantTime,
+  maybeRehashInBackground,
+  checkPerAccountLoginRateLimit,
+  PasswordHashSaturatedError,
   getClientIp,
+  AUDIENCES,
 } from "@commune/gateway-shared";
-import type { PresenceStatus, VisibilityOption } from "@commune/types";
+import type { PresenceStatus } from "@commune/types";
 import { createLogger } from "@commune/utils/logger";
 import { nanoid } from "nanoid";
 import { authMiddleware } from "../../platform/auth-middleware";
 
 const authLog = createLogger("admin-auth");
-
-// Validation schemas
-const loginSchema = z.object({
-  email: z.email(),
-  password: z.string().min(1),
-});
-
-/**
- * Check if a user is an active global admin
- */
-async function isGlobalAdmin(userId: string): Promise<boolean> {
-  const admin = await db.query.globalAdmins.findFirst({
-    where: and(eq(globalAdmins.userId, userId), isNull(globalAdmins.revokedAt)),
-  });
-  return !!admin;
-}
 
 /**
  * Record a login attempt in the login history table
@@ -110,7 +91,7 @@ const authRoutes = new Hono()
     }
     const userAgent = c.req.header("user-agent");
 
-    // Check rate limit
+    // Per-IP rate limit (broad brute-force guard)
     const rateLimitResult = await checkRateLimit(ip);
     if (!rateLimitResult.allowed) {
       return c.json(
@@ -125,6 +106,19 @@ const authRoutes = new Hono()
     const { email, password } = c.req.valid("json");
     const normalizedEmail = email.toLowerCase();
 
+    // PERF-008 / SEC-010: per-account rate limit blocks credential stuffing
+    // across rotating IPs and account-existence probing.
+    const accountRate = await checkPerAccountLoginRateLimit(normalizedEmail);
+    if (!accountRate.allowed) {
+      return c.json(
+        {
+          code: "RATE_LIMITED",
+          message: `Too many login attempts for this account. Please try again in ${Math.ceil(accountRate.resetIn / 60)} minutes.`,
+        },
+        429,
+      );
+    }
+
     // Find user by email (JOIN actors + userCredentials)
     const rows = await db
       .select({
@@ -137,8 +131,39 @@ const authRoutes = new Hono()
 
     const row = rows[0];
 
-    if (!row) {
-      await recordLoginAttempt(null, false, "USER_NOT_FOUND", ip, userAgent);
+    // SEC-005 / PERF-013: verify password first with timing equalization —
+    // unknown emails run a full argon2 verify against a dummy hash so the
+    // response latency doesn't leak account existence. Also runs password
+    // BEFORE suspension/admin/verified checks so those account states are
+    // never revealed to an unauthenticated attacker (SEC-004).
+    let validPassword: boolean;
+    try {
+      validPassword = await verifyPasswordConstantTime(
+        row?.credential.passwordHash ?? null,
+        password,
+      );
+    } catch (e) {
+      if (e instanceof PasswordHashSaturatedError) {
+        return c.json(
+          {
+            code: "SERVICE_UNAVAILABLE",
+            message:
+              "Authentication temporarily unavailable, please retry shortly",
+          },
+          503,
+        );
+      }
+      throw e;
+    }
+
+    if (!row || !validPassword) {
+      await recordLoginAttempt(
+        row?.user.id ?? null,
+        false,
+        row ? "INVALID_PASSWORD" : "USER_NOT_FOUND",
+        ip,
+        userAgent,
+      );
       return c.json(
         { code: "INVALID_CREDENTIALS", message: "Invalid email or password" },
         401,
@@ -147,7 +172,7 @@ const authRoutes = new Hono()
 
     const { user, credential } = row;
 
-    // Check if user is suspended
+    // Post-password account-status checks (only reachable after a valid password).
     if (credential.suspendedAt) {
       await recordLoginAttempt(
         user.id,
@@ -165,47 +190,6 @@ const authRoutes = new Hono()
       );
     }
 
-    // Verify password (uses shared Argon2id verify with concurrency limiting)
-    const validPassword = await verifyPassword(
-      credential.passwordHash,
-      password,
-    );
-
-    if (!validPassword) {
-      await recordLoginAttempt(
-        user.id,
-        false,
-        "INVALID_PASSWORD",
-        ip,
-        userAgent,
-      );
-      return c.json(
-        { code: "INVALID_CREDENTIALS", message: "Invalid email or password" },
-        401,
-      );
-    }
-
-    // Progressive rehash: update hash if argon2 params have changed
-    if (passwordNeedsRehash(credential.passwordHash)) {
-      hashPassword(password)
-        .then(async (newHash) => {
-          await db
-            .update(userCredentials)
-            .set({ passwordHash: newHash })
-            .where(eq(userCredentials.actorId, user.id));
-          authLog.info("Password rehashed with updated parameters", {
-            userId: user.id,
-          });
-        })
-        .catch((e) => {
-          authLog.warn("Background password rehash failed", {
-            error: e,
-            userId: user.id,
-          });
-        });
-    }
-
-    // Check email verification
     if (!credential.emailVerified) {
       await recordLoginAttempt(
         user.id,
@@ -223,7 +207,6 @@ const authRoutes = new Hono()
       );
     }
 
-    // Check password reset required
     if (credential.passwordResetRequired) {
       await recordLoginAttempt(
         user.id,
@@ -241,7 +224,21 @@ const authRoutes = new Hono()
       );
     }
 
-    // ADMIN CHECK: Verify user is a global admin
+    // Progressive rehash — opportunistic, gated by semaphore saturation.
+    maybeRehashInBackground({
+      storedHash: credential.passwordHash,
+      password,
+      userId: user.id,
+      onRehash: async (newHash) => {
+        await db
+          .update(userCredentials)
+          .set({ passwordHash: newHash })
+          .where(eq(userCredentials.actorId, user.id));
+      },
+    });
+
+    // ADMIN CHECK: Verify user is a global admin AFTER password check so
+    // admin status is not leaked to an unauthenticated attacker.
     const admin = await isGlobalAdmin(user.id);
     if (!admin) {
       await recordLoginAttempt(user.id, false, "NOT_ADMIN", ip, userAgent);
@@ -255,7 +252,9 @@ const authRoutes = new Hono()
     }
 
     // Generate tokens
-    const tokens = await generateTokenPair(user.id);
+    const tokens = await generateTokenPair(user.id, {
+      audience: AUDIENCES.admin,
+    });
     await storeSession(tokens.refreshToken, {
       userId: user.id,
       deviceId: nanoid(),
@@ -318,15 +317,25 @@ const authRoutes = new Hono()
       }
     }
 
-    // Try to get refresh token from cookie first, then fallback to body
+    // Try to get refresh token from cookie first, then fallback to body.
+    // Shape/length-guard the body value (refresh JWTs are ~200-400 chars).
     let refreshToken = getCookie(c, REFRESH_TOKEN_COOKIE);
 
     if (!refreshToken) {
       try {
-        const body = await c.req.json();
-        refreshToken = body.refreshToken;
+        const body = (await c.req.json()) as unknown;
+        const candidate =
+          body &&
+          typeof body === "object" &&
+          "refreshToken" in body &&
+          typeof (body as { refreshToken: unknown }).refreshToken === "string"
+            ? (body as { refreshToken: string }).refreshToken
+            : undefined;
+        if (candidate && candidate.length > 0 && candidate.length <= 1024) {
+          refreshToken = candidate;
+        }
       } catch {
-        // No body provided
+        // No body / invalid JSON
       }
     }
 
@@ -362,12 +371,12 @@ const authRoutes = new Hono()
       );
     }
 
-    // Delete old session (token rotation)
-    await deleteSession(refreshToken, session.userId);
-
-    // Verify user is still a global admin
+    // Verify user is still a global admin BEFORE rotating tokens so a
+    // revoked admin cannot extend their own session.
     const admin = await isGlobalAdmin(session.userId);
     if (!admin) {
+      // Old session is still removed — revoked admin should lose access now.
+      await deleteSession(refreshToken, session.userId);
       clearAuthCookies(c);
       return c.json(
         {
@@ -378,15 +387,27 @@ const authRoutes = new Hono()
       );
     }
 
-    // Generate new tokens
-    const tokens = await generateTokenPair(session.userId);
-
-    // Store new session — preserve original creation time for absolute timeout
+    // SEC-002: generate + store the new session BEFORE deleting the old one
+    // so a transient Redis error can never leave the user session-less.
+    // Rotated admin tokens keep the admin-scoped audience (SEC-008).
+    const tokens = await generateTokenPair(session.userId, {
+      audience: AUDIENCES.admin,
+    });
     await storeSession(tokens.refreshToken, {
       userId: session.userId,
       deviceId: session.deviceId,
       createdAt: session.createdAt,
     });
+
+    // Best-effort old-session cleanup (TTL will reap it regardless).
+    try {
+      await deleteSession(refreshToken, session.userId);
+    } catch (error) {
+      authLog.warn("Failed to delete old admin session after rotation", {
+        error,
+        userId: session.userId,
+      });
+    }
 
     // Set new cookies
     setAuthCookies(c, tokens.accessToken, tokens.refreshToken);

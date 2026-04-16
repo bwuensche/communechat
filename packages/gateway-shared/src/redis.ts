@@ -132,7 +132,13 @@ local ttl = redis.call('TTL', KEYS[1])
 return {count, ttl}
 `;
 
-// Generic rate limiting function
+// Generic rate limiting function.
+//
+// FAIL-CLOSED: Redis errors propagate to the caller — a Redis outage means
+// auth routes return 500 rather than allowing unrestricted traffic through
+// (CQ-008). This is intentional: rate limiting is the only credential-
+// stuffing defense, so degrading to "allow all" would be unsafe. Callers
+// that want fail-open semantics must wrap this in their own try/catch.
 export async function checkRateLimitGeneric(
   identifier: string,
   action: string,
@@ -162,10 +168,14 @@ export async function checkRateLimitGeneric(
   };
 }
 
-// Legacy function for login (backward compatible)
+// Legacy function for login (backward compatible).
+// Note: the per-IP budget is intentionally loose (PERF-009) because the
+// per-account budget (checkPerAccountLoginRateLimit in auth-login.ts) is the
+// authoritative stuffing guard. A strict per-IP limit here caused shared NATs
+// to lock out entire offices.
 export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
   return checkRateLimitGeneric(ip, "login", {
-    maxAttempts: 5,
+    maxAttempts: 20,
     windowSeconds: 15 * 60,
   });
 }

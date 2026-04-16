@@ -25,6 +25,7 @@ import {
 import { ok, err } from "@commune/gateway-shared";
 import { getLogger } from "@commune/utils/logger";
 import { getFileContent } from "../../platform/s3";
+import { isGlobalAdmin } from "../../platform/global-admin";
 
 const log = getLogger(["commune", "admin-gateway", "feedback"]);
 import type {
@@ -46,16 +47,6 @@ import type {
 // ============================================================================
 // Helper Functions
 // ============================================================================
-
-/**
- * Check if a user is a global admin
- */
-async function isGlobalAdmin(userId: string): Promise<boolean> {
-  const admin = await db.query.globalAdmins.findFirst({
-    where: and(eq(globalAdmins.userId, userId), isNull(globalAdmins.revokedAt)),
-  });
-  return !!admin;
-}
 
 export function getFeedbackAttachmentContentUrl(attachmentId: string): string {
   return `/api/v1/admin/feedback/attachments/${attachmentId}/content`;

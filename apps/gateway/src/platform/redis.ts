@@ -15,7 +15,12 @@ export {
 
 // Gateway-specific rate limit configurations
 export const RATE_LIMITS = {
-  login: { maxAttempts: 5, windowSeconds: 15 * 60 }, // 5 attempts per 15 min
+  // PERF-009: Per-IP login limit loosened from 5 → 20 now that we also
+  // enforce a per-account limit (10/15min) via checkPerAccountLoginRateLimit.
+  // The per-IP bucket is a broad brute-force guard; shared NATs would lock
+  // out entire offices at the old value. The per-account bucket provides
+  // the real stuffing backstop regardless of source IP.
+  login: { maxAttempts: 20, windowSeconds: 15 * 60 }, // 20 attempts per 15 min
   register: { maxAttempts: 3, windowSeconds: 60 * 60 }, // 3 registrations per hour
   resendVerification: { maxAttempts: 3, windowSeconds: 15 * 60 }, // 3 resends per 15 min
   fileUpload: { maxAttempts: 30, windowSeconds: 60 }, // 30 uploads per minute

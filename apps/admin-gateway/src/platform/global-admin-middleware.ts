@@ -7,19 +7,20 @@ import {
   getCookie,
   ACCESS_TOKEN_COOKIE,
   redis,
+  getClientIp,
 } from "@commune/gateway-shared";
-import { db, globalAdmins, userCredentials } from "@commune/db";
-import { eq, and, isNull } from "drizzle-orm";
+import { db, userCredentials } from "@commune/db";
+import { eq } from "drizzle-orm";
+import { isGlobalAdmin } from "./global-admin";
 
-/**
- * Check if a user is an active global admin by querying the database.
- */
-async function isGlobalAdmin(userId: string): Promise<boolean> {
-  const admin = await db.query.globalAdmins.findFirst({
-    where: and(eq(globalAdmins.userId, userId), isNull(globalAdmins.revokedAt)),
-  });
-  return !!admin;
-}
+// Admin gateway runs behind Cloudflare in production, so prefer its header
+// when present. Falls back to the standard nginx/Traefik chain for VPN-only
+// deployments that don't front with Cloudflare.
+const ADMIN_CLIENT_IP_ORDER = [
+  "cf-connecting-ip",
+  "x-forwarded-for",
+  "x-real-ip",
+] as const;
 
 /**
  * Middleware to protect global admin routes.
@@ -125,7 +126,9 @@ export async function globalAdminMiddleware(c: Context, next: Next) {
   c.set("isGlobalAdmin", true);
   c.set("authResolved", true);
 
-  // Extract and validate IP address from proxy headers
+  // CQ-002: Use the shared getClientIp with Cloudflare-first ordering to
+  // eliminate the previously duplicated IP-regex + extraction logic that
+  // diverged in header priority (SEC-009).
   const clientIp = getValidatedClientIp(c);
   c.set("ipAddress", clientIp);
   c.set("userAgent", c.req.header("user-agent") || null);
@@ -133,30 +136,6 @@ export async function globalAdminMiddleware(c: Context, next: Next) {
   return next();
 }
 
-// Validate IP address format (IPv4 or IPv6)
-const IPV4_REGEX =
-  // eslint-disable-next-line security/detect-unsafe-regex
-  /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
-const IPV6_REGEX =
-  // eslint-disable-next-line security/detect-unsafe-regex
-  /^(?:[a-fA-F0-9]{1,4}:){7}[a-fA-F0-9]{1,4}$|^::(?:[a-fA-F0-9]{1,4}:){0,6}[a-fA-F0-9]{1,4}$|^(?:[a-fA-F0-9]{1,4}:){1,6}::$/;
-
-function isValidIp(ip: string): boolean {
-  return IPV4_REGEX.test(ip) || IPV6_REGEX.test(ip);
-}
-
 export function getValidatedClientIp(c: Context): string | null {
-  // Check X-Forwarded-For first (from reverse proxy)
-  const forwardedFor = c.req.header("x-forwarded-for")?.split(",")[0]?.trim();
-  if (forwardedFor && isValidIp(forwardedFor)) {
-    return forwardedFor;
-  }
-
-  // Check Cloudflare header
-  const cfIp = c.req.header("cf-connecting-ip");
-  if (cfIp && isValidIp(cfIp)) {
-    return cfIp;
-  }
-
-  return null;
+  return getClientIp(c, { headerOrder: ADMIN_CLIENT_IP_ORDER });
 }

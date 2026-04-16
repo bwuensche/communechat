@@ -14,12 +14,12 @@ vi.mock("@commune/utils/logger", () => ({
   createLogger: () => mockLogger,
 }));
 
-// Mock password functions from gateway-shared
-const mockVerifyPassword = vi.hoisted(() => vi.fn());
-const mockPasswordNeedsRehash = vi.hoisted(() =>
-  vi.fn().mockReturnValue(false),
+// Mock the timing-safe verify + rehash helpers from gateway-shared
+const mockVerifyPasswordConstantTime = vi.hoisted(() => vi.fn());
+const mockMaybeRehashInBackground = vi.hoisted(() => vi.fn());
+const mockCheckPerAccountRate = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({ allowed: true, remaining: 10, resetIn: 900 }),
 );
-const mockHashPassword = vi.hoisted(() => vi.fn());
 
 // Mock nanoid
 vi.mock("nanoid", () => ({
@@ -53,7 +53,20 @@ vi.mock("drizzle-orm", () => ({
   isNull: vi.fn((col: unknown) => ({ type: "isNull", col })),
 }));
 
-// Mock gateway-shared
+// Mock the shared isGlobalAdmin helper — by default the admin is valid so
+// login tests can focus on other branches.
+vi.mock("../../platform/global-admin", () => ({
+  isGlobalAdmin: vi.fn().mockResolvedValue(true),
+}));
+
+// Mock gateway-shared. The error class is hoisted so vi.mock (which also
+// hoists) can see it in its factory closure.
+const MockPasswordHashSaturatedError = vi.hoisted(() => {
+  return class PasswordHashSaturatedError extends Error {
+    readonly code = "PASSWORD_HASH_SATURATED" as const;
+  };
+});
+
 vi.mock("@commune/gateway-shared", () => ({
   generateTokenPair: vi.fn().mockResolvedValue({
     accessToken: "mock-access",
@@ -67,23 +80,25 @@ vi.mock("@commune/gateway-shared", () => ({
   storeSession: vi.fn().mockResolvedValue(undefined),
   getSession: vi.fn(),
   deleteSession: vi.fn(),
-  checkRateLimit: vi.fn().mockResolvedValue({ allowed: true }),
+  checkRateLimit: vi.fn().mockResolvedValue({ allowed: true, resetIn: 900 }),
   checkRateLimitGeneric: vi.fn().mockResolvedValue({ allowed: true }),
+  checkPerAccountLoginRateLimit: mockCheckPerAccountRate,
   getCookie: vi.fn(),
   getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
-  REFRESH_TOKEN_COOKIE: "refresh_token", // test env value; production = "__Secure-refresh_token"
+  REFRESH_TOKEN_COOKIE: "refresh_token",
   ABSOLUTE_SESSION_TTL: 30 * 24 * 60 * 60,
-  markPublic: () => async (c: any, next: () => Promise<void>) => {
+  markPublic: () => async (c: unknown, next: () => Promise<void>) => {
     await next();
   },
-  verifyPassword: mockVerifyPassword,
-  passwordNeedsRehash: mockPasswordNeedsRehash,
-  hashPassword: mockHashPassword,
+  verifyPasswordConstantTime: mockVerifyPasswordConstantTime,
+  maybeRehashInBackground: mockMaybeRehashInBackground,
+  PasswordHashSaturatedError: MockPasswordHashSaturatedError,
+  AUDIENCES: { main: "commune-api", admin: "commune-admin-api" },
 }));
 
 // Mock auth middleware
 vi.mock("../../platform/auth-middleware", () => ({
-  authMiddleware: async (_c: any, next: () => Promise<void>) => {
+  authMiddleware: async (_c: unknown, next: () => Promise<void>) => {
     await next();
   },
 }));
@@ -97,7 +112,7 @@ function createTestApp() {
   return app;
 }
 
-function mockLoginDbSelect(rows: any[]) {
+function mockLoginDbSelect(rows: unknown[]) {
   mockDbSelect.mockReturnValue({
     from: vi.fn().mockReturnValue({
       innerJoin: vi.fn().mockReturnValue({
@@ -107,9 +122,17 @@ function mockLoginDbSelect(rows: any[]) {
   });
 }
 
+// 64-char hex — matches the shared loginSchema regex (A2-008/SEC-014).
+const VALID_SHA256_HEX = "a".repeat(64);
+
 describe("admin authRoutes — structured log emission", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockCheckPerAccountRate.mockResolvedValue({
+      allowed: true,
+      remaining: 10,
+      resetIn: 900,
+    });
   });
 
   describe("POST /auth/login — Password verification failed", () => {
@@ -134,13 +157,74 @@ describe("admin authRoutes — structured log emission", () => {
       passwordResetRequired: false,
     };
 
-    it("should return 401 when verifyPassword returns false", async () => {
+    it("returns 401 when verifyPasswordConstantTime returns false", async () => {
       mockLoginDbSelect([{ user: mockUser, credential: mockCredential }]);
-      mockVerifyPassword.mockResolvedValue(false);
+      mockVerifyPasswordConstantTime.mockResolvedValue(false);
 
-      // Mock recordLoginAttempt's insert
-      mockDbInsert.mockReturnValue({
-        values: vi.fn().mockResolvedValue(undefined),
+      const app = createTestApp();
+      const res = await app.request("/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: "admin@test.com",
+          password: VALID_SHA256_HEX,
+        }),
+      });
+
+      expect(res.status).toBe(401);
+      const body = (await res.json()) as { code: string };
+      expect(body.code).toBe("INVALID_CREDENTIALS");
+    });
+
+    it("calls verifyPasswordConstantTime with stored hash and provided password", async () => {
+      mockLoginDbSelect([{ user: mockUser, credential: mockCredential }]);
+      mockVerifyPasswordConstantTime.mockResolvedValue(false);
+
+      const app = createTestApp();
+      await app.request("/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: "admin@test.com",
+          password: VALID_SHA256_HEX,
+        }),
+      });
+
+      expect(mockVerifyPasswordConstantTime).toHaveBeenCalledWith(
+        "argon2-hash",
+        VALID_SHA256_HEX,
+      );
+    });
+
+    it("returns 401 with INVALID_CREDENTIALS when user does not exist (timing equalization still invokes verify)", async () => {
+      mockLoginDbSelect([]);
+      mockVerifyPasswordConstantTime.mockResolvedValue(false);
+
+      const app = createTestApp();
+      const res = await app.request("/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: "missing@test.com",
+          password: VALID_SHA256_HEX,
+        }),
+      });
+
+      expect(res.status).toBe(401);
+      const body = (await res.json()) as { code: string };
+      expect(body.code).toBe("INVALID_CREDENTIALS");
+      // Dummy verify must still be called to equalize latency (SEC-005).
+      expect(mockVerifyPasswordConstantTime).toHaveBeenCalledWith(
+        null,
+        VALID_SHA256_HEX,
+      );
+    });
+
+    it("returns 429 when per-account rate limit is exhausted", async () => {
+      mockCheckPerAccountRate.mockResolvedValue({
+        allowed: false,
+        remaining: 0,
+        resetIn: 600,
       });
 
       const app = createTestApp();
@@ -149,36 +233,34 @@ describe("admin authRoutes — structured log emission", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: "admin@test.com",
-          password: "some-password",
+          password: VALID_SHA256_HEX,
         }),
       });
 
-      expect(res.status).toBe(401);
-      const body = await res.json();
-      expect(body.code).toBe("INVALID_CREDENTIALS");
+      expect(res.status).toBe(429);
+      const body = (await res.json()) as { code: string };
+      expect(body.code).toBe("RATE_LIMITED");
     });
 
-    it("should call verifyPassword with stored hash and provided password", async () => {
+    it("returns 503 when Argon2 semaphore is saturated", async () => {
       mockLoginDbSelect([{ user: mockUser, credential: mockCredential }]);
-      mockVerifyPassword.mockResolvedValue(false);
-      mockDbInsert.mockReturnValue({
-        values: vi.fn().mockResolvedValue(undefined),
+      mockVerifyPasswordConstantTime.mockImplementation(() => {
+        throw new MockPasswordHashSaturatedError();
       });
 
       const app = createTestApp();
-      await app.request("/auth/login", {
+      const res = await app.request("/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: "admin@test.com",
-          password: "wrong-password",
+          password: VALID_SHA256_HEX,
         }),
       });
 
-      expect(mockVerifyPassword).toHaveBeenCalledWith(
-        "argon2-hash",
-        "wrong-password",
-      );
+      expect(res.status).toBe(503);
+      const body = (await res.json()) as { code: string };
+      expect(body.code).toBe("SERVICE_UNAVAILABLE");
     });
   });
 });
