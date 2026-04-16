@@ -6,6 +6,8 @@ import { authMiddleware } from "../../platform/auth-middleware";
 import { addUserToServer } from "../../ws/connection-manager";
 import { serviceError } from "../../platform/route-helpers";
 import { markPublic } from "../../platform/auth-gate";
+import { getClientIp } from "@commune/gateway-shared";
+import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
 import { getLogger } from "@commune/utils/logger";
 
 const log = getLogger(["commune", "gateway", "invites"]);
@@ -24,6 +26,26 @@ const inviteRoutes = new Hono()
    * @throws {400} INVITE_EXHAUSTED - Invite has reached its maximum use count
    */
   .get("/:code", markPublic(), async (c) => {
+    // RL-003: unauthenticated endpoint — enumeration vector. Key on client
+    // IP. When getClientIp returns null (missing proxy headers in a
+    // misconfigured prod deployment) collapse every request into a shared
+    // "anonymous" bucket instead of bypassing — fail-closed.
+    const ip = getClientIp(c) ?? "anonymous";
+    const rl = await checkRateLimitGeneric(
+      `invite-lookup:${ip}`,
+      "inviteLookup",
+      RATE_LIMITS.inviteLookup,
+    );
+    if (!rl.allowed) {
+      return c.json(
+        {
+          code: "RATE_LIMITED",
+          message: `Too many invite lookups. Try again in ${rl.resetIn} seconds.`,
+        },
+        429,
+      );
+    }
+
     const code = c.req.param("code")!;
 
     const result = await getInviteDetails(code);

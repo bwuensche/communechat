@@ -20,6 +20,7 @@ import type { ComponentMessage } from "@commune/types";
 import { deleteMessageAttachments } from "../files/service";
 import { serviceError } from "../../platform/route-helpers";
 import { MAX_BLOCK_UPDATES } from "./component-validation";
+import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
 
 const messageRoutes = new Hono()
   // All message routes require authentication
@@ -45,6 +46,24 @@ const messageRoutes = new Hono()
     zValidator("query", getMessagesQuerySchema),
     async (c) => {
       const userId = c.get("userId");
+
+      // RL-002: cap pagination throughput. A scraper can pull ~50 messages
+      // per request; 120/min bounds total exfil to ~6000 messages/min/user.
+      const rl = await checkRateLimitGeneric(
+        userId,
+        "messageHistory",
+        RATE_LIMITS.messageHistory,
+      );
+      if (!rl.allowed) {
+        return c.json(
+          {
+            code: "RATE_LIMITED",
+            message: `Too many history requests. Try again in ${rl.resetIn} seconds.`,
+          },
+          429,
+        );
+      }
+
       const channelId = c.req.param("channelId");
       const { limit, before, after, authorId, around } = c.req.valid("query");
 

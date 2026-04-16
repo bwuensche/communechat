@@ -1,7 +1,7 @@
 // DM API routes (F013)
 // Phase 2.8: Direct service calls (no longer proxied via dm-client)
 
-import { Hono } from "hono";
+import { Hono, type Context, type Next } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import {
   createDMConversationSchema,
@@ -18,10 +18,35 @@ import * as dmService from "./service";
 import * as dmReactionService from "../reactions/dm-service";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { serviceError } from "../../platform/route-helpers";
+import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
+
+// RL-001: cap DM writes (send/edit/delete/create/rename/participant ops) per
+// authenticated user. Reads are deliberately exempt — pagination has its own
+// budget (messageHistory, RL-002) and conversation listing is low-cost.
+async function dmMutationRateLimiter(c: Context, next: Next) {
+  if (c.req.method === "GET") return next();
+  const userId = c.get("userId");
+  const rl = await checkRateLimitGeneric(
+    userId,
+    "dmMutation",
+    RATE_LIMITS.dmMutation,
+  );
+  if (!rl.allowed) {
+    return c.json(
+      {
+        code: "RATE_LIMITED",
+        message: `Too many DM operations. Try again in ${rl.resetIn} seconds.`,
+      },
+      429,
+    );
+  }
+  return next();
+}
 
 // All DM routes require authentication
 const dmRoutes = new Hono()
   .use("*", authMiddleware)
+  .use("*", dmMutationRateLimiter)
 
   // ============ Conversation Routes ============
 

@@ -55,4 +55,18 @@ export const RATE_LIMITS = {
   webhookCreate: { maxAttempts: 10, windowSeconds: 60 * 60 },
   // User search (F013)
   userSearch: { maxAttempts: 20, windowSeconds: 60 },
+  // RL-001: generic bucket covering every DM write (create, send, edit,
+  // delete, group-rename, participant add/remove, leave). 60/min is ~1/s
+  // steady, well above normal chat cadence but tight enough to block
+  // bulk enumeration / spam from a single account.
+  dmMutation: { maxAttempts: 60, windowSeconds: 60 },
+  // RL-002: message history pagination. Cursor-based reads amplify — a
+  // scraper can pull ~50 messages per request. 120/min caps throughput at
+  // ~2 pages/s, fine for a human scrolling a channel.
+  messageHistory: { maxAttempts: 120, windowSeconds: 60 },
+  // RL-003: public invite lookup (unauthenticated — must key per-IP).
+  // Invites are nanoid(8) ≈ 2.8e14 space so brute-forcing is already
+  // intractable, but a tight cap defense-in-depth against a distributed
+  // guess cluster also silences public-endpoint noise.
+  inviteLookup: { maxAttempts: 20, windowSeconds: 60 },
 } as const;

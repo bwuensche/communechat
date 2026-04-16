@@ -22,14 +22,41 @@ vi.mock("../../ws/connection-manager", () => ({
   addUserToServer: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("../../platform/redis", () => ({
+  checkRateLimitGeneric: vi.fn().mockResolvedValue({
+    allowed: true,
+    remaining: 19,
+    resetIn: 60,
+  }),
+  RATE_LIMITS: {
+    inviteLookup: { maxAttempts: 20, windowSeconds: 60 },
+  },
+}));
+
+vi.mock("@commune/gateway-shared", async () => {
+  const actual = await vi.importActual<
+    typeof import("@commune/gateway-shared")
+  >("@commune/gateway-shared");
+  return {
+    ...actual,
+    getClientIp: vi.fn().mockReturnValue("203.0.113.42"),
+  };
+});
+
 import * as serverService from "../servers/service";
 import { addUserToServer } from "../../ws/connection-manager";
+import { checkRateLimitGeneric } from "../../platform/redis";
 
 describe("Invite Routes", () => {
   let app: Hono;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(checkRateLimitGeneric).mockResolvedValue({
+      allowed: true,
+      remaining: 19,
+      resetIn: 60,
+    });
     app = new Hono();
     app.route("/api/v1/invites", inviteRoutes);
   });
@@ -249,6 +276,50 @@ describe("Invite Routes", () => {
       expect(response.status).toBe(400);
       const body = (await response.json()) as { code: string };
       expect(body.code).toBe("INVITE_EXHAUSTED");
+    });
+  });
+
+  // RL-003: public invite lookup is the main invite-code enumeration vector.
+  // Key on client IP because the endpoint is unauthenticated.
+  describe("GET /api/v1/invites/:code — rate limiting (RL-003)", () => {
+    it("returns 429 when the IP-keyed inviteLookup bucket is exhausted", async () => {
+      vi.mocked(checkRateLimitGeneric).mockResolvedValue({
+        allowed: false,
+        remaining: 0,
+        resetIn: 30,
+      });
+
+      const response = await app.request("/api/v1/invites/abc123", {
+        method: "GET",
+      });
+
+      expect(response.status).toBe(429);
+      const body = (await response.json()) as { code: string };
+      expect(body.code).toBe("RATE_LIMITED");
+      expect(checkRateLimitGeneric).toHaveBeenCalledWith(
+        expect.stringMatching(/^invite-lookup:/),
+        "inviteLookup",
+        expect.objectContaining({ maxAttempts: 20 }),
+      );
+      expect(serverService.getInviteDetails).not.toHaveBeenCalled();
+    });
+
+    it("falls back to a fixed-string key when getClientIp returns null (fail-closed)", async () => {
+      const { getClientIp } = await import("@commune/gateway-shared");
+      vi.mocked(getClientIp).mockReturnValueOnce(null);
+      vi.mocked(checkRateLimitGeneric).mockResolvedValue({
+        allowed: false,
+        remaining: 0,
+        resetIn: 30,
+      });
+
+      const response = await app.request("/api/v1/invites/abc123", {
+        method: "GET",
+      });
+
+      // Anonymous-bucket caller still gets the 429 when the shared bucket is
+      // exhausted — the endpoint never runs without a rate-limit check.
+      expect(response.status).toBe(429);
     });
   });
 });
