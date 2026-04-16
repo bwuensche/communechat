@@ -7,6 +7,7 @@ import { getAccountConfig } from "./config.js";
 import { parseRetryAfter } from "./runtime.js";
 import { normalizeWsEvent, tryNormalizeArtifactEvent } from "./inbound.js";
 import { dispatchArtifactEvent } from "./artifact-events.js";
+import { performMetaHandshake } from "./meta-version.js";
 
 const MAX_RETRIES = 10;
 const BASE_DELAY_MS = 1000;
@@ -128,6 +129,17 @@ export async function connectGateway(
   state.retries = 0;
   state.timer = null;
   state.stopped = false;
+
+  // Route-drift observability handshake. Fire-and-forget — the handshake
+  // must never block WS establishment, and it is pure telemetry (warns
+  // on change, never throws, never refuses to connect). Runs on the
+  // public entry point only, not on retry, so we observe once per
+  // logical connect.
+  void performMetaHandshake(runtime, account.baseUrl).catch((err) => {
+    runtime.api.logger.error("Unexpected error in meta/version handshake", {
+      error: String(err),
+    });
+  });
 
   connect(runtime, accountId, account.token, wsUrl, onMessage);
 }
