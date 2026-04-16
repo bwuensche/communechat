@@ -243,7 +243,7 @@ services:
   # OBJECT STORAGE - SeaweedFS
   # ===========================================================================
   seaweedfs:
-    image: chrislusf/seaweedfs:4.19
+    image: chrislusf/seaweedfs:4.20
     container_name: commune-seaweedfs
     restart: unless-stopped
     command: "server -s3 -s3.config=/etc/seaweedfs/s3.json"

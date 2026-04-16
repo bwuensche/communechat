@@ -2,7 +2,7 @@
 # Build from repo root: docker build -f apps/web/Dockerfile .
 
 # Stage 1: Install dependencies with pnpm
-FROM node:22.22.0-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94 AS deps
+FROM node:22.22.2-slim@sha256:f3a68cf41a855d227d1b0ab832bed9749469ef38cf4f58182fb8c893bc462383 AS deps
 RUN npm install -g pnpm@10.33.0
 WORKDIR /app
 
@@ -18,7 +18,7 @@ COPY apps/web/package.json apps/web/
 RUN pnpm install --frozen-lockfile
 
 # Stage 2: Build the app
-FROM node:22.22.0-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94 AS build
+FROM node:22.22.2-slim@sha256:f3a68cf41a855d227d1b0ab832bed9749469ef38cf4f58182fb8c893bc462383 AS build
 RUN npm install -g pnpm@10.33.0
 WORKDIR /app
 

@@ -41,7 +41,7 @@ services:
       - ./tools/docker/livekit.yaml:/etc/livekit.yaml
 
   seaweedfs:
-    image: chrislusf/seaweedfs:4.19
+    image: chrislusf/seaweedfs:4.20
     container_name: commune-seaweedfs
     command: "server -s3 -s3.config=/etc/seaweedfs/s3.json"
     ports:
@@ -52,7 +52,7 @@ services:
       - ./infrastructure/docker/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
 
   ollama:
-    image: ollama/ollama:0.20.5
+    image: ollama/ollama:0.20.7
     container_name: commune-ollama
     ports:
       - "11434:11434"

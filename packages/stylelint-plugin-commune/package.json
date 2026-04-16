@@ -18,12 +18,12 @@
     "tokens"
   ],
   "dependencies": {
-    "postcss": "^8.5.8",
-    "stylelint": "^16.0.0"
+    "postcss": "^8.5.10",
+    "stylelint": "^16.26.1"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
-    "typescript": "^5.0.0",
+    "@types/node": "^20.19.39",
+    "typescript": "^5.9.3",
     "vitest": "^3.2.4"
   },
   "peerDependencies": {

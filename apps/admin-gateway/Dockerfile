@@ -1,7 +1,7 @@
 # Admin Gateway Dockerfile
 # Build from repo root: docker build -f apps/admin-gateway/Dockerfile .
 
-FROM node:22.22.0-slim@sha256:dd9d21971ec4395903fa6143c2b9267d048ae01ca6d3ea96f16cb30df6187d94 AS deps
+FROM node:22.22.2-slim@sha256:f3a68cf41a855d227d1b0ab832bed9749469ef38cf4f58182fb8c893bc462383 AS deps
 RUN npm install -g pnpm@10.33.0
 WORKDIR /app
 
@@ -14,7 +14,7 @@ COPY apps/admin-gateway/package.json apps/admin-gateway/
 
 RUN pnpm install --frozen-lockfile
 
-FROM oven/bun:1.3.11@sha256:0733e50325078969732ebe3b15ce4c4be5082f18c4ac1a0f0ca4839c2e4e42a7 AS build
+FROM oven/bun:1.3.12@sha256:8956c7667fa17beb6e3c664115e66bdacfe502da5d99603626e74c197bdef160 AS build
 WORKDIR /app
 
 COPY --from=deps /app/node_modules ./node_modules
@@ -31,7 +31,7 @@ COPY tsconfig.base.json ./
 RUN bun build ./apps/admin-gateway/src/index.ts --outdir=./apps/admin-gateway/dist --target=bun \
     --external argon2
 
-FROM oven/bun:1.3.11-slim@sha256:478281fdd196871c7e51ba6a820b7803a8ae97042ec86cdbc2e1c6b6626442d9 AS runtime
+FROM oven/bun:1.3.12-slim@sha256:d3c7094c144dd3975d183a4dbc4ec0a764223995bff73290d983edb47043a75f AS runtime
 WORKDIR /app
 
 COPY --from=build /app/apps/admin-gateway/dist ./dist

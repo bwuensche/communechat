@@ -19,22 +19,22 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.966.0",
+    "@aws-sdk/client-s3": "^3.1030.0",
     "@commune/db": "workspace:*",
     "@commune/gateway-shared": "workspace:*",
     "@commune/types": "workspace:*",
     "@commune/utils": "workspace:*",
     "@hono/zod-validator": "^0.2.2",
     "@logtape/hono": "^2.0.5",
-    "argon2": "^0.31.0",
+    "argon2": "^0.31.2",
     "drizzle-orm": "^0.45.2",
-    "hono": "^4.12.8",
-    "nanoid": "^5.0.0",
-    "zod": "^3.22.0"
+    "hono": "^4.12.14",
+    "nanoid": "^5.1.9",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
-    "@types/bun": "^1.3.10",
-    "typescript": "^5.3.0",
+    "@types/bun": "^1.3.12",
+    "typescript": "^5.9.3",
     "vitest": "^3.2.4"
   }
 }
