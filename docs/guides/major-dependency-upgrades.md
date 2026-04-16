@@ -113,12 +113,12 @@ Checklist of pending major version bumps. Each section explains the key advantag
 
 **Tasks:**
 
-- [ ] Bump `zustand` to `^5.0.0` in `apps/web/package.json`
-- [ ] Confirm React version is ≥ 18 (it already is) — Zustand 5 requires React 18+
-- [ ] Replace any stores created with `createWithEqualityFn` + custom equality functions — in Zustand 5 use `import { createWithEqualityFn } from 'zustand/traditional'` (moved to subpath export)
-- [ ] Wrap selector objects with `useShallow()` where stores use object selectors: `useStore(s => ({ a: s.a, b: s.b }))` → `useStore(useShallow(s => ({ a: s.a, b: s.b })))`
-- [ ] Search all store test files — mock pattern `vi.mock("../lib/rpc", ...)` is unaffected, but any mock of `zustand` internals may need updating
-- [ ] Run `pnpm test` for `apps/web` and smoke-test UI state in the browser
+- [x] Bump `zustand` to `^5.0.0` in `apps/web/package.json`
+- [x] Confirm React version is ≥ 18 (it already is) — Zustand 5 requires React 18+
+- [x] Replace any stores created with `createWithEqualityFn` + custom equality functions — in Zustand 5 use `import { createWithEqualityFn } from 'zustand/traditional'` (moved to subpath export)
+- [x] Wrap selector objects with `useShallow()` where stores use object selectors: `useStore(s => ({ a: s.a, b: s.b }))` → `useStore(useShallow(s => ({ a: s.a, b: s.b })))`
+- [x] Search all store test files — mock pattern `vi.mock("../lib/rpc", ...)` is unaffected, but any mock of `zustand` internals may need updating
+- [x] Run `pnpm test` for `apps/web` and smoke-test UI state in the browser
 
 ---
 

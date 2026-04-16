@@ -101,7 +101,7 @@ function seedStore(
     versions: {},
     lastUpdatedBy: {},
     ...patch,
-  } as Parameters<typeof useArtifactStore.setState>[0]);
+  });
 }
 
 describe("F063 regression — refreshEditLockTTL", () => {

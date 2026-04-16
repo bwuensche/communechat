@@ -167,7 +167,7 @@ describe("F063 — useArtifactStore editor actions", () => {
       // F063 additions — the test asserts their presence via the actions
       editLocks: {},
       versions: {},
-    } as Parameters<typeof useArtifactStore.setState>[0]);
+    });
   });
 
   // -------------------------------------------------------------------------
@@ -231,7 +231,7 @@ describe("F063 — useArtifactStore editor actions", () => {
             expiresAt: "2026-04-14T00:11:00.000Z",
           },
         },
-      } as Parameters<typeof useArtifactStore.setState>[0]);
+      });
 
       mockLockDelete.mockResolvedValueOnce(okJsonResponse({ ok: true }));
 
@@ -526,7 +526,7 @@ describe("F063 — useArtifactStore editor actions", () => {
             expiresAt: "2026-04-14T00:21:00.000Z",
           },
         },
-      } as Parameters<typeof useArtifactStore.setState>[0]);
+      });
 
       useArtifactStore.getState().handleArtifactLockReleased({
         type: "artifact:lock_released",
