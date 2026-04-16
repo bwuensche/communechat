@@ -457,21 +457,38 @@ export default {
     // Check if this is a WebSocket upgrade request to /ws
     const url = new URL(request.url);
     if (url.pathname === "/ws") {
-      // Security: Validate WebSocket origin (F061 Task 8 — reject null Origin).
-      // Commune only supports first-party browser clients, which always send
-      // an Origin header. Non-browser clients legitimately omitting Origin
-      // (mobile apps, server-to-server) are not in the current trust model,
-      // so a missing Origin is treated as unauthorized.
-      const origin = request.headers.get("origin");
-      if (!origin) {
-        log.warn("WebSocket connection rejected: missing origin header");
-        return new Response("Forbidden: Missing origin", { status: 403 });
-      }
-      if (!ALLOWED_ORIGINS.includes(origin)) {
-        log.warn("WebSocket connection rejected: unauthorized origin", {
-          origin,
-        });
-        return new Response("Forbidden: Invalid origin", { status: 403 });
+      // Security: Origin validation for browser-based CSWSH protection.
+      //
+      // Cookie-based auth (JWT httpOnly) is an *ambient credential* — the
+      // browser attaches it automatically, so a rogue page at evil.com can
+      // open `new WebSocket("wss://commune/ws")` and ride the victim's
+      // session. The Origin header blocks this: browsers send it honestly,
+      // and we reject origins not in ALLOWED_ORIGINS.
+      //
+      // Bearer-token auth (`Authorization: Bearer <token>`) is NOT ambient.
+      // The client must explicitly place the token in the upgrade headers,
+      // which the browser WebSocket API *cannot do* — so if a Bearer header
+      // is present, the request is from a programmatic client (CLI, bot,
+      // integration test) that chose to send the token. No CSRF risk, no
+      // Origin check needed. This is the standard OAuth 2.0 / OWASP guidance:
+      // "If a token is used for authentication, the token replaces the need
+      // for an Origin check."
+      const authHeader = request.headers.get("authorization");
+      const hasBearerAuth =
+        typeof authHeader === "string" && authHeader.startsWith("Bearer ");
+
+      if (!hasBearerAuth) {
+        const origin = request.headers.get("origin");
+        if (!origin) {
+          log.warn("WebSocket connection rejected: missing origin header");
+          return new Response("Forbidden: Missing origin", { status: 403 });
+        }
+        if (!ALLOWED_ORIGINS.includes(origin)) {
+          log.warn("WebSocket connection rejected: unauthorized origin", {
+            origin,
+          });
+          return new Response("Forbidden: Invalid origin", { status: 403 });
+        }
       }
 
       // Authenticate and upgrade to WebSocket

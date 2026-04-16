@@ -36,6 +36,7 @@ tools/commune-cli/
 │   │   ├── context.ts     # per-invocation CommandContext
 │   │   ├── dev-secret.ts  # read-only accessor for .commune-cli/dev-secret (gateway-generated)
 │   │   ├── permissions.ts # CLI-side BigInt permission helpers (parse/format/decode/resolve names)
+│   │   ├── ws-client.ts   # reconnecting WebSocket wrapper (ws package, Bearer auth at upgrade)
 │   │   └── version.ts     # CLI_VERSION string
 │   ├── commands/
 │   │   ├── _helpers.ts    # runHandler(), emitSuccess(), withMeta()
@@ -47,6 +48,7 @@ tools/commune-cli/
 │   │   ├── message.ts
 │   │   ├── file.ts
 │   │   ├── role.ts
+│   │   ├── events.ts
 │   │   ├── dev.ts
 │   │   ├── status.ts
 │   │   └── schema.ts
@@ -161,6 +163,7 @@ Not in MVP; do not implement without a new plan. Check
 
 Shipped since the original roadmap:
 
+- `events tail` — real-time WebSocket streaming (Phase 3.6).
 - `role list/create/patch/assign/add/permissions` + `dev bootstrap
 --grant-artifacts` (Phase 3.4).
 - `file upload/get/delete` (Phase 3.2).

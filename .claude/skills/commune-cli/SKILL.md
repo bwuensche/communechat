@@ -285,6 +285,54 @@ set. This replaces the three-step manual curl dance documented in the
   endpoint or read `packages/permissions/src/catalog.ts` if you need
   every entry.
 
+## Recipe 8 — Tail real-time events from a channel
+
+Stream live events as NDJSON. The gateway auto-subscribes the authenticated
+user to all their servers on WS connect — `--channel-id` and `--type` are
+client-side filters applied before emission.
+
+```bash
+CHANNEL=$(jq -r '.profiles.dev.bootstrapChannelId' .commune-cli/profile.json)
+
+# Tail all events for a channel, stop after 5
+pnpm -s commune-cli events tail --channel-id "$CHANNEL" --limit 5
+
+# Tail only message events, stop after 3 seconds
+pnpm -s commune-cli events tail --type message:new --timeout 3000
+
+# Combine filters: messages in a specific channel, stop after 1
+pnpm -s commune-cli events tail \
+  --channel-id "$CHANNEL" \
+  --type message:new \
+  --limit 1
+
+# Verify an action produced an event (agent self-test pattern):
+pnpm -s commune-cli events tail --channel-id "$CHANNEL" --limit 1 --timeout 3000 &
+TAIL_PID=$!
+pnpm -s commune-cli message send --channel-id "$CHANNEL" --content "ping"
+wait $TAIL_PID
+# stdout carries the message:new envelope if it arrived in time
+```
+
+Each event is wrapped as `{ok: true, seq: N, data: {type: "...", ...}}`.
+SIGINT produces a final `{ok: true, done: true, count: N}` envelope.
+
+**Gotchas:**
+
+- **Client-side filtering only.** The gateway delivers ALL events for
+  every server the user belongs to. The CLI drops non-matching events
+  before emission. For a user in 50 servers tailing one channel, most
+  events are dropped client-side — acceptable bandwidth cost for the
+  simplicity of zero gateway changes.
+- **API token must have `ws:connect` scope.** The bootstrap token
+  includes this by default. If you minted your own token, add the scope.
+- **No subscribe message.** The gateway auto-subscribes on connect based
+  on server memberships. You cannot subscribe to a channel you're not
+  a member of.
+- **Reconnection.** On transient disconnects the CLI retries with
+  exponential backoff (1s/2s/4s/8s/16s, max 5 attempts). Auth failures
+  (close code 4001) and rate-limit violations (1008) do NOT reconnect.
+
 ## Health check / whoami
 
 Two commands useful at the start of any agent workflow:

@@ -205,6 +205,54 @@ export function writeStream<T>(
   }
 }
 
+/**
+ * Stream an async iterable of items as NDJSON on stdout. Same contract as
+ * `writeStream`, but accepts an `AsyncIterable` — designed for long-lived
+ * streaming sources like `events tail` where items arrive over time.
+ *
+ * The done envelope is emitted by THIS function after the `for await` loop
+ * exits (whether the generator returns, throws, or is aborted via
+ * `AbortController`). Callers should NOT emit their own done envelope.
+ */
+export async function writeAsyncStream<T>(
+  items: AsyncIterable<T>,
+  opts: { requestId?: string } = {},
+): Promise<{ count: number }> {
+  const pretty = shouldRenderPretty(process.stdout);
+  let seq = 0;
+  let count = 0;
+
+  for await (const item of items) {
+    const envelope: StreamItemEnvelope<T> = {
+      ok: true,
+      seq,
+      data: item,
+    };
+    if (pretty) {
+      renderPrettyStreamItem(envelope);
+    } else {
+      writeStdoutLine(JSON.stringify(envelope));
+    }
+    seq++;
+    count++;
+  }
+
+  const done: StreamDoneEnvelope = {
+    ok: true,
+    done: true,
+    seq,
+    count,
+    ...(opts.requestId ? { requestId: opts.requestId } : {}),
+  };
+  if (pretty) {
+    writeStdoutLine(`-- ${count} item${count === 1 ? "" : "s"} --`);
+  } else {
+    writeStdoutLine(JSON.stringify(done));
+  }
+
+  return { count };
+}
+
 // ---------------------------------------------------------------------------
 // Progress events on stderr (suppressed by --quiet).
 // ---------------------------------------------------------------------------

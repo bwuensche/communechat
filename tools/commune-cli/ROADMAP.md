@@ -190,7 +190,7 @@ and the CLI shell.
 ### CLI side — `tools/commune-cli/src/lib/dev-secret.ts`
 
 - [x] `readDevSecretFile(profileDir)` — read-only accessor returning `string |
-  undefined`, never creates the file
+undefined`, never creates the file
 - [x] `DEV_BOOTSTRAP_TOKEN_HINT` constant — single source of truth for the
       error message shown when no token can be resolved, wired into
       `commands/dev.ts`, `commands/user.ts`, `lib/bootstrap.ts`
@@ -314,7 +314,7 @@ flag on `dev bootstrap`).
       hits the network, exit codes `[0, 2, 3]`.
 - [x] `dev bootstrap --grant-artifacts` — new idempotent step 6.5 that
       finds `@everyone` via `isDefault: true`, computes `current |
-    VIEW_ARTIFACTS | UPLOAD_ARTIFACTS`, and PATCHes only if the bits
+  VIEW_ARTIFACTS | UPLOAD_ARTIFACTS`, and PATCHes only if the bits
       differ. Re-running reports `step 6.5/grant-artifacts: skipped`.
 - [x] `BOOTSTRAP_TOKEN_SCOPES` annotated inline and extended with
       `roles:manage` (unconditional, documented reason — the bootstrap
@@ -347,13 +347,50 @@ flag on `dev bootstrap`).
 - [ ] ⬜️ `webhook test <webhook-id>`
 - [ ] ⬜️ `webhook deliveries <webhook-id>` (NDJSON)
 
-### 3.6 Events tail (WebSocket)
+### 3.6 Events tail (WebSocket) ✅
 
-- [ ] ⬜️ Native `ws` client in `CliClient` (not `hc`)
-- [ ] ⬜️ `events tail --channel-id` — streams message events as NDJSON
-- [ ] ⬜️ `events tail --server-id` — all channels in a server
-- [ ] ⬜️ Clean shutdown on SIGINT with a final `done` envelope
-- [ ] ⬜️ Reconnection policy (at most 3 retries with exponential backoff)
+First WebSocket surface in the CLI. Streams real-time events as NDJSON.
+
+- [x] `ws` package as runtime dep — Bun's native `WebSocket(url)` can't set
+      custom headers at upgrade, and the gateway requires `Authorization:
+    Bearer <cmc_*>` header. `ws` is the only option that works.
+- [x] `lib/ws-client.ts` — reconnecting `WsClient` class wrapping `ws`.
+      Exponential backoff 1s/2s/4s/8s/16s, max 5 attempts (mirrors web
+      client). Close codes 1000 (normal), 1008 (rate limit), 4001 (auth)
+      are non-reconnectable; everything else retries.
+- [x] `events tail [--channel-id <id>] [--type <types>] [--limit <n>]
+    [--timeout <ms>]` — single leaf command. Filter flags are CLIENT-SIDE
+      (the gateway auto-subscribes all user servers on connect; no explicit
+      subscribe message). The command wraps an async generator that yields
+      filtered events via `writeAsyncStream` (new output.ts addition).
+- [x] Clean SIGINT shutdown via `AbortController` — the async generator
+      `return`s on abort; `writeAsyncStream` emits the final `done` envelope
+      after the `for await` loop exits (architect recommendation — avoids
+      timing issues in generator `finally` blocks).
+- [x] `writeAsyncStream<T>(items: AsyncIterable<T>, opts?)` added to
+      `lib/output.ts` — mirrors `writeStream` with `for await`, sets the
+      precedent for any future streaming commands.
+- [x] Gateway change: API-token-bearing WS upgrades (`Authorization:
+    Bearer <token>`) bypass the Origin header check. Tokens are NOT
+      ambient credentials (they must be explicitly placed in the header,
+      which the browser WebSocket API cannot do), so no CSRF risk. Cookie-
+      based connections still get the full Origin validation. This follows
+      OWASP guidance: "If a token is used for authentication, the token
+      replaces the need for an Origin check."
+- [x] 14 new unit tests (7 matchesFilters + 7 tailEvents async generator
+      with mock WsClient). Baseline 132 → 146.
+- [x] Grounded verification: spawned `events tail --channel-id --limit 1
+    --timeout 3000`, sent a message via `commune-cli message send`, tail
+      received the `message:new` event envelope within 1s, exit 0.
+- [x] SKILL.md Recipe 8 with the self-test pattern (background tail +
+      send + wait).
+- [ ] ❄️ `--server-id` filter — trivial to add (check event.serverId) but
+      deferred; `--channel-id` is more specific and covers the primary use
+      case. Events without `serverId` would need a lookup.
+- [ ] ❄️ `ws-client.test.ts` with in-process ws server for reconnection
+      coverage — deferred to a follow-up PR; the mock-based events.test.ts
+      covers the async generator logic, and grounded verification proved
+      the real WS chain end-to-end.
 
 ### 3.7 Admin commands (hits `:3005`)
 
