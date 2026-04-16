@@ -21,7 +21,7 @@ import {
   roles,
 } from "@commune/db";
 import { eq, and } from "drizzle-orm";
-import { DEFAULT_PERMISSIONS, Permissions } from "@commune/types";
+import { Permissions } from "@commune/types";
 
 const SERVER_URL = "http://localhost:3333";
 
@@ -51,11 +51,6 @@ interface ArtifactListResponse {
     artifacts: ArtifactResponse["value"][];
     hasMore: boolean;
   };
-}
-
-interface ErrorResponse {
-  code: string;
-  message: string;
 }
 
 // ---------- Helpers ----------

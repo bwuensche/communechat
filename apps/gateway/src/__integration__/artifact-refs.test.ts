@@ -8,7 +8,6 @@ import {
   createTestUser,
   createTestServer,
   createTestMember,
-  createTestChannel,
   truncateAllTables,
   testDb,
   type TestAuthClient,
@@ -22,7 +21,7 @@ import {
   artifacts,
 } from "@commune/db";
 import { eq, and } from "drizzle-orm";
-import { DEFAULT_PERMISSIONS, Permissions } from "@commune/types";
+import { Permissions } from "@commune/types";
 
 const SERVER_URL = "http://localhost:3333";
 
@@ -59,11 +58,6 @@ interface CreateMessageResponse {
 interface MessagesListResponse {
   messages: MessageResponse[];
   hasMore: boolean;
-}
-
-interface ErrorResponse {
-  code: string;
-  message: string;
 }
 
 // ---------- Helpers ----------

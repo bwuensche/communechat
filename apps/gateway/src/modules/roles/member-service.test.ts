@@ -370,12 +370,9 @@ describe("Member Service", () => {
 
       // When only @everyone is assigned, the transaction should still succeed
       // but validRoleIds will be empty (since @everyone is filtered out)
-      const result = await memberService.updateMemberRoles(
-        "server1",
-        "target1",
-        "actor1",
-        ["everyone-role"],
-      );
+      await memberService.updateMemberRoles("server1", "target1", "actor1", [
+        "everyone-role",
+      ]);
 
       // This should either succeed with empty roles or fail during getMember
       // Depending on mocking, we expect it to attempt the transaction
@@ -643,7 +640,7 @@ describe("Member Service", () => {
       (db.select as ReturnType<typeof vi.fn>).mockImplementation(mockSelect);
 
       // Self-update (target === actor)
-      const result = await memberService.updateMemberNickname(
+      await memberService.updateMemberNickname(
         "server1",
         "actor1",
         "actor1",

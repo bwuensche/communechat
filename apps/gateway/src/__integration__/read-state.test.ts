@@ -441,7 +441,7 @@ describe("Read State - Unread Separator (F035)", () => {
       const channelId = testServer.defaultChannel!.id;
 
       // Create messages with delays to ensure ordering
-      const msg1 = await createTestMessage({
+      await createTestMessage({
         channelId,
         authorId: otherUser.user.id,
         content: "First message",

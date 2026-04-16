@@ -12,7 +12,6 @@ import {
   updateVoiceState,
   startScreenShare,
   stopScreenShare,
-  type ScreenShareQuality,
 } from "./service";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { serviceError } from "../../platform/route-helpers";

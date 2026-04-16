@@ -30,11 +30,6 @@ interface PresenceData {
 // Batch response is keyed by userId
 type BatchPresenceResponse = Record<string, PresenceData>;
 
-interface ErrorResponse {
-  code: string;
-  message: string;
-}
-
 describe("Presence and Status (F008)", () => {
   let client: TestAuthClient;
   let owner: { user: UserRecord; email: string; password: string };

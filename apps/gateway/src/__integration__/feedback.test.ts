@@ -49,11 +49,6 @@ interface FeedbackListResponse {
   hasMore: boolean;
 }
 
-interface ErrorResponse {
-  code: string;
-  message: string;
-}
-
 // Helper to grant global admin directly in the database
 async function makeGlobalAdmin(userId: string): Promise<void> {
   await testDb.insert(globalAdmins).values({

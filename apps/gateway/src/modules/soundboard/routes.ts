@@ -30,10 +30,6 @@ const soundParamsSchema = z.object({
   soundId: z.string().uuid(),
 });
 
-const uploadBodySchema = z.object({
-  name: z.string().min(1).max(SOUNDBOARD_LIMITS.MAX_NAME_LENGTH),
-});
-
 const updateBodySchema = z.object({
   name: z.string().min(1).max(SOUNDBOARD_LIMITS.MAX_NAME_LENGTH).optional(),
   volume: z.number().min(0).max(100).optional(),

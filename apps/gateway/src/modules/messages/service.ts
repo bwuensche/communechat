@@ -284,6 +284,7 @@ export function applyBlockUpdates(
   for (const update of updates) {
     const idx = blocks.findIndex((b) => b.id === update.id);
     if (idx === -1) continue;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- destructuring to exclude id from rest spread
     const { id: _id, ...fields } = update;
     // eslint-disable-next-line security/detect-object-injection -- idx from findIndex on own array, -1 guarded above
     blocks[idx] = { ...blocks[idx], ...fields } as ComponentBlock;

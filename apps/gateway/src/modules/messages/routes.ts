@@ -12,7 +12,6 @@ import * as messageService from "./service";
 import * as reactionService from "../reactions/service";
 import { authMiddleware } from "../../platform/auth-middleware";
 import { publishMessageEvent, publishWithRetry } from "../../platform/pubsub";
-import { getLogger } from "@commune/utils/logger";
 import type {
   ReactionAddedEvent,
   ReactionRemovedEvent,
@@ -21,8 +20,6 @@ import type { ComponentMessage } from "@commune/types";
 import { deleteMessageAttachments } from "../files/service";
 import { serviceError } from "../../platform/route-helpers";
 import { MAX_BLOCK_UPDATES } from "./component-validation";
-
-const log = getLogger(["commune", "gateway", "messages"]);
 
 const messageRoutes = new Hono()
   // All message routes require authentication

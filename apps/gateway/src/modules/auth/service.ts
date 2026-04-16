@@ -5,7 +5,6 @@ import {
   users,
   userCredentials,
   type UserRecord,
-  type UserCredentialRecord,
   globalAdmins,
   userLoginHistory,
 } from "@commune/db";

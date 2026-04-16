@@ -7,7 +7,6 @@ import {
   createTestUser,
   createTestServer,
   createTestMember,
-  createTestChannel,
   truncateAllTables,
   type TestAuthClient,
 } from "@commune/test-utils";

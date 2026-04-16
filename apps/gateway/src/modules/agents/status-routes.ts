@@ -9,7 +9,7 @@ import { serviceError } from "../../platform/route-helpers";
 import * as presenceService from "../presence/service";
 import * as activityService from "./activity-service";
 import { broadcastToServer } from "../../ws/connection-manager";
-import { db, members, agents, eq, and } from "@commune/db";
+import { db, members, agents, eq } from "@commune/db";
 
 const agentStatusRoutes = new Hono()
   /**

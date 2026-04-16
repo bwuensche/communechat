@@ -1,8 +1,8 @@
 // Soundboard service (F027)
 
 import { db, servers, serverSounds, userSoundFavorites } from "@commune/db";
-import type { ServerSoundRecord, NewServerSound } from "@commune/db";
-import type { ServerSoundWithUrl, SOUNDBOARD_LIMITS } from "@commune/types";
+import type { ServerSoundRecord } from "@commune/db";
+import type { ServerSoundWithUrl } from "@commune/types";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { type Result, ok, err } from "../../platform/result";

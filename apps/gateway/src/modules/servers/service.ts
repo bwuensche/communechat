@@ -11,15 +11,9 @@ import {
   categories,
   channels,
 } from "@commune/db";
-import type {
-  ServerRecord,
-  MemberRecord,
-  RoleRecord,
-  InviteRecord,
-  ChannelRecord,
-} from "@commune/db";
+import type { ServerRecord, RoleRecord, ChannelRecord } from "@commune/db";
 import { eq, and, isNull, sql } from "drizzle-orm";
-import type { Server, Member, Role, Invite, Channel } from "@commune/types";
+import type { Server, Member, Role, Channel } from "@commune/types";
 import { Permissions, DEFAULT_PERMISSIONS } from "@commune/types";
 import { generateUniqueInviteCode } from "../../platform/invite-codes";
 import { recomputePermissionProjectionsForMember } from "../../platform/permissions-projection";

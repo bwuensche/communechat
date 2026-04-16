@@ -27,7 +27,6 @@ import {
 import { uploadFile, deleteFile, getFileContent } from "../../platform/s3";
 import { nanoid } from "nanoid";
 import {
-  MAX_ATTACHMENTS_PER_REPORT,
   MAX_ATTACHMENT_SIZE,
   ALLOWED_ATTACHMENT_TYPES,
 } from "@commune/types/feedback";

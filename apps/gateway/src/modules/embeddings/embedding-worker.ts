@@ -162,6 +162,7 @@ async function processBatch(jobs: EmbeddingJob[]): Promise<void> {
         )
         .limit(1);
 
+      // eslint-disable-next-line security/detect-possible-timing-attacks -- contentHash is a deduplication guard (SHA-256 of chunk text), not a secret/token. No timing oracle exists: an attacker cannot influence which branch is taken to gain information about a secret value.
       if (existing[0]?.contentHash === hash) {
         // Content unchanged, skip
         continue;

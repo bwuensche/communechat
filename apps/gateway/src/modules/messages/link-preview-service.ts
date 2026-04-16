@@ -63,10 +63,12 @@ function parseOpenGraph(html: string, url: string): LinkPreview {
   // Helper to extract meta content by property or name
   const getMeta = (nameOrProperty: string): string | null => {
     // Match meta tags with property or name attribute
+    // eslint-disable-next-line security/detect-non-literal-regexp -- nameOrProperty is always a developer-controlled string literal at every call site (e.g. "og:title", "twitter:image"). No user input flows into this argument.
     const propertyRegex = new RegExp(
       `<meta[^>]*(?:property|name)=["']${nameOrProperty}["'][^>]*content=["']([^"']+)["']`,
       "i",
     );
+    // eslint-disable-next-line security/detect-non-literal-regexp -- same rationale as above
     const contentFirstRegex = new RegExp(
       `<meta[^>]*content=["']([^"']+)["'][^>]*(?:property|name)=["']${nameOrProperty}["']`,
       "i",

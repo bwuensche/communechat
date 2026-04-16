@@ -32,10 +32,6 @@ interface FileUploadResponse {
   file: FileRecord;
 }
 
-interface FileGetResponse {
-  file: FileRecord;
-}
-
 interface ErrorResponse {
   code: string;
   message: string;

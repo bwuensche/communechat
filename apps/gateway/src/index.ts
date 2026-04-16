@@ -90,10 +90,7 @@ import { withRequestCache } from "./platform/request-cache";
 import { log, jobLog } from "./platform/logger";
 import { bodyLimit } from "./platform/body-limit";
 import { healthRoutes } from "./platform/health";
-import {
-  installShutdownHandlers,
-  onShutdown,
-} from "./platform/graceful-shutdown";
+import { installShutdownHandlers } from "./platform/graceful-shutdown";
 
 // F059: Prometheus metrics
 const {

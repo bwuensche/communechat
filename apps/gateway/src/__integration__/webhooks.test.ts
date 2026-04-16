@@ -49,11 +49,6 @@ interface DeliveryResponse {
   createdAt: string;
 }
 
-interface ErrorResponse {
-  code: string;
-  message: string;
-}
-
 describe("Inbound Webhooks (F057)", () => {
   let client: TestAuthClient;
   let owner: { user: UserRecord; email: string; password: string };

@@ -31,18 +31,6 @@ interface UnreadCountsResponse {
   value: UnreadCount[];
 }
 
-interface ChannelReadStateInfo {
-  channelId: string;
-  userId: string;
-  lastReadAt: string;
-  lastReadMessageId: string | null;
-}
-
-interface ReadStateResponse {
-  ok: boolean;
-  value: ChannelReadStateInfo | null;
-}
-
 // Helper to pause execution - needed for timestamp ordering
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

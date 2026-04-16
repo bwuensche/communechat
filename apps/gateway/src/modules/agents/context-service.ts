@@ -3,7 +3,7 @@
 // and channel activity polling for agents.
 
 import { db, messages, channels, actors, files } from "@commune/db";
-import { sql, and, eq, gt, desc, isNull, inArray } from "drizzle-orm";
+import { sql, and, eq, gt, desc, isNull } from "drizzle-orm";
 import { getViewableChannelIds } from "../../platform/permissions";
 import { getPinnedMessages } from "../pins/service";
 import { getThreadSummariesForMessages } from "../threads/service";

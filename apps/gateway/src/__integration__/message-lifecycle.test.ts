@@ -59,15 +59,6 @@ interface MessageResponse {
   message: Message;
 }
 
-interface ReactionResponse {
-  reaction: {
-    id: string;
-    messageId: string;
-    userId: string;
-    emoji: string;
-  };
-}
-
 interface ReactionsResponse {
   reactions: ReactionSummary[];
 }
@@ -242,7 +233,7 @@ describe("Message Lifecycle (F004, F012)", () => {
         await client.login(owner.email, owner.password);
 
         // Create messages
-        const messages = await createTestMessages(10, {
+        await createTestMessages(10, {
           channelId: testServer.defaultChannel!.id,
           authorId: owner.user.id,
         });

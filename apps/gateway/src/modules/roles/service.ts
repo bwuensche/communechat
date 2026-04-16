@@ -1,6 +1,6 @@
 // Role business logic (F005)
 
-import { db, roles, memberRoles, members } from "@commune/db";
+import { db, roles } from "@commune/db";
 import type { RoleRecord } from "@commune/db";
 import { eq, and, sql, desc, ne } from "drizzle-orm";
 import type { Role } from "@commune/types";
@@ -459,7 +459,6 @@ export async function reorderRoles(
 
   try {
     // Validate all roles exist and belong to this server
-    const roleIds = positions.map((p) => p.id);
     const existingRoles = await db.query.roles.findMany({
       where: eq(roles.serverId, serverId),
     });

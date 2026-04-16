@@ -7,7 +7,6 @@ import {
   messageArtifactRefs,
   agents,
   members,
-  users,
   servers,
   eq,
   and,

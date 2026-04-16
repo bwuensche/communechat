@@ -16,12 +16,8 @@ import {
   NonceRaceError,
 } from "../../platform/nonceDedup";
 import { getLogger } from "@commune/utils/logger";
-import type {
-  DMConversationRecord,
-  DMParticipantRecord,
-  DMMessageRecord,
-} from "@commune/db";
-import { eq, and, lt, gt, desc, sql, inArray } from "drizzle-orm";
+import type { DMConversationRecord, DMMessageRecord } from "@commune/db";
+import { eq, and, lt, desc, sql, inArray } from "drizzle-orm";
 import type {
   DMConversationPreview,
   DMConversationWithParticipants,
@@ -146,68 +142,6 @@ function messageToPublic(
     linkPreviews: record.deletedAt
       ? undefined
       : linkPreviews || record.linkPreviews || undefined,
-  };
-}
-
-async function buildConversationPreview(
-  conversation: DMConversationRecord,
-  currentUserId: string,
-): Promise<DMConversationPreview> {
-  // Get participants with user info
-  const participantsData = await db
-    .select({
-      participant: dmParticipants,
-      user: {
-        id: actors.id,
-        username: actors.username,
-        displayName: actors.displayName,
-        avatarUrl: actors.avatarUrl,
-        status: actors.status,
-      },
-    })
-    .from(dmParticipants)
-    .innerJoin(actors, eq(dmParticipants.userId, actors.id))
-    .where(eq(dmParticipants.conversationId, conversation.id));
-
-  // Count unread messages
-  const currentUserParticipant = participantsData.find(
-    (p) => p.participant.userId === currentUserId,
-  );
-  let unreadCount = 0;
-  if (currentUserParticipant?.participant.lastReadAt) {
-    const unread = await db
-      .select({ count: sql<number>`count(*)` })
-      .from(dmMessages)
-      .where(
-        and(
-          eq(dmMessages.conversationId, conversation.id),
-          gt(
-            dmMessages.createdAt,
-            currentUserParticipant.participant.lastReadAt,
-          ),
-        ),
-      );
-    unreadCount = unread[0]?.count || 0;
-  }
-
-  return {
-    id: conversation.id,
-    isGroup: conversation.isGroup,
-    name: conversation.name,
-    iconUrl: conversation.iconUrl,
-    creatorId: conversation.creatorId,
-    lastMessageAt: conversation.lastMessageAt,
-    lastMessagePreview: conversation.lastMessagePreview,
-    createdAt: conversation.createdAt,
-    updatedAt: conversation.updatedAt,
-    participants: participantsData.map((p) => ({
-      id: p.user.id,
-      username: p.user.username,
-      displayName: p.user.displayName,
-      avatarUrl: p.user.avatarUrl,
-      status: (p.user.status || "offline") as PresenceStatus,
-    })),
-    unreadCount,
   };
 }
 
@@ -663,7 +597,7 @@ export async function sendDMMessage(
   authorId: string,
   content: string,
   nonce?: string,
-  fileIds?: string[],
+  _fileIds?: string[],
 ): Promise<
   DMResult<{ message: DMMessageWithAuthor; participantIds: string[] }>
 > {

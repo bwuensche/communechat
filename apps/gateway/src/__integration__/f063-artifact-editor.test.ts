@@ -23,7 +23,6 @@ import {
   createTestUser,
   createTestServer,
   createTestMember,
-  createTestChannel,
   truncateAllTables,
   testDb,
   computeServerPermissions,

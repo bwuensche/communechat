@@ -3,8 +3,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import * as searchService from "./service";
 import { db } from "@commune/db";
-import { Permissions } from "@commune/types";
-
 // Mock the database
 vi.mock("@commune/db", () => ({
   db: {
@@ -255,13 +253,6 @@ describe("Search Service", () => {
               }),
             }),
           }),
-        }),
-      });
-
-      // Mock count query
-      const mockSelectForCount = vi.fn().mockReturnValue({
-        from: vi.fn().mockReturnValue({
-          where: vi.fn().mockResolvedValue([{ count: 1 }]),
         }),
       });
 

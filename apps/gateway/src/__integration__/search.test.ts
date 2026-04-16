@@ -44,11 +44,6 @@ interface SearchResponse {
   total: number;
 }
 
-interface ErrorResponse {
-  code: string;
-  message: string;
-}
-
 describe("Message Search (F010)", () => {
   let client: TestAuthClient;
   let owner: { user: UserRecord; email: string; password: string };

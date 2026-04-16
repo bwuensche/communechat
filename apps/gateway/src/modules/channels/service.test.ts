@@ -3,7 +3,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import * as channelService from "./service";
 import { db } from "@commune/db";
-import { Permissions } from "@commune/types";
 
 // Mock the database
 vi.mock("@commune/db", () => ({

@@ -37,11 +37,6 @@ interface MessageResponse {
   };
 }
 
-interface ErrorResponse {
-  code: string;
-  message: string;
-}
-
 // ---------- Helpers ----------
 
 /** Build a minimal valid ComponentMessage with the given blocks. */

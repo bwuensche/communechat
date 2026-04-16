@@ -52,11 +52,6 @@ interface CategoryResponse {
   category: Category;
 }
 
-interface ErrorResponse {
-  code: string;
-  message: string;
-}
-
 describe("Channel Management (F003)", () => {
   let client: TestAuthClient;
   let owner: { user: UserRecord; email: string; password: string };

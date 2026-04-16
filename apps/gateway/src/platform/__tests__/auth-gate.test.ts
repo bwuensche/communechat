@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import { Hono } from "hono";
 import { authGate, markPublic } from "../auth-gate";
 

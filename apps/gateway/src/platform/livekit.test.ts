@@ -1,6 +1,6 @@
 // LiveKit token generation tests
 
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { generateLiveKitToken, getLiveKitUrl } from "./livekit";
 
 describe("LiveKit Token Generation", () => {

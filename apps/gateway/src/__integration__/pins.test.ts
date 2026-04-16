@@ -72,17 +72,6 @@ async function pinMessageDirectly(
     .where(eq(messages.id, messageId));
 }
 
-// Helper to directly unpin a message in the database
-async function unpinMessageDirectly(messageId: string): Promise<void> {
-  await testDb
-    .update(messages)
-    .set({
-      pinnedBy: null,
-      pinnedAt: null,
-    })
-    .where(eq(messages.id, messageId));
-}
-
 describe("Pinned Messages (F016)", () => {
   let client: TestAuthClient;
   let owner: { user: UserRecord; email: string; password: string };

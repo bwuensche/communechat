@@ -142,7 +142,7 @@ describe("Authentication Workflows (F001)", () => {
       await client.login(testUser.email, testUser.password);
       expect(client.isLoggedIn()).toBe(true);
 
-      const originalAccessToken = client.getAccessToken();
+      client.getAccessToken();
 
       // Wait a moment to ensure tokens would be different
       await sleep(100);

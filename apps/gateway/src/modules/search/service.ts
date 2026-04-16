@@ -646,6 +646,7 @@ function generateHighlights(content: string, query: string): string[] {
       for (const word of words) {
         // Escape special regex characters in the word
         const escaped = escapeHtml(word).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        // eslint-disable-next-line security/detect-non-literal-regexp -- `escaped` has all regex metacharacters neutralised by the replace() above before being passed to RegExp. The input is safe.
         const regex = new RegExp(`(${escaped})`, "gi");
         highlighted = highlighted.replace(regex, "<mark>$1</mark>");
       }

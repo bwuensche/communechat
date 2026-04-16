@@ -246,7 +246,7 @@ describe("Soundboard Service", () => {
     });
 
     it("should allow admin to delete any sound", async () => {
-      const { checkManageSoundboardPermission, checkMembership } =
+      const { checkManageSoundboardPermission } =
         await import("../../platform/permissions");
       vi.mocked(checkManageSoundboardPermission).mockResolvedValue({
         ok: true,

@@ -17,10 +17,8 @@ import {
   createTestUser,
   createTestServer,
   createTestMember,
-  createTestChannel,
   truncateAllTables,
   testDb,
-  computeServerPermissions,
   getTestRedis,
   type TestAuthClient,
 } from "@commune/test-utils";
@@ -28,12 +26,9 @@ import {
   type UserRecord,
   type ServerRecord,
   type ChannelRecord,
-  roles,
   artifactVersions,
 } from "@commune/db";
-import { eq, and } from "drizzle-orm";
-import { Permissions } from "@commune/types";
-
+import { eq } from "drizzle-orm";
 const SERVER_URL = "http://localhost:3333";
 
 // ---------- Response types ----------
@@ -83,20 +78,6 @@ interface VersionResponse {
 }
 
 // ---------- Helpers ----------
-
-async function grantPermissionToEveryone(
-  serverId: string,
-  permission: bigint,
-): Promise<void> {
-  const defaultRole = await testDb.query.roles.findFirst({
-    where: and(eq(roles.serverId, serverId), eq(roles.isDefault, true)),
-  });
-  if (!defaultRole) throw new Error("No default role found");
-  await testDb
-    .update(roles)
-    .set({ permissions: defaultRole.permissions | permission })
-    .where(eq(roles.id, defaultRole.id));
-}
 
 /** Create an artifact and then save N times to build up a version history. */
 async function createArtifactWithVersions(

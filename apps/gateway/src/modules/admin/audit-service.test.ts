@@ -99,7 +99,6 @@ vi.mock("../../platform/permissions", () => ({
 import * as auditService from "./audit-service";
 import { publishAuditEvent } from "../../platform/pubsub";
 import {
-  checkMembership,
   getUserServerPermissions,
   hasPermission,
 } from "../../platform/permissions";

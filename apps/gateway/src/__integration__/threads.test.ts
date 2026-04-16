@@ -8,7 +8,6 @@ import {
   createTestServer,
   createTestMember,
   createTestMessage,
-  createTestMessages,
   truncateAllTables,
   type TestAuthClient,
 } from "@commune/test-utils";

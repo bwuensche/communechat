@@ -2,7 +2,6 @@
 
 import { db, members, memberRoles, roles, actors } from "@commune/db";
 import { eq, and, desc, gt, sql, ilike, or } from "drizzle-orm";
-import type { Member } from "@commune/types";
 import {
   checkManageRolesPermission,
   checkMembership,
