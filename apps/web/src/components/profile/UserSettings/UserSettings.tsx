@@ -147,7 +147,7 @@ export function UserSettings({ isOpen, onClose }: UserSettingsProps) {
   // Handle tab navigation with arrow keys
   const handleTabKeyDown = useCallback(
     (e: React.KeyboardEvent, currentIndex: number) => {
-      let newIndex = currentIndex;
+      let newIndex: number;
 
       if (e.key === "ArrowRight" || e.key === "ArrowDown") {
         e.preventDefault();

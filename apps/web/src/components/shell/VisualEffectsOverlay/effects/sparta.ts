@@ -214,7 +214,7 @@ export const spartaEffect: EffectDefinition = {
     const centerY = canvasHeight / 2;
 
     // Determine current phase
-    let currentPhase = 1;
+    let currentPhase: number;
     if (elapsed < PHASE.TENSION_END) currentPhase = 1;
     else if (elapsed < PHASE.KICK_END) currentPhase = 2;
     else if (elapsed < PHASE.FALL_END) currentPhase = 3;
@@ -460,7 +460,7 @@ export const spartaEffect: EffectDefinition = {
     ctx.translate(shakeOffsetX, shakeOffsetY);
 
     // Determine current phase
-    let currentPhase = 1;
+    let currentPhase: number;
     if (elapsed < PHASE.TENSION_END) currentPhase = 1;
     else if (elapsed < PHASE.KICK_END) currentPhase = 2;
     else if (elapsed < PHASE.FALL_END) currentPhase = 3;

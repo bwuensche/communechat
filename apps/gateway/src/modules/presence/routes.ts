@@ -131,7 +131,7 @@ const presenceRoutes = new Hono()
       [targetUserId],
     );
 
-    let canView = false;
+    let canView: boolean;
     if (visibility === "everyone") {
       canView = sharedUsers.has(targetUserId);
     } else if (visibility === "friends") {

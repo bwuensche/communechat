@@ -30,7 +30,7 @@ export async function getStatus(
   profile: { apiUrl: string; name: string; token?: string },
 ): Promise<StatusResult> {
   // 1. Gateway health — not in AppType, use raw().
-  let gateway: { reachable: boolean; body?: unknown } = { reachable: false };
+  let gateway: { reachable: boolean; body?: unknown };
   try {
     const res = await client.raw<unknown>("/health");
     gateway = { reachable: res.ok, body: res.data };

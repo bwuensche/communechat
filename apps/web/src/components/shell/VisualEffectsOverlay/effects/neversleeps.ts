@@ -184,7 +184,7 @@ export const neversleepsEffect: EffectDefinition = {
     const newParticles: Particle[] = [];
 
     // Determine current phase
-    let currentPhase = 1;
+    let currentPhase: number;
     if (elapsed < PHASE.STATIC_END) currentPhase = 1;
     else if (elapsed < PHASE.CRACKING_END) currentPhase = 2;
     else if (elapsed < PHASE.EMERGENCE_END) currentPhase = 3;
@@ -263,7 +263,7 @@ export const neversleepsEffect: EffectDefinition = {
     ctx.translate(shakeOffsetX, shakeOffsetY);
 
     // Determine current phase
-    let currentPhase = 1;
+    let currentPhase: number;
     if (elapsed < PHASE.STATIC_END) currentPhase = 1;
     else if (elapsed < PHASE.CRACKING_END) currentPhase = 2;
     else if (elapsed < PHASE.EMERGENCE_END) currentPhase = 3;

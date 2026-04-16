@@ -49,7 +49,7 @@ function matchesCombo(event: KeyboardEvent, combo: ParsedCombo): boolean {
   const eventKey = event.key.toLowerCase();
   const eventCode = event.code.toLowerCase();
 
-  let keyMatch = false;
+  let keyMatch: boolean;
 
   if (combo.key === "?") {
     keyMatch = event.key === "?" || (event.shiftKey && event.key === "/");

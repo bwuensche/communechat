@@ -85,7 +85,7 @@ function matchesCombo(event: KeyboardEvent, combo: ParsedCombo): boolean {
   const eventCode = event.code.toLowerCase();
 
   // Map common key names
-  let keyMatch = false;
+  let keyMatch: boolean;
 
   if (combo.key === "?") {
     keyMatch = event.key === "?" || (event.shiftKey && event.key === "/");

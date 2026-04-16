@@ -390,7 +390,7 @@ function handleNote(data: Record<string, unknown>): WebhookFormatterResult {
 
   const blocks: Array<Record<string, unknown>> = [];
   let cardTitle = "Comment";
-  let contentTarget = "";
+  let contentTarget: string;
 
   switch (noteableType) {
     case "MergeRequest": {

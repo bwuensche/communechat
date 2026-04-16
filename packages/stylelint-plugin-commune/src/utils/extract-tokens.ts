@@ -56,6 +56,7 @@ export function loadValidTokens(): Set<string> {
   } catch (error) {
     throw new Error(
       `Failed to load Design System tokens from ${tokensPath}: ${error}`,
+      { cause: error },
     );
   }
 }

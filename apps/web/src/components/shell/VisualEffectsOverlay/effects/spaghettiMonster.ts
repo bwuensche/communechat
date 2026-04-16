@@ -340,7 +340,7 @@ function drawNoodle(
 
   // Draw segments with wiggle
   const segmentLength = length / segments;
-  let currentAngle = baseAngle;
+  let currentAngle: number;
 
   for (let i = 1; i <= segments; i++) {
     // Add wiggle to angle

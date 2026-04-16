@@ -151,11 +151,11 @@ Checklist of pending major version bumps. Each section explains the key advantag
 
 **Tasks:**
 
-- [ ] Bump `eslint` to `^10.0.0` in root `package.json`
-- [ ] Verify `eslint.config.*` (flat config) is already in place — if `.eslintrc.*` files still exist, migrate them first using `npx @eslint/migrate-config`
-- [ ] Add `ecmaFeatures: { jsx: true }` to language options for any config block that processes `.tsx` / `.jsx` files
-- [ ] Run `pnpm lint` and fix any new errors or plugin compatibility issues
-- [ ] Update any ESLint plugins that don't yet support ESLint 10 (check peer dep warnings after bumping)
+- [x] Bump `eslint` to `^10.0.0` in root `package.json`
+- [x] Verify `eslint.config.*` (flat config) is already in place — if `.eslintrc.*` files still exist, migrate them first using `npx @eslint/migrate-config`
+- [x] Add `ecmaFeatures: { jsx: true }` to language options for any config block that processes `.tsx` / `.jsx` files
+- [x] Run `pnpm lint` and fix any new errors or plugin compatibility issues
+- [x] Update any ESLint plugins that don't yet support ESLint 10 (check peer dep warnings after bumping)
 
 ---
 

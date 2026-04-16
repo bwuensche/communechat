@@ -253,7 +253,6 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
               (ch) => ch.id === channelId,
             );
             if (idx !== -1) {
-              channelToMove = state.uncategorized[idx];
               newUncategorized = state.uncategorized.filter(
                 (ch) => ch.id !== channelId,
               );
