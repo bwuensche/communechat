@@ -15,6 +15,7 @@ interface DevBootstrapOptions {
   fresh?: boolean;
   profile?: string;
   grantArtifacts?: boolean;
+  setDefaults?: boolean;
 }
 
 interface DevResetOptions {
@@ -42,6 +43,10 @@ export function register(program: Command): void {
       "--grant-artifacts",
       "After provisioning, grant VIEW_ARTIFACTS | UPLOAD_ARTIFACTS to @everyone on the bootstrap server (idempotent)",
     )
+    .option(
+      "--no-set-defaults",
+      "Do NOT mirror bootstrap server/channel IDs into the profile's `defaults` block (leaves any custom defaults untouched)",
+    )
     .action(
       runHandler<DevBootstrapOptions>(async (opts, ctx) => {
         if (!ctx.devBootstrapToken) {
@@ -61,6 +66,7 @@ export function register(program: Command): void {
           profileName,
           fresh: opts.fresh,
           grantArtifacts: opts.grantArtifacts === true,
+          setDefaults: opts.setDefaults,
         });
         emitSuccess(result);
       }),
@@ -73,6 +79,7 @@ export function register(program: Command): void {
       "commune-cli dev bootstrap",
       "commune-cli dev bootstrap --fresh",
       "commune-cli dev bootstrap --grant-artifacts",
+      "commune-cli dev bootstrap --no-set-defaults",
     ],
     exitCodes: [0, 1, 4, 8, 9],
   });

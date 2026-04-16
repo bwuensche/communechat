@@ -589,6 +589,45 @@ create/list/rotate/test/deliveries`, `events tail`.
 - [x] ✅ `README.md` + `.claude/skills/commune-cli/SKILL.md` (Recipe 14)
       updated with the sticky-defaults workflow.
 
+### 5.6 `dev bootstrap --set-defaults` (auto-mirror defaults) ✅
+
+Closes the defaults loop (follow-up to 5.5). `dev bootstrap` now mirrors
+`bootstrapServerId` / `bootstrapChannelId` into the profile's runtime
+`defaults` block so leaf commands resolve without `--server-id` /
+`--channel-id` flags. After one bootstrap, `message send --content "hi"`
+just works.
+
+- [x] ✅ `BootstrapOptions.setDefaults?: boolean` — default ON when
+      undefined; set to `false` by `--no-set-defaults`.
+- [x] ✅ Sub-step **7.5/defaults** folded into step 7's single
+      `saveProfile` call (one lock + one read + one write instead of two).
+      The 7.5 progress event still fires on stderr, deriving its
+      `ok`/`skipped` status from the captured pre-write state so
+      idempotent re-runs surface truthfully (I8).
+- [x] ✅ `BootstrapResult.defaultsMirrored: boolean` surfaces the outcome
+      for tests and downstream callers.
+- [x] ✅ `dev bootstrap --no-set-defaults` opt-out flag in
+      `src/commands/dev.ts`. Commander turns it into
+      `opts.setDefaults === false`; default (undefined) means ON.
+- [x] ✅ Integration assertions in `__integration__/bootstrap.test.ts`:
+      first run populates `profile.defaults` + `defaultsMirrored: true`;
+      idempotent re-run reports `7.5` in `skippedSteps` +
+      `defaultsMirrored: false`; a dedicated case exercises
+      `setDefaults: false` leaving a pre-existing custom default intact.
+- [x] ✅ Fixed pre-existing integration test bitrot caught during this
+      work: `dm messages` list shape (`{messages: [...]}`, not a bare
+      array); file upload gated on local S3 availability to avoid red
+      tests when MinIO isn't running; corrected stale
+      `skippedSteps ⊇ [7, 8]` assertion (7 and 8 are unconditional).
+      Swapped `cli.test.ts`'s missing-required-option probe from
+      `role list` (now resolver-backed) to `auth login` (still uses
+      `requiredOption`) so the test stays hermetic after profile
+      defaults are populated.
+- [x] ✅ Docs: DESIGN.md §2 P10 extended, SKILL.md Recipe 14 + Recipe 1/2
+      note, README.md quickstart drops the `--channel-id` flag,
+      `docs/commune-cli-schema.json` regenerated with the new
+      `--no-set-defaults` option.
+
 ### 5.4 `commune-cli doctor` ✅
 
 - [x] ✅ `doctor` — runs 6 independent health checks: profile valid, token

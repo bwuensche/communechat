@@ -206,6 +206,13 @@ collapsing the two concepts would break idempotency reasoning (P6). Defaults
 are edited via `config defaults set|show|clear`; commands consult them through
 `resolveServerId` / `resolveChannelId` in `commands/_helpers.ts`.
 
+`dev bootstrap` mirrors the freshly-created `bootstrapServerId` /
+`bootstrapChannelId` into this `defaults` block as a final idempotent
+substep (7.5/defaults). This closes the bootstrap-path loop: after one
+`dev bootstrap`, leaf commands resolve without `--server-id` /
+`--channel-id` flags. Opt out with `--no-set-defaults` to preserve a
+previously-set custom default.
+
 ---
 
 ## 3. Architecture (at a glance)

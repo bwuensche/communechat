@@ -40,28 +40,25 @@ The published package is a single bundled `dist/cli.mjs` (ESM, Node 20+) with a 
 #    env-gated dev routes — no env vars to export.
 pnpm dev  # or: pnpm --filter @commune/gateway dev
 
-# 2. Provision an entire test environment in one command.
-#    The CLI reads the dev secret from the same file automatically.
+# 2. Provision an entire test environment in one command. Bootstrap also
+#    pins the bootstrap server/channel IDs as profile defaults, so leaf
+#    commands work without --server-id / --channel-id afterwards.
 pnpm commune-cli dev bootstrap
 
 # 3. Inspect the generated profile.
 cat .commune-cli/profile.json
 
-# 5. Send a message and list the most recent ones.
-pnpm commune-cli message send \
-  --channel-id $(jq -r '.profiles.dev.bootstrapChannelId' .commune-cli/profile.json) \
-  --content 'hello from the CLI'
-
-pnpm commune-cli message list \
-  --channel-id $(jq -r '.profiles.dev.bootstrapChannelId' .commune-cli/profile.json) \
-  --limit 5
-
-# 6. (Optional) Pin a default channel so --channel-id can be omitted.
-pnpm commune-cli config defaults set \
-  --channel-id $(jq -r '.profiles.dev.bootstrapChannelId' .commune-cli/profile.json)
-
-pnpm commune-cli message send --content 'no more --channel-id typing'
+# 4. Send a message and list the most recent ones — no flags needed,
+#    the channel is resolved from the profile's `defaults` block.
+pnpm commune-cli message send --content 'hello from the CLI'
 pnpm commune-cli message list --limit 5
+
+# 5. To target a different channel, pass --channel-id explicitly; the
+#    flag always wins over the profile default.
+pnpm commune-cli message send --channel-id ch_other --content 'elsewhere'
+
+# 6. Preserve an existing custom default? Opt out of the auto-mirror:
+pnpm commune-cli dev bootstrap --no-set-defaults
 ```
 
 > **Escape hatch.** `DEV_BOOTSTRAP_TOKEN` on the gateway and

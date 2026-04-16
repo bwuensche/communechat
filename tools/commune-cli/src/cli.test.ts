@@ -72,13 +72,17 @@ function parseEnvelope(stdout: string): {
 
 describe("cli.ts — commander exit-code mapping", () => {
   it("maps missing required option → E_USAGE (exit 2) with a clean envelope", () => {
-    // `role list` requires --server-id. Missing it must exit 2, not 1.
-    const result = runCli(["role", "list"]);
+    // `auth login` still uses `.requiredOption` for --email and --password,
+    // so this path is hermetic regardless of profile state. (Commands that
+    // now resolve --server-id / --channel-id from the profile's `defaults`
+    // block can't trigger commander-level E_USAGE when the profile is
+    // populated.)
+    const result = runCli(["auth", "login"]);
     expect(result.exitCode).toBe(2);
     const envelope = parseEnvelope(result.stdout);
     expect(envelope.ok).toBe(false);
     expect(envelope.error?.code).toBe("E_USAGE");
-    expect(envelope.error?.message).toContain("--server-id");
+    expect(envelope.error?.message).toContain("--email");
     // Commander's "error: " prefix must not leak into the envelope text.
     expect(envelope.error?.message).not.toMatch(/^error:/i);
   });
@@ -130,7 +134,7 @@ describe("cli.ts — commander exit-code mapping", () => {
     // "error: …" line to stderr BEFORE the exit override throws, resulting
     // in the user seeing the error twice (plain on stderr + envelope on
     // stdout). Assert stderr is empty for usage errors.
-    const result = runCli(["role", "list"]);
+    const result = runCli(["auth", "login"]);
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toBe("");
   });

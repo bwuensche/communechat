@@ -1155,13 +1155,20 @@
           "type": "boolean",
           "required": false,
           "description": "After provisioning, grant VIEW_ARTIFACTS | UPLOAD_ARTIFACTS to @everyone on the bootstrap server (idempotent)"
+        },
+        {
+          "name": "--no-set-defaults",
+          "type": "boolean",
+          "required": false,
+          "description": "Do NOT mirror bootstrap server/channel IDs into the profile's `defaults` block (leaves any custom defaults untouched)"
         }
       ],
       "exitCodes": [0, 1, 4, 8, 9],
       "examples": [
         "commune-cli dev bootstrap",
         "commune-cli dev bootstrap --fresh",
-        "commune-cli dev bootstrap --grant-artifacts"
+        "commune-cli dev bootstrap --grant-artifacts",
+        "commune-cli dev bootstrap --no-set-defaults"
       ]
     },
     {

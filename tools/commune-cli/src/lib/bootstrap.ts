@@ -35,6 +35,7 @@ import {
 import {
   checkGitignore,
   getProfileLocation,
+  loadProfile,
   saveProfile,
   type ProfileLocation,
 } from "./profile";
@@ -52,6 +53,12 @@ export interface BootstrapOptions {
    * step reports `skipped` and no PATCH is issued.
    */
   grantArtifacts?: boolean;
+  /**
+   * Mirror bootstrap IDs into the profile's `defaults` block during
+   * step 7. Default ON when undefined; `false` preserves any existing
+   * custom defaults. Idempotent — no status change when the values match.
+   */
+  setDefaults?: boolean;
 }
 
 export interface BootstrapResult {
@@ -64,6 +71,13 @@ export interface BootstrapResult {
   channelId: string;
   completedSteps: number[];
   skippedSteps: number[];
+  /**
+   * True when step 7.5 wrote the profile's `defaults` block because the
+   * existing values differed (or were absent). False when the step was
+   * skipped — either because `setDefaults: false` was passed, or because
+   * the defaults already matched the bootstrap IDs (idempotent re-run).
+   */
+  defaultsMirrored: boolean;
 }
 
 // Deterministic identities — if you change these, update the SKILL.md too.
@@ -252,7 +266,17 @@ export async function runBootstrap(
     else skipped.push(6.5);
   }
 
-  // Step 7 — final profile write.
+  // Step 7 — final profile write, optionally including a defaults mirror
+  // in the same atomic save so bootstrap hits the profile file once, not
+  // twice. The pre-write defaults are captured up-front so step 7.5 can
+  // emit a truthful `ok`/`skipped` status without an extra disk read.
+  const preWrite = await loadProfile(profileName, location);
+  const mirrorDefaults = opts.setDefaults !== false;
+  const defaultsChanged =
+    mirrorDefaults &&
+    (preWrite?.entry.defaults?.serverId !== server.id ||
+      preWrite?.entry.defaults?.channelId !== channel.id);
+
   writeProgress({ step: "7/profile", status: "started" });
   await saveProfile(
     profileName,
@@ -263,11 +287,25 @@ export async function runBootstrap(
       token: agentBootstrap.apiToken,
       bootstrapServerId: server.id,
       bootstrapChannelId: channel.id,
+      ...(mirrorDefaults
+        ? { defaults: { serverId: server.id, channelId: channel.id } }
+        : {}),
     },
     location,
   );
   writeProgress({ step: "7/profile", status: "ok" });
   completed.push(7);
+
+  const defaultsMirrored = defaultsChanged;
+  if (mirrorDefaults) {
+    const status = defaultsChanged ? "ok" : "skipped";
+    writeProgress({
+      step: "7.5/defaults",
+      status,
+      details: { serverId: server.id, channelId: channel.id },
+    });
+    (defaultsChanged ? completed : skipped).push(7.5);
+  }
 
   // Step 8 — smoke test using the API token.
   writeProgress({ step: "8/smoke", status: "started" });
@@ -293,6 +331,7 @@ export async function runBootstrap(
     channelId: channel.id,
     completedSteps: completed,
     skippedSteps: skipped,
+    defaultsMirrored,
   };
 }
 

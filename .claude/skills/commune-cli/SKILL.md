@@ -81,7 +81,11 @@ What it does (idempotent — safe to re-run):
 8. Creates a `#general` channel in it.
 9. Writes profile.json atomically (bootstrapServerId, bootstrapChannelId,
    token for `dev` profile, token for `dev-human`).
-10. Smoke-tests with `GET /users/@me` using the fresh token.
+10. Mirrors bootstrap IDs into `profile.defaults.{serverId,channelId}`
+    so subsequent leaf commands resolve without `--server-id` /
+    `--channel-id` flags (idempotent — skipped on re-run when already
+    in sync; opt out with `--no-set-defaults`).
+11. Smoke-tests with `GET /users/@me` using the fresh token.
 
 Re-running a provisioned env: every step should report `skipped` on stderr
 and the final envelope is `ok: true`. If you want to tear down and recreate:
@@ -111,17 +115,21 @@ Failure modes you should handle:
 
 ## Recipe 2 — Send a message as e2e-agent
 
-After bootstrap, the default `dev` profile already holds a valid API token and
-the bootstrap channel id:
+`dev bootstrap` populates the profile's `defaults` block with
+`bootstrapServerId` / `bootstrapChannelId` automatically (step 7.5). Leaf
+commands that require `--channel-id` / `--server-id` then resolve through
+the profile with no extra flags:
 
 ```bash
-CHANNEL=$(jq -r '.profiles.dev.bootstrapChannelId' .commune-cli/profile.json)
-pnpm -s commune-cli message send --channel-id "$CHANNEL" --content 'hello from CLI'
+pnpm -s commune-cli message send --content 'hello from CLI'
 ```
 
 **Expected:** `{"ok": true, "data": {"messageId": "msg_…", "createdAt": "…"}, …}`
 
-To send into any other channel, pass `--channel-id` directly.
+To target a different channel, pass `--channel-id` — the explicit flag
+always wins over the default. To disable the auto-mirror at bootstrap
+time, run `dev bootstrap --no-set-defaults`. See Recipe 14 for the full
+sticky-defaults workflow.
 
 ## Recipe 3 — Mint a scoped token for a new agent
 
@@ -535,6 +543,38 @@ Completions cover: command/subcommand names (including nested like
 `admin user list`), global options, and per-command options. Argument
 values (like channel IDs) are not completed — use `--help` or the
 schema dump for those.
+
+## Recipe 14 — Set sticky defaults
+
+Most leaf commands take `--server-id` / `--channel-id`. To stop retyping
+them every call, pin them in the active profile via `config defaults`:
+
+```bash
+CH=$(jq -r '.profiles.dev.bootstrapChannelId' .commune-cli/profile.json)
+pnpm -s commune-cli config defaults set --channel-id "$CH"
+
+# now works without --channel-id
+pnpm -s commune-cli message send --content "hi"
+pnpm -s commune-cli message list --limit 5
+```
+
+Inspect / clear:
+
+```bash
+pnpm -s commune-cli config defaults show
+pnpm -s commune-cli config defaults clear --all
+```
+
+Precedence (highest to lowest): explicit flag → `COMMUNE_SERVER_ID` /
+`COMMUNE_CHANNEL_ID` env → profile `defaults` → `E_USAGE` (exit 2) with
+an actionable hint. Per-profile (no cwd walk), so switching profiles via
+`--profile <name>` switches defaults too.
+
+**Tip:** `dev bootstrap` populates `defaults.{serverId,channelId}`
+automatically as an idempotent substep (7.5/defaults); opt out with
+`dev bootstrap --no-set-defaults`. After a fresh bootstrap,
+`message send --content "hi"` just works — no extra `config defaults
+set` step needed.
 
 ## Related skills
 
