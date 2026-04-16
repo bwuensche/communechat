@@ -19,7 +19,7 @@
     "@commune/types": "workspace:*"
   },
   "devDependencies": {
-    "typescript": "^5.9.3",
+    "typescript": "^6.0.0",
     "vitest": "^4.0.0"
   }
 }

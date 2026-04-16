@@ -15,11 +15,11 @@ Checklist of pending major version bumps. Each section explains the key advantag
 
 **Tasks:**
 
-- [ ] Run `npx @andrewbranch/ts5to6` from repo root and review the diff
-- [ ] Remove any `suppressImplicitAnyIndexErrors` / `suppressExcessPropertyErrors` from `tsconfig*.json` files
-- [ ] Bump `"typescript"` to `^6.0.0` in root `package.json` and all workspace `package.json` files that list it as devDep
-- [ ] Run `pnpm tsc --noEmit` across all packages and fix all new errors
-- [ ] Run `pnpm lint` and `pnpm test` — ensure clean pass
+- [x] Run `npx @andrewbranch/ts5to6` from repo root and review the diff
+- [x] Remove any `suppressImplicitAnyIndexErrors` / `suppressExcessPropertyErrors` from `tsconfig*.json` files
+- [x] Bump `"typescript"` to `^6.0.0` in root `package.json` and all workspace `package.json` files that list it as devDep
+- [x] Run `pnpm tsc --noEmit` across all packages and fix all new errors
+- [x] Run `pnpm lint` and `pnpm test` — ensure clean pass
 
 ---
 

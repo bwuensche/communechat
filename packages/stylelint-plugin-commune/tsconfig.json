@@ -11,8 +11,7 @@
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
     "skipLibCheck": true,
-    "strict": true,
-    "downlevelIteration": true
+    "strict": true
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist", "tests"]
