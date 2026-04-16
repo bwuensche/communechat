@@ -6,6 +6,7 @@ import {
   verifyToken,
   getCookie,
   ACCESS_TOKEN_COOKIE,
+  AUDIENCES,
   redis,
   getClientIp,
 } from "@commune/gateway-shared";
@@ -56,8 +57,13 @@ export async function globalAdminMiddleware(c: Context, next: Next) {
     );
   }
 
-  // Verify token
-  const tokenResult = await verifyToken(token);
+  // Verify token. Pin audience to the admin-only namespace so a leaked
+  // main-gateway access token (audience "commune-api") cannot satisfy this
+  // middleware even within its 15-minute lifetime (SEC-008 hardened token
+  // *issuance*; this completes the symmetry by hardening *verification*).
+  const tokenResult = await verifyToken(token, {
+    expectedAudience: AUDIENCES.admin,
+  });
   if (!tokenResult.ok) {
     return c.json(
       {

@@ -5,6 +5,7 @@ import {
   verifyToken,
   getCookie,
   ACCESS_TOKEN_COOKIE,
+  AUDIENCES,
 } from "@commune/gateway-shared";
 import { withContext } from "@commune/utils/logger";
 import type { Context, Next } from "hono";
@@ -34,7 +35,11 @@ export async function authMiddleware(c: Context, next: Next) {
     );
   }
 
-  const result = await verifyToken(token);
+  // Pin audience to admin: the admin gateway must never accept a token
+  // issued for the public main-gateway audience (SEC-008 / AUTH-002).
+  const result = await verifyToken(token, {
+    expectedAudience: AUDIENCES.admin,
+  });
   if (!result.ok) {
     const isExpired = result.error.code === "TOKEN_EXPIRED";
     return c.json(

@@ -112,8 +112,15 @@ export async function verifyLiveKitWebhook(
   }
 
   try {
-    // Verify JWT signature
-    const { payload } = await jwtVerify(token, secret);
+    // Verify JWT signature.
+    // Pin to HS256 — the only algorithm LiveKit's server-sdk signs with.
+    // Without this, an attacker who can reach this endpoint could forge a
+    // webhook event with a different HMAC variant (HS384/HS512) and have it
+    // accepted, since HMAC verification only requires knowledge of the key
+    // and shared HMAC primitive.
+    const { payload } = await jwtVerify(token, secret, {
+      algorithms: ["HS256"],
+    });
     const livekitPayload = payload as LiveKitJWTPayload;
 
     // Check sha256 claim exists

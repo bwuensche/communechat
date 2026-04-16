@@ -2,11 +2,13 @@
 // Protects admin routes by verifying global admin status
 
 import type { Context, Next } from "hono";
+import { eq } from "drizzle-orm";
 import { verifyToken } from "./jwt";
 import { isGlobalAdmin } from "./permissions";
 import { redis } from "./redis";
 import { getCookie, ACCESS_TOKEN_COOKIE } from "./cookies";
 import { getClientIp } from "@commune/gateway-shared";
+import { db, userCredentials } from "@commune/db";
 
 /**
  * Middleware to protect global admin routes
@@ -83,6 +85,25 @@ export async function globalAdminMiddleware(c: Context, next: Next) {
       {
         code: "FORBIDDEN",
         message: "You are not a global admin",
+      },
+      403,
+    );
+  }
+
+  // ADMIN-001: parity with admin-gateway. Catches direct DB suspensions that
+  // bypass the normal suspendUser() flow (which would also set the Redis
+  // revocation key checked above). Without this check, a suspended admin's
+  // valid in-flight access token still satisfied this middleware on the main
+  // gateway during the 15-minute access window.
+  const creds = await db.query.userCredentials.findFirst({
+    where: eq(userCredentials.actorId, userId),
+    columns: { suspendedAt: true },
+  });
+  if (creds?.suspendedAt) {
+    return c.json(
+      {
+        code: "FORBIDDEN",
+        message: "Account is suspended",
       },
       403,
     );

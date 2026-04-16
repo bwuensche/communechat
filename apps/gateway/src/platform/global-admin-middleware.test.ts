@@ -10,6 +10,19 @@ vi.mock("./jwt");
 vi.mock("./permissions");
 vi.mock("./redis");
 vi.mock("./cookies");
+vi.mock("@commune/db", () => ({
+  db: {
+    query: {
+      userCredentials: {
+        findFirst: vi.fn().mockResolvedValue({ suspendedAt: null }),
+      },
+    },
+  },
+  userCredentials: { actorId: "actorId" },
+}));
+vi.mock("drizzle-orm", () => ({
+  eq: vi.fn(() => "EQ_EXPR"),
+}));
 
 describe("globalAdminMiddleware", () => {
   let mockContext: Partial<Context>;
@@ -348,6 +361,66 @@ describe("globalAdminMiddleware", () => {
         "userId",
         "admin-from-cookie",
       );
+      expect(mockNext).toHaveBeenCalled();
+    });
+  });
+
+  // ADMIN-001: main-gateway parity with admin-gateway suspension check.
+  // Defense-in-depth against direct DB suspensions that bypass the normal
+  // suspendUser() flow (which would also set a Redis revocation key).
+  describe("suspension check", () => {
+    it("rejects a suspended admin with 403 even when isGlobalAdmin is true", async () => {
+      const { db } = await import("@commune/db");
+      (mockContext.req as any).header.mockReturnValue("Bearer token");
+      vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
+        ok: true,
+        value: { userId: "suspended-admin", type: "access" },
+      } as any);
+      vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(true);
+      vi.mocked(db.query.userCredentials.findFirst).mockResolvedValueOnce({
+        suspendedAt: new Date(),
+      } as any);
+
+      await globalAdminMiddleware(mockContext as Context, mockNext);
+
+      expect(jsonMock).toHaveBeenCalledWith(
+        expect.objectContaining({ code: "FORBIDDEN" }),
+        403,
+      );
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("allows a non-suspended admin through", async () => {
+      const { db } = await import("@commune/db");
+      (mockContext.req as any).header.mockReturnValue("Bearer token");
+      vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
+        ok: true,
+        value: { userId: "active-admin", type: "access" },
+      } as any);
+      vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(true);
+      vi.mocked(db.query.userCredentials.findFirst).mockResolvedValueOnce({
+        suspendedAt: null,
+      } as any);
+
+      await globalAdminMiddleware(mockContext as Context, mockNext);
+
+      expect(mockNext).toHaveBeenCalled();
+    });
+
+    it("allows the admin through if no credentials row exists (no explicit suspension)", async () => {
+      const { db } = await import("@commune/db");
+      (mockContext.req as any).header.mockReturnValue("Bearer token");
+      vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
+        ok: true,
+        value: { userId: "admin-no-creds", type: "access" },
+      } as any);
+      vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(true);
+      vi.mocked(db.query.userCredentials.findFirst).mockResolvedValueOnce(
+        undefined as any,
+      );
+
+      await globalAdminMiddleware(mockContext as Context, mockNext);
+
       expect(mockNext).toHaveBeenCalled();
     });
   });
