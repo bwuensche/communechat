@@ -49,6 +49,7 @@ tools/commune-cli/
 │   │   ├── file.ts
 │   │   ├── role.ts
 │   │   ├── dm.ts
+│   │   ├── webhook.ts
 │   │   ├── events.ts
 │   │   ├── dev.ts
 │   │   ├── status.ts

@@ -359,6 +359,42 @@ pnpm -s commune-cli dm list --limit 10
 **No scope gating** — DM routes use identity auth only. The bootstrap
 token works out of the box.
 
+## Recipe 10 — Manage webhooks
+
+Five commands for webhook CRUD + diagnostics. Every command takes
+`--server-id` (the gateway's path structure).
+
+```bash
+SRV=$(jq -r '.profiles.dev.bootstrapServerId' .commune-cli/profile.json)
+CH=$(jq -r '.profiles.dev.bootstrapChannelId' .commune-cli/profile.json)
+
+# Create a webhook. SAVE THE TOKEN — it's shown once and never recoverable.
+pnpm -s commune-cli webhook create --server-id "$SRV" --channel-id "$CH" \
+  --name "my-alerts" --type grafana \
+  | tee /tmp/webhook.json
+TOKEN=$(jq -r '.data.token' /tmp/webhook.json)
+WH_ID=$(jq -r '.data.webhook.id' /tmp/webhook.json)
+
+# List all webhooks in a server (NDJSON)
+pnpm -s commune-cli webhook list --server-id "$SRV"
+
+# Send a test payload (creates a real message in the channel)
+pnpm -s commune-cli webhook test --server-id "$SRV" --webhook-id "$WH_ID"
+
+# Inspect delivery history (offset-based pagination)
+pnpm -s commune-cli webhook deliveries --server-id "$SRV" --webhook-id "$WH_ID" --limit 10
+
+# Rotate the secret (old token invalidated immediately, new one shown once)
+pnpm -s commune-cli webhook rotate --server-id "$SRV" --webhook-id "$WH_ID"
+```
+
+**Auth:** MANAGE_SERVER permission, not scope-gated. The bootstrap user
+(server owner with ADMINISTRATOR) has this by default.
+
+**Webhook types:** `generic` (default), `alertmanager`, `grafana`,
+`github`, `gitlab`. The type determines how the gateway formats inbound
+payloads into Commune messages.
+
 ## Health check / whoami
 
 Two commands useful at the start of any agent workflow:

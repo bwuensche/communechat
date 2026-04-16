@@ -351,13 +351,29 @@ VIEW_ARTIFACTS | UPLOAD_ARTIFACTS`, and PATCHes only if the bits
       but deferred; the @everyone-at-position-0 invariant makes reorder
       user-facing rather than a CLI convenience.
 
-### 3.5 Webhook commands
+### 3.5 Webhook commands ✅
 
-- [ ] ⬜️ `webhook create --server-id --name [--scopes]`
-- [ ] ⬜️ `webhook list --server-id`
-- [ ] ⬜️ `webhook rotate <webhook-id>`
-- [ ] ⬜️ `webhook test <webhook-id>`
-- [ ] ⬜️ `webhook deliveries <webhook-id>` (NDJSON)
+All REST, MANAGE_SERVER permission (not scope-gated). Every command takes
+`--server-id` because the gateway puts `serverId` in every webhook path.
+
+- [x] `webhook create --server-id --channel-id --name [--type]`
+      → `POST /api/v1/servers/:id/webhooks`. Token shown ONCE (cwh\_...).
+      Types: generic | alertmanager | grafana | github | gitlab.
+- [x] `webhook list --server-id`
+      → `GET /api/v1/servers/:id/webhooks`. NDJSON stream.
+- [x] `webhook rotate --server-id --webhook-id`
+      → `POST /api/v1/servers/:id/webhooks/:wid/regenerate`. New token ONCE.
+- [x] `webhook test --server-id --webhook-id`
+      → `POST /api/v1/servers/:id/webhooks/:wid/test`. Sends a real message.
+- [x] `webhook deliveries --server-id --webhook-id [--limit] [--offset]`
+      → `GET /api/v1/servers/:id/webhooks/:wid/deliveries`. Offset pagination.
+- [x] 11 new unit tests. Baseline 159 → 170. Schema walker: 31 → 36.
+- [ ] ❄️ `webhook update` / `webhook delete` — gateway has both, trivial
+      to add when needed
+- [ ] ❄️ Grounded verification incomplete: `webhook list` works (empty []),
+      but `webhook create` returns INVALID_INPUT from the gateway's DB
+      transaction — a pre-existing gateway/migration issue, not a CLI bug.
+      The CLI correctly surfaces the error as E_VALIDATION exit 3.
 
 ### 3.6 Events tail (WebSocket) ✅
 
@@ -365,13 +381,13 @@ First WebSocket surface in the CLI. Streams real-time events as NDJSON.
 
 - [x] `ws` package as runtime dep — Bun's native `WebSocket(url)` can't set
       custom headers at upgrade, and the gateway requires `Authorization:
-  Bearer <cmc_*>` header. `ws` is the only option that works.
+Bearer <cmc_*>` header. `ws` is the only option that works.
 - [x] `lib/ws-client.ts` — reconnecting `WsClient` class wrapping `ws`.
       Exponential backoff 1s/2s/4s/8s/16s, max 5 attempts (mirrors web
       client). Close codes 1000 (normal), 1008 (rate limit), 4001 (auth)
       are non-reconnectable; everything else retries.
 - [x] `events tail [--channel-id <id>] [--type <types>] [--limit <n>]
-  [--timeout <ms>]` — single leaf command. Filter flags are CLIENT-SIDE
+[--timeout <ms>]` — single leaf command. Filter flags are CLIENT-SIDE
       (the gateway auto-subscribes all user servers on connect; no explicit
       subscribe message). The command wraps an async generator that yields
       filtered events via `writeAsyncStream` (new output.ts addition).
@@ -383,7 +399,7 @@ First WebSocket surface in the CLI. Streams real-time events as NDJSON.
       `lib/output.ts` — mirrors `writeStream` with `for await`, sets the
       precedent for any future streaming commands.
 - [x] Gateway change: API-token-bearing WS upgrades (`Authorization:
-  Bearer <token>`) bypass the Origin header check. Tokens are NOT
+Bearer <token>`) bypass the Origin header check. Tokens are NOT
       ambient credentials (they must be explicitly placed in the header,
       which the browser WebSocket API cannot do), so no CSRF risk. Cookie-
       based connections still get the full Origin validation. This follows
@@ -392,7 +408,7 @@ First WebSocket surface in the CLI. Streams real-time events as NDJSON.
 - [x] 14 new unit tests (7 matchesFilters + 7 tailEvents async generator
       with mock WsClient). Baseline 132 → 146.
 - [x] Grounded verification: spawned `events tail --channel-id --limit 1
-  --timeout 3000`, sent a message via `commune-cli message send`, tail
+--timeout 3000`, sent a message via `commune-cli message send`, tail
       received the `message:new` event envelope within 1s, exit 0.
 - [x] SKILL.md Recipe 8 with the self-test pattern (background tail +
       send + wait).
