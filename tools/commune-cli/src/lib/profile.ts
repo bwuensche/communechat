@@ -54,6 +54,10 @@ const profileEntrySchema = z.object({
     )
     .optional(),
   token: z.string().optional(),
+  csrfToken: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/, "csrfToken must be 64 hex characters")
+    .optional(),
   adminApiKey: z
     .string()
     .min(32, "adminApiKey must be at least 32 characters (server requirement)")

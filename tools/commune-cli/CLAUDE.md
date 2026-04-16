@@ -37,10 +37,12 @@ tools/commune-cli/
 │   │   ├── dev-secret.ts  # read-only accessor for .commune-cli/dev-secret (gateway-generated)
 │   │   ├── permissions.ts # CLI-side BigInt permission helpers (parse/format/decode/resolve names)
 │   │   ├── ws-client.ts   # reconnecting WebSocket wrapper (ws package, Bearer auth at upgrade)
+│   │   ├── csrf.test.ts   # CSRF double-submit header injection tests
 │   │   └── version.ts     # CLI_VERSION string
 │   ├── commands/
 │   │   ├── _helpers.ts    # runHandler(), emitSuccess(), withMeta()
-│   │   ├── auth.ts
+│   │   ├── auth.ts        # login (extracts csrf_token), logout (clears it), whoami
+│   │   ├── auth.test.ts   # cookie extraction + profile csrfToken persistence tests
 │   │   ├── token.ts
 │   │   ├── user.ts
 │   │   ├── server.ts

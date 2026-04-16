@@ -19,15 +19,14 @@ export function makeJsonResponse(
 
 export function makeClient(
   fetchMock: typeof fetch,
-  opts: { token?: string; devBootstrapToken?: string } = {},
+  opts: { token?: string; devBootstrapToken?: string; csrfToken?: string } = {},
 ): CliClient {
   return new CliClient({
     apiUrl: "http://localhost:3000",
     token: opts.token ?? "cmc_test",
     fetch: fetchMock,
-    ...(opts.devBootstrapToken
-      ? { devBootstrapToken: opts.devBootstrapToken }
-      : {}),
+    devBootstrapToken: opts.devBootstrapToken,
+    csrfToken: opts.csrfToken,
   });
 }
 

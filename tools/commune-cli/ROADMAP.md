@@ -247,22 +247,26 @@ tests, (c) add an integration assertion where mutating, (d) add a recipe to
 
 Rough priority order — ship the one that unlocks the most agent value next.
 
-### 3.1 Cookie jar + CSRF header support
+### 3.1 Cookie jar + CSRF header support ✅
 
 Unblocks general-purpose auth flows (`auth login` → `token create` →
 everything) currently only reachable via `dev bootstrap`.
 
-- [ ] ⬜️ Add a cookie store to `CliClient` (in-memory per-invocation)
-- [ ] ⬜️ Capture `Set-Cookie` on every response, especially `csrf_token`
-- [ ] ⬜️ Inject `Cookie:` header on subsequent requests to the same origin
-- [ ] ⬜️ Inject `X-CSRF-Token:` header on state-changing requests when a
-      `csrf_token` cookie is present
-- [ ] ⬜️ Fallback: bearer-only requests (cmc\_\* tokens) skip cookies entirely
-- [ ] ⬜️ Unit tests for cookie parsing, header injection, CSRF double-submit
-- [ ] ⬜️ Integration test: `auth login` → `token create` end-to-end against
-      a real gateway
-- [ ] ⬜️ Update `auth.ts` docstring to note the cookie flow
-- [ ] ⬜️ Update `DESIGN.md` section 8 to retire the "known limit"
+- [x] ✅ Store `csrf_token` from login `Set-Cookie` in profile (`csrfToken` field)
+- [x] ✅ `CliClient.customFetch` injects `Cookie: csrf_token=<value>` and
+      `X-CSRF-Token: <value>` on POST/PUT/PATCH/DELETE with JWT auth
+- [x] ✅ `cmc_*` API token requests skip CSRF injection (already exempt)
+- [x] ✅ `devBootstrapToken` requests skip CSRF injection
+- [x] ✅ Profile schema backward-compatible (`csrfToken` is optional)
+- [x] ✅ `auth logout` clears `csrfToken` alongside `token`
+- [x] ✅ 19 new unit tests: 9 CSRF injection (csrf.test.ts) + 10 auth helpers + cookie extraction + profile persistence (auth.test.ts). Baseline
+      192 → 211.
+- [x] ✅ `extractSetCookies` / `extractCookie` exported from auth.ts for testing
+- [x] ✅ `DESIGN.md` section 8: CSRF known limit retired
+- [ ] ❄️ Full cookie jar with domain/path/expiry — deliberately not implemented;
+      only `csrf_token` is needed for the double-submit pattern
+- [ ] ❄️ Integration test: `auth login` → `token create` — deferred to grounded
+      verification against a live gateway
 
 ### 3.2 File commands ✅
 

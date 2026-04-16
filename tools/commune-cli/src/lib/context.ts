@@ -66,6 +66,7 @@ export async function buildContext(
   const client = new CliClient({
     apiUrl: profile.apiUrl,
     ...(profile.token ? { token: profile.token } : {}),
+    ...(profile.entry?.csrfToken ? { csrfToken: profile.entry.csrfToken } : {}),
     ...(devBootstrapToken ? { devBootstrapToken } : {}),
   });
 

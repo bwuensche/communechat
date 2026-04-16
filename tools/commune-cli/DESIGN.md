@@ -328,12 +328,11 @@ something we _considered_ and said no to on purpose.
 
 Documented so future agents don't rediscover them from scratch.
 
-- **CSRF + JWT bearer.** `auth login` stores the session JWT from the
-  `access_token` cookie. JWTs are not CSRF-exempt (only `Bearer cmc_*` tokens
-  are), so state-changing requests via a logged-in JWT fail today. The
-  bootstrap path works around this by using the atomic `/dev/users +
-createApiToken` endpoint to mint a `cmc_*` token directly. Proper fix: add a
-  cookie jar + CSRF header injection to `CliClient`. See ROADMAP Phase 3.
+- **CSRF + JWT bearer — Resolved.** `auth login` extracts the `csrf_token`
+  from the login response's `Set-Cookie` and stores it in the profile.
+  `CliClient.customFetch` injects both `Cookie: csrf_token=<value>` and
+  `X-CSRF-Token: <value>` on POST/PUT/PATCH/DELETE when using JWT auth.
+  `cmc_*` tokens remain CSRF-exempt and skip injection. See ROADMAP Phase 3.1.
 - **FormData routes.** `hc<AppType>()` does not type multipart bodies well.
   `server create` currently uses `rawResponse()` with a `FormData` body,
   bypassing typed validation. Not great but not blocking.

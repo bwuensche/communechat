@@ -5,20 +5,23 @@
 //   2. POSTs to /api/v1/auth/login. The gateway sets httpOnly cookies and
 //      returns `{ user, expiresIn }` — it does NOT echo the access token
 //      in the JSON body.
-//   3. We read Set-Cookie off the response, extract `access_token`, and
-//      store it as a Bearer token in the profile. The gateway accepts
+//   3. We read Set-Cookie off the response, extract `access_token` AND
+//      `csrf_token`, and store both in the profile. The gateway accepts
 //      `Authorization: Bearer <jwt>` equivalently to the cookie.
+//   4. CliClient.customFetch injects the csrf_token as both a Cookie header
+//      and X-CSRF-Token header on POST/PUT/PATCH/DELETE requests when using
+//      JWT auth. This satisfies the gateway's CSRF double-submit validation.
 //
-// This is NOT the final auth model — for long-lived CLI sessions the
-// recommended path is `token create` to mint a `cmc_*` API token. Login
-// exists so `dev bootstrap` can issue the first-ever token.
+// For long-lived CLI sessions the recommended path is `token create` to
+// mint a `cmc_*` API token (CSRF-exempt). Login exists so `dev bootstrap`
+// can issue the first-ever token, and for interactive use.
 //
 // whoami:
 //   GET /api/v1/users/@me with whatever bearer we currently have.
 //
 // logout:
-//   Clears the profile's token field (we don't call /auth/logout because
-//   the bearer may outlive the server session; we just stop using it).
+//   Clears the profile's token AND csrfToken fields (we don't call
+//   /auth/logout because the bearer may outlive the server session).
 
 import type { Command } from "commander";
 import { getClientPasswordHash } from "@commune/utils/password";
@@ -97,12 +100,15 @@ export function register(program: Command): void {
           });
         }
 
+        const csrfToken = extractCookie(setCookies, "csrf_token");
+
         const profileName = opts.profile ?? ctx.profile.name ?? "dev";
         const user = (body as { user?: { id?: string; email?: string } } | null)
           ?.user;
         await saveProfile(profileName, {
           apiUrl: ctx.profile.apiUrl,
           token: accessToken,
+          ...(csrfToken ? { csrfToken } : {}),
           ...(user?.id ? { userId: user.id } : {}),
           ...(user?.email ? { email: user.email } : {}),
         });
@@ -138,6 +144,7 @@ export function register(program: Command): void {
         await saveProfile(profileName, {
           apiUrl: ctx.profile.apiUrl,
           token: undefined,
+          csrfToken: undefined,
         });
         emitSuccess({ profile: profileName, tokenCleared: true });
       }),
@@ -193,10 +200,11 @@ export function register(program: Command): void {
 }
 
 // ---------------------------------------------------------------------------
-// Internal helpers for parsing Set-Cookie headers from the login response.
+// Helpers for parsing Set-Cookie headers from the login response.
+// Exported for unit testing (auth.test.ts).
 // ---------------------------------------------------------------------------
 
-function extractSetCookies(response: Response): string[] {
+export function extractSetCookies(response: Response): string[] {
   // node's fetch / undici: getSetCookie() returns an array.
   const typed = response.headers as Headers & {
     getSetCookie?: () => string[];
@@ -209,15 +217,24 @@ function extractSetCookies(response: Response): string[] {
   return single ? [single] : [];
 }
 
-function extractCookie(setCookies: string[], name: string): string | undefined {
+export function extractCookie(
+  setCookies: string[],
+  name: string,
+): string | undefined {
   for (const raw of setCookies) {
-    // A Set-Cookie looks like: "access_token=eyJ…; Path=/; HttpOnly; SameSite=Strict"
     const firstSegment = raw.split(";")[0] ?? "";
+    // indexOf("=") instead of split("=") to handle values containing "="
     const eq = firstSegment.indexOf("=");
     if (eq === -1) continue;
     const key = firstSegment.slice(0, eq).trim();
     const value = firstSegment.slice(eq + 1).trim();
-    if (key === name) return value;
+    if (key === name) {
+      try {
+        return decodeURIComponent(value);
+      } catch {
+        return value;
+      }
+    }
   }
   return undefined;
 }

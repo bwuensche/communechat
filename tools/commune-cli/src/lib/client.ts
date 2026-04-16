@@ -38,6 +38,9 @@ import { CliError, cliErrorCodeFromStatus } from "./errors";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
+// Must stay in sync with PROTECTED_METHODS in packages/gateway-shared/src/csrf.ts.
+const CSRF_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
 // Request id generator: matches the gateway's convention of
 // `req_` + URL-safe chars. This is only used when the gateway doesn't echo
 // an x-request-id back — normally we prefer whatever the gateway sent.
@@ -53,6 +56,8 @@ export interface ClientOptions {
   token?: string;
   /** DEV_BOOTSTRAP_TOKEN — used ONLY by the raw `/api/v1/dev/users` call. */
   devBootstrapToken?: string;
+  /** CSRF token from login — injected as Cookie + X-CSRF-Token on state-changing requests. */
+  csrfToken?: string;
   /** Optional custom fetch (dependency injection for tests). */
   fetch?: typeof fetch;
   /** Override the per-request timeout. Mostly for tests. */
@@ -99,6 +104,7 @@ export class CliClient {
   readonly rpc: ReturnType<typeof hc<AppType>>;
   private readonly token?: string;
   private readonly devBootstrapToken?: string;
+  private readonly csrfToken?: string;
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
 
@@ -111,6 +117,7 @@ export class CliClient {
     this.apiUrl = opts.apiUrl.replace(/\/+$/, "");
     this.token = opts.token;
     this.devBootstrapToken = opts.devBootstrapToken;
+    this.csrfToken = opts.csrfToken;
     this.fetchImpl = opts.fetch ?? fetch;
     this.timeoutMs = opts.timeoutMs ?? REQUEST_TIMEOUT_MS;
 
@@ -234,6 +241,22 @@ export class CliClient {
       headers.set("Authorization", `Bearer ${this.devBootstrapToken}`);
     } else if (this.token) {
       headers.set("Authorization", `Bearer ${this.token}`);
+    }
+
+    // CSRF double-submit: cmc_* tokens are CSRF-exempt on the gateway.
+    if (
+      this.csrfToken &&
+      !useDevBootstrapToken &&
+      !this.token?.startsWith("cmc_") &&
+      CSRF_METHODS.has((init?.method ?? "GET").toUpperCase())
+    ) {
+      headers.set("X-CSRF-Token", this.csrfToken);
+      const existing = headers.get("cookie");
+      const csrfCookie = `csrf_token=${this.csrfToken}`;
+      headers.set(
+        "Cookie",
+        existing ? `${existing}; ${csrfCookie}` : csrfCookie,
+      );
     }
 
     // Always include a request id so gateway logs can correlate.
