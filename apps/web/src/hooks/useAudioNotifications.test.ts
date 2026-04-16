@@ -40,13 +40,9 @@ describe("mention detection (ReDoS regression — WARN-001)", () => {
    * Mirror of the fixed checkForMention logic so tests stay in sync.
    * If the production code changes, these tests must reflect that.
    */
-  function escapeRegExp(s: string): string {
-    return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  }
-
   function checkForMention(content: string, username: string): boolean {
     const mentionPattern = new RegExp(
-      `@${escapeRegExp(username)}\\b|@everyone\\b`,
+      `@${RegExp.escape(username)}\\b|@everyone\\b`,
       "i",
     );
     return mentionPattern.test(content);

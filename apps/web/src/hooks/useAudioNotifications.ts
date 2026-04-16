@@ -77,16 +77,12 @@ interface ThreadReplyEvent {
   participantIds: string[];
 }
 
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 /**
  * Check if user is mentioned in message content
  */
 function checkForMention(content: string, username: string): boolean {
   const mentionPattern = new RegExp(
-    `@${escapeRegExp(username)}\\b|@everyone\\b`,
+    `@${RegExp.escape(username)}\\b|@everyone\\b`,
     "i",
   );
   return mentionPattern.test(content);

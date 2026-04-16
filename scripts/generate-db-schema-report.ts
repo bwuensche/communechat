@@ -221,8 +221,8 @@ function compareStringArray(
   const rhsSet = new Set(rhs);
 
   return {
-    missing: [...lhsSet].filter((value) => !rhsSet.has(value)),
-    extra: [...rhsSet].filter((value) => !lhsSet.has(value)),
+    missing: [...lhsSet.difference(rhsSet)],
+    extra: [...rhsSet.difference(lhsSet)],
   };
 }
 

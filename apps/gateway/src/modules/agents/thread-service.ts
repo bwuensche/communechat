@@ -517,7 +517,7 @@ export async function batchGetMessages(
       };
     }
 
-    const missing = messageIds.filter((id) => !foundIds.has(id));
+    const missing = [...new Set(messageIds).difference(foundIds)];
 
     return ok({ messages: found, missing });
   } catch (error) {
