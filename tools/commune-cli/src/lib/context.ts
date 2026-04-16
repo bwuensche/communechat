@@ -29,7 +29,7 @@ export interface GlobalFlags {
 export interface CommandContext {
   profile: ResolvedProfile;
   client: CliClient;
-  /** Admin gateway client (port 3005). Uses API key auth (adminkey_ prefix). */
+  /** Lazy admin gateway client (port 3005). Constructed on first access. */
   adminClient: CliClient;
   flags: GlobalFlags;
   /** DEV_BOOTSTRAP_TOKEN resolved from --dev-token or the environment. */
@@ -69,23 +69,30 @@ export async function buildContext(
     ...(devBootstrapToken ? { devBootstrapToken } : {}),
   });
 
-  // Admin client: API key auth (adminkey_ prefix) against admin gateway.
+  // Lazy: only constructed when a handler accesses ctx.adminClient.
   // Key precedence: --admin-key flag > COMMUNE_ADMIN_API_KEY env > profile field.
-  const adminApiKey =
-    flags.adminKey ??
-    process.env.COMMUNE_ADMIN_API_KEY ??
-    profile.entry?.adminApiKey;
-  const adminToken = adminApiKey ? `adminkey_${adminApiKey}` : undefined;
-  const adminClient = new CliClient({
-    apiUrl: profile.adminUrl ?? DEFAULT_ADMIN_URL,
-    ...(adminToken ? { token: adminToken } : {}),
-  });
+  let _adminClient: CliClient | undefined;
 
-  return {
+  const ctx: CommandContext = {
     profile,
     client,
-    adminClient,
+    get adminClient(): CliClient {
+      if (!_adminClient) {
+        const adminApiKey =
+          flags.adminKey ??
+          process.env.COMMUNE_ADMIN_API_KEY ??
+          profile.entry?.adminApiKey;
+        const adminToken = adminApiKey ? `adminkey_${adminApiKey}` : undefined;
+        _adminClient = new CliClient({
+          apiUrl: profile.adminUrl ?? DEFAULT_ADMIN_URL,
+          ...(adminToken ? { token: adminToken } : {}),
+        });
+      }
+      return _adminClient;
+    },
     flags,
     ...(devBootstrapToken ? { devBootstrapToken } : {}),
   };
+
+  return ctx;
 }

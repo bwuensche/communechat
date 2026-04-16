@@ -1,20 +1,5 @@
 // `commune-cli admin {user,server,audit,settings}` — admin gateway commands.
-//
-// Admin gateway routes (see apps/admin-gateway/src/modules/admin/routes.ts):
-//   GET    /api/v1/admin/users                    list users
-//   GET    /api/v1/admin/users/:id                get single user
-//   PATCH  /api/v1/admin/users/:id/suspend        suspend user
-//   PATCH  /api/v1/admin/users/:id/unsuspend      unsuspend user
-//   DELETE /api/v1/admin/users/:id                delete user
-//   GET    /api/v1/admin/servers                   list servers
-//   GET    /api/v1/admin/audit/servers/:id/logs    list audit logs
-//   GET    /api/v1/admin/settings                  get platform settings
-//   PATCH  /api/v1/admin/settings                  update platform settings
-//
-// Auth: API key (`Authorization: Bearer adminkey_<key>`). No JWT login needed.
-// CSRF is bypassed for API key auth (gateway-shared csrf.ts line 40).
-//
-// Note: `admin server get` is blocked — the admin gateway has no GET /servers/:id.
+// `admin server get` is blocked — the admin gateway has no GET /servers/:id.
 
 import type { Command } from "commander";
 import { emitSuccess, runHandler, withMeta } from "./_helpers";
@@ -38,10 +23,6 @@ interface AdminUserListOptions {
 interface AdminUserSuspendOptions {
   reason?: string;
   expiresAt?: string;
-  yes?: boolean;
-}
-
-interface AdminUserDeleteOptions {
   yes?: boolean;
 }
 
@@ -84,6 +65,28 @@ export function requireAdminAuth(client: CliClient): void {
       hint: ADMIN_AUTH_HINT,
     });
   }
+}
+
+function parseLimit(raw: string, max = 100): number {
+  const n = Number.parseInt(raw, 10);
+  if (!Number.isFinite(n) || n < 1 || n > max) {
+    throw new CliError({
+      code: "E_USAGE",
+      message: `--limit must be an integer between 1 and ${max}`,
+    });
+  }
+  return n;
+}
+
+function parseOffset(raw: string): number {
+  const n = Number.parseInt(raw, 10);
+  if (!Number.isFinite(n) || n < 0) {
+    throw new CliError({
+      code: "E_USAGE",
+      message: "--offset must be a non-negative integer",
+    });
+  }
+  return n;
 }
 
 // ---------------------------------------------------------------------------
@@ -272,17 +275,13 @@ export function register(program: Command): void {
       "Admin gateway commands (user mgmt, servers, audit, settings). Requires COMMUNE_ADMIN_API_KEY.",
     );
 
-  // =========================================================================
-  // admin user
-  // =========================================================================
-
   const user = admin
     .command("user")
     .description(
       "Manage platform users (list, get, suspend, unsuspend, delete)",
     );
 
-  // -- admin user list ------------------------------------------------------
+  // -- admin user list
   const userListCmd = user
     .command("list")
     .description("List platform users with optional filters (NDJSON stream)")
@@ -295,20 +294,8 @@ export function register(program: Command): void {
     .action(
       runHandler<AdminUserListOptions>(async (opts, ctx) => {
         requireAdminAuth(ctx.adminClient);
-        const limit = Number.parseInt(opts.limit ?? "20", 10);
-        const offset = Number.parseInt(opts.offset ?? "0", 10);
-        if (!Number.isFinite(limit) || limit < 1 || limit > 100) {
-          throw new CliError({
-            code: "E_USAGE",
-            message: "--limit must be an integer between 1 and 100",
-          });
-        }
-        if (!Number.isFinite(offset) || offset < 0) {
-          throw new CliError({
-            code: "E_USAGE",
-            message: "--offset must be a non-negative integer",
-          });
-        }
+        const limit = parseLimit(opts.limit!);
+        const offset = parseOffset(opts.offset!);
         const result = await listUsers(ctx.adminClient, {
           limit,
           offset,
@@ -329,7 +316,7 @@ export function register(program: Command): void {
     exitCodes: [0, 2, 4, 7, 8, 9],
   });
 
-  // -- admin user get -------------------------------------------------------
+  // -- admin user get
   const userGetCmd = user
     .command("get")
     .description("Get a single user with activity and server count")
@@ -337,14 +324,7 @@ export function register(program: Command): void {
     .action(
       runHandler(async (_opts, ctx, cmd) => {
         requireAdminAuth(ctx.adminClient);
-        const userId = cmd.args[0];
-        if (!userId) {
-          throw new CliError({
-            code: "E_USAGE",
-            message: "<userId> is required",
-          });
-        }
-        const result = await getUser(ctx.adminClient, { id: userId });
+        const result = await getUser(ctx.adminClient, { id: cmd.args[0]! });
         emitSuccess(result.data, { requestId: result.requestId });
       }),
     );
@@ -356,7 +336,7 @@ export function register(program: Command): void {
     exitCodes: [0, 2, 4, 5, 7, 8, 9],
   });
 
-  // -- admin user suspend ---------------------------------------------------
+  // -- admin user suspend
   const userSuspendCmd = user
     .command("suspend")
     .description("Suspend a user account")
@@ -367,13 +347,6 @@ export function register(program: Command): void {
     .action(
       runHandler<AdminUserSuspendOptions>(async (opts, ctx, cmd) => {
         requireAdminAuth(ctx.adminClient);
-        const userId = cmd.args[0];
-        if (!userId) {
-          throw new CliError({
-            code: "E_USAGE",
-            message: "<userId> is required",
-          });
-        }
         if (!opts.yes) {
           throw new CliError({
             code: "E_USAGE",
@@ -381,15 +354,9 @@ export function register(program: Command): void {
             hint: "`admin user suspend` is destructive — re-run with --yes to confirm.",
           });
         }
-        if (!opts.reason) {
-          throw new CliError({
-            code: "E_USAGE",
-            message: "--reason is required",
-          });
-        }
         const result = await suspendUser(ctx.adminClient, {
-          id: userId,
-          reason: opts.reason,
+          id: cmd.args[0]!,
+          reason: opts.reason!,
           ...(opts.expiresAt ? { expiresAt: opts.expiresAt } : {}),
         });
         emitSuccess(result.data, { requestId: result.requestId });
@@ -403,7 +370,7 @@ export function register(program: Command): void {
     exitCodes: [0, 2, 3, 4, 5, 7, 8, 9],
   });
 
-  // -- admin user unsuspend -------------------------------------------------
+  // -- admin user unsuspend
   const userUnsuspendCmd = user
     .command("unsuspend")
     .description("Lift a user suspension")
@@ -411,14 +378,9 @@ export function register(program: Command): void {
     .action(
       runHandler(async (_opts, ctx, cmd) => {
         requireAdminAuth(ctx.adminClient);
-        const userId = cmd.args[0];
-        if (!userId) {
-          throw new CliError({
-            code: "E_USAGE",
-            message: "<userId> is required",
-          });
-        }
-        const result = await unsuspendUser(ctx.adminClient, { id: userId });
+        const result = await unsuspendUser(ctx.adminClient, {
+          id: cmd.args[0]!,
+        });
         emitSuccess(result.data, { requestId: result.requestId });
       }),
     );
@@ -428,22 +390,15 @@ export function register(program: Command): void {
     exitCodes: [0, 2, 4, 5, 7, 8, 9],
   });
 
-  // -- admin user delete ----------------------------------------------------
+  // -- admin user delete
   const userDeleteCmd = user
     .command("delete")
     .description("Permanently delete a user account")
     .argument("<userId>", "User ID (UUID)")
     .option("--yes", "Confirm destructive operation")
     .action(
-      runHandler<AdminUserDeleteOptions>(async (opts, ctx, cmd) => {
+      runHandler<{ yes?: boolean }>(async (opts, ctx, cmd) => {
         requireAdminAuth(ctx.adminClient);
-        const userId = cmd.args[0];
-        if (!userId) {
-          throw new CliError({
-            code: "E_USAGE",
-            message: "<userId> is required",
-          });
-        }
         if (!opts.yes) {
           throw new CliError({
             code: "E_USAGE",
@@ -451,7 +406,9 @@ export function register(program: Command): void {
             hint: "`admin user delete` is permanent — re-run with --yes to confirm.",
           });
         }
-        const result = await deleteUser(ctx.adminClient, { id: userId });
+        const result = await deleteUser(ctx.adminClient, {
+          id: cmd.args[0]!,
+        });
         emitSuccess(result.data, { requestId: result.requestId });
       }),
     );
@@ -471,15 +428,11 @@ export function register(program: Command): void {
     exitCodes: [0, 1],
   });
 
-  // =========================================================================
-  // admin server
-  // =========================================================================
-
   const server = admin
     .command("server")
     .description("Manage platform servers (list)");
 
-  // -- admin server list ----------------------------------------------------
+  // -- admin server list
   const serverListCmd = server
     .command("list")
     .description(
@@ -491,20 +444,8 @@ export function register(program: Command): void {
     .action(
       runHandler<AdminServerListOptions>(async (opts, ctx) => {
         requireAdminAuth(ctx.adminClient);
-        const limit = Number.parseInt(opts.limit ?? "20", 10);
-        const offset = Number.parseInt(opts.offset ?? "0", 10);
-        if (!Number.isFinite(limit) || limit < 1 || limit > 100) {
-          throw new CliError({
-            code: "E_USAGE",
-            message: "--limit must be an integer between 1 and 100",
-          });
-        }
-        if (!Number.isFinite(offset) || offset < 0) {
-          throw new CliError({
-            code: "E_USAGE",
-            message: "--offset must be a non-negative integer",
-          });
-        }
+        const limit = parseLimit(opts.limit!);
+        const offset = parseOffset(opts.offset!);
         const result = await listServers(ctx.adminClient, {
           limit,
           offset,
@@ -525,15 +466,11 @@ export function register(program: Command): void {
     exitCodes: [0, 1],
   });
 
-  // =========================================================================
-  // admin audit
-  // =========================================================================
-
   const audit = admin
     .command("audit")
     .description("Query audit logs for a server");
 
-  // -- admin audit list -----------------------------------------------------
+  // -- admin audit list
   const auditListCmd = audit
     .command("list")
     .description("List audit log entries for a server (NDJSON stream)")
@@ -547,21 +484,9 @@ export function register(program: Command): void {
     .action(
       runHandler<AdminAuditListOptions>(async (opts, ctx) => {
         requireAdminAuth(ctx.adminClient);
-        if (!opts.serverId) {
-          throw new CliError({
-            code: "E_USAGE",
-            message: "--server-id is required",
-          });
-        }
-        const limit = Number.parseInt(opts.limit ?? "50", 10);
-        if (!Number.isFinite(limit) || limit < 1 || limit > 100) {
-          throw new CliError({
-            code: "E_USAGE",
-            message: "--limit must be an integer between 1 and 100",
-          });
-        }
+        const limit = parseLimit(opts.limit!);
         const result = await listAuditLogs(ctx.adminClient, {
-          serverId: opts.serverId,
+          serverId: opts.serverId!,
           limit,
           ...(opts.action ? { action: opts.action } : {}),
           ...(opts.actorId ? { actorId: opts.actorId } : {}),
@@ -586,15 +511,11 @@ export function register(program: Command): void {
     exitCodes: [0, 1],
   });
 
-  // =========================================================================
-  // admin settings
-  // =========================================================================
-
   const settings = admin
     .command("settings")
     .description("View and update platform settings");
 
-  // -- admin settings get ---------------------------------------------------
+  // -- admin settings get
   const settingsGetCmd = settings
     .command("get")
     .description("Get current platform settings")
@@ -611,7 +532,7 @@ export function register(program: Command): void {
     exitCodes: [0, 4, 7, 8, 9],
   });
 
-  // -- admin settings set ---------------------------------------------------
+  // -- admin settings set
   const settingsSetCmd = settings
     .command("set")
     .description("Update platform settings")
@@ -711,10 +632,6 @@ export function register(program: Command): void {
     ],
     exitCodes: [0, 1],
   });
-
-  // =========================================================================
-  // admin (parent) meta
-  // =========================================================================
 
   withMeta(admin, {
     summary:

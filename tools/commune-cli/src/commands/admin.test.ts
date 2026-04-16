@@ -15,17 +15,9 @@ import {
   updateSettings,
 } from "./admin";
 
-// ===========================================================================
-// requireAdminAuth
-// ===========================================================================
-
 describe("requireAdminAuth", () => {
   it("does not throw when client has a token", () => {
-    const client = new CliClient({
-      apiUrl: "http://localhost:3005",
-      token: "adminkey_test",
-      fetch: vi.fn() as unknown as typeof fetch,
-    });
+    const client = makeAdminClient(vi.fn() as unknown as typeof fetch);
     expect(() => requireAdminAuth(client)).not.toThrow();
   });
 
@@ -42,10 +34,6 @@ describe("requireAdminAuth", () => {
     );
   });
 });
-
-// ===========================================================================
-// listUsers
-// ===========================================================================
 
 describe("listUsers", () => {
   it("GETs /api/v1/admin/users with query params and unwraps users array", async () => {
@@ -103,10 +91,6 @@ describe("listUsers", () => {
   });
 });
 
-// ===========================================================================
-// getUser
-// ===========================================================================
-
 describe("getUser", () => {
   it("GETs /api/v1/admin/users/:id and returns full payload", async () => {
     let capturedUrl: string | undefined;
@@ -139,10 +123,6 @@ describe("getUser", () => {
     });
   });
 });
-
-// ===========================================================================
-// suspendUser
-// ===========================================================================
 
 describe("suspendUser", () => {
   it("PATCHes /api/v1/admin/users/:id/suspend with reason + optional expiresAt", async () => {
@@ -202,10 +182,6 @@ describe("suspendUser", () => {
   });
 });
 
-// ===========================================================================
-// unsuspendUser
-// ===========================================================================
-
 describe("unsuspendUser", () => {
   it("PATCHes /api/v1/admin/users/:id/unsuspend", async () => {
     let capturedUrl: string | undefined;
@@ -236,10 +212,6 @@ describe("unsuspendUser", () => {
   });
 });
 
-// ===========================================================================
-// deleteUser
-// ===========================================================================
-
 describe("deleteUser", () => {
   it("DELETEs /api/v1/admin/users/:id", async () => {
     let capturedUrl: string | undefined;
@@ -267,10 +239,6 @@ describe("deleteUser", () => {
     );
   });
 });
-
-// ===========================================================================
-// listServers
-// ===========================================================================
 
 describe("listServers", () => {
   it("GETs /api/v1/admin/servers with query params and unwraps servers array", async () => {
@@ -307,10 +275,6 @@ describe("listServers", () => {
   });
 });
 
-// ===========================================================================
-// listAuditLogs
-// ===========================================================================
-
 describe("listAuditLogs", () => {
   it("GETs /api/v1/admin/audit/servers/:serverId/logs with filters", async () => {
     let capturedUrl: string | undefined;
@@ -318,7 +282,10 @@ describe("listAuditLogs", () => {
       capturedUrl = String(input);
       return makeJsonResponse(
         200,
-        { entries: [{ id: "al_1", actionType: "MEMBER_BAN" }], hasMore: false },
+        {
+          entries: [{ id: "al_1", actionType: "MEMBER_BAN" }],
+          hasMore: false,
+        },
         { "x-request-id": "req_audit" },
       );
     });
@@ -345,10 +312,6 @@ describe("listAuditLogs", () => {
     ).rejects.toMatchObject({ code: "E_NOT_FOUND", exitCode: 5 });
   });
 });
-
-// ===========================================================================
-// getSettings
-// ===========================================================================
 
 describe("getSettings", () => {
   it("GETs /api/v1/admin/settings and returns full payload", async () => {
@@ -385,10 +348,6 @@ describe("getSettings", () => {
     });
   });
 });
-
-// ===========================================================================
-// updateSettings
-// ===========================================================================
 
 describe("updateSettings", () => {
   it("PATCHes /api/v1/admin/settings with partial body", async () => {
