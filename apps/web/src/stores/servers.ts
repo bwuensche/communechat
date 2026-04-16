@@ -297,15 +297,5 @@ export const useServerStore = create<ServerState>((set) => ({
 
   clearError: () => set({ error: null }),
 
-  reset: () =>
-    set({
-      servers: [],
-      currentServer: null,
-      currentServerDetails: null,
-      loading: false,
-      error: null,
-      inviteDetails: null,
-      inviteLoading: false,
-      inviteError: null,
-    }),
+  reset: () => set(useServerStore.getInitialState()),
 }));

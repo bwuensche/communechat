@@ -191,13 +191,7 @@ export const useUnreadStore = create<UnreadState>((set, get) => ({
     return total;
   },
 
-  reset: () => {
-    set({
-      unreadCounts: new Map(),
-      loading: new Map(),
-      currentServerId: null,
-    });
-  },
+  reset: () => set(useUnreadStore.getInitialState(), true),
 }));
 
 // Setup WebSocket handler for message:new events to update unread counts

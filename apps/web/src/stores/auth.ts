@@ -569,22 +569,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   // Reset state
   reset: () => {
     stopTokenRefresh();
-    set({
-      user: null,
-      tokenExpiresAt: null,
-      isAuthenticated: false,
-      loading: false,
-      error: null,
-      initializing: false,
-      passwordChangeLoading: false,
-      passwordChangeError: null,
-      profileUpdateLoading: false,
-      profileUpdateError: null,
-      avatarUploadLoading: false,
-      avatarUploadError: null,
-      intendedRoute: null,
-      registrationEnabled: true,
-    });
+    set({ ...useAuthStore.getInitialState(), initializing: false }, true);
   },
 }));
 

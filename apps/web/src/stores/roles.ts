@@ -331,17 +331,7 @@ export const useRolesStore = create<RolesState>((set, get) => ({
 
   clearError: () => set({ error: null }),
 
-  reset: () =>
-    set({
-      roles: [],
-      members: [],
-      permissionCatalog: [],
-      permissionCatalogLoaded: false,
-      catalogError: null,
-      loading: false,
-      error: null,
-      showMembersPanel: new Map(),
-    }),
+  reset: () => set(useRolesStore.getInitialState(), true),
 
   // Members panel UI state (F008)
   toggleMembersPanel: (serverId: string) => {

@@ -31,7 +31,7 @@ interface NavigatorState {
   reset: () => void;
 }
 
-const initialState = {
+export const useNavigatorStore = create<NavigatorState>((set, get) => ({
   isOpen: false,
   filters: {} as NavigatorFilter,
   results: [] as NavigatorResult[],
@@ -39,10 +39,6 @@ const initialState = {
   isLoading: false,
   hasMore: false,
   cursor: null as string | null,
-};
-
-export const useNavigatorStore = create<NavigatorState>((set, get) => ({
-  ...initialState,
 
   open: (channelId: string, currentUserId: string, currentUserName: string) => {
     set({
@@ -129,6 +125,6 @@ export const useNavigatorStore = create<NavigatorState>((set, get) => ({
   },
 
   reset: () => {
-    set({ ...initialState });
+    set(useNavigatorStore.getInitialState());
   },
 }));

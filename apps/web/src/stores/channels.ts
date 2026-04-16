@@ -441,15 +441,7 @@ export const useChannelStore = create<ChannelState>((set, get) => ({
 
   clearError: () => set({ error: null }),
 
-  reset: () =>
-    set({
-      categories: [],
-      uncategorized: [],
-      currentChannel: null,
-      channelOverrides: new Map(),
-      loading: false,
-      error: null,
-    }),
+  reset: () => set(useChannelStore.getInitialState(), true),
 }));
 
 // Channel/category CRUD event types from WebSocket
