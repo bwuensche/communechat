@@ -163,40 +163,26 @@ export function writeError(err: CliError | Error): void {
 // Streaming (NDJSON on stdout).
 // ---------------------------------------------------------------------------
 
-/**
- * Stream an iterable of items as NDJSON on stdout, then write a terminating
- * `done` envelope. In pretty mode, renders each item as a compact pretty
- * block and prints a final "N items" summary.
- */
-export function writeStream<T>(
-  items: Iterable<T>,
-  opts: { requestId?: string } = {},
-): void {
-  const pretty = shouldRenderPretty(process.stdout);
-  let seq = 0;
-  let count = 0;
-
-  for (const item of items) {
-    const envelope: StreamItemEnvelope<T> = {
-      ok: true,
-      seq,
-      data: item,
-    };
-    if (pretty) {
-      renderPrettyStreamItem(envelope);
-    } else {
-      writeStdoutLine(JSON.stringify(envelope));
-    }
-    seq++;
-    count++;
+function emitStreamItem<T>(item: T, seq: number, pretty: boolean): void {
+  const envelope: StreamItemEnvelope<T> = { ok: true, seq, data: item };
+  if (pretty) {
+    renderPrettyStreamItem(envelope);
+  } else {
+    writeStdoutLine(JSON.stringify(envelope));
   }
+}
 
+function emitStreamDone(
+  count: number,
+  requestId: string | undefined,
+  pretty: boolean,
+): void {
   const done: StreamDoneEnvelope = {
     ok: true,
     done: true,
-    seq,
+    seq: count,
     count,
-    ...(opts.requestId ? { requestId: opts.requestId } : {}),
+    ...(requestId ? { requestId } : {}),
   };
   if (pretty) {
     writeStdoutLine(`-- ${count} item${count === 1 ? "" : "s"} --`);
@@ -205,51 +191,35 @@ export function writeStream<T>(
   }
 }
 
+export function writeStream<T>(
+  items: Iterable<T>,
+  opts: { requestId?: string } = {},
+): void {
+  const pretty = shouldRenderPretty(process.stdout);
+  let count = 0;
+  for (const item of items) {
+    emitStreamItem(item, count, pretty);
+    count++;
+  }
+  emitStreamDone(count, opts.requestId, pretty);
+}
+
 /**
- * Stream an async iterable of items as NDJSON on stdout. Same contract as
- * `writeStream`, but accepts an `AsyncIterable` — designed for long-lived
- * streaming sources like `events tail` where items arrive over time.
- *
- * The done envelope is emitted by THIS function after the `for await` loop
- * exits (whether the generator returns, throws, or is aborted via
- * `AbortController`). Callers should NOT emit their own done envelope.
+ * Async variant of `writeStream` for long-lived streaming sources.
+ * Emits the `done` envelope after the `for await` loop exits — callers
+ * should NOT emit their own.
  */
 export async function writeAsyncStream<T>(
   items: AsyncIterable<T>,
   opts: { requestId?: string } = {},
 ): Promise<{ count: number }> {
   const pretty = shouldRenderPretty(process.stdout);
-  let seq = 0;
   let count = 0;
-
   for await (const item of items) {
-    const envelope: StreamItemEnvelope<T> = {
-      ok: true,
-      seq,
-      data: item,
-    };
-    if (pretty) {
-      renderPrettyStreamItem(envelope);
-    } else {
-      writeStdoutLine(JSON.stringify(envelope));
-    }
-    seq++;
+    emitStreamItem(item, count, pretty);
     count++;
   }
-
-  const done: StreamDoneEnvelope = {
-    ok: true,
-    done: true,
-    seq,
-    count,
-    ...(opts.requestId ? { requestId: opts.requestId } : {}),
-  };
-  if (pretty) {
-    writeStdoutLine(`-- ${count} item${count === 1 ? "" : "s"} --`);
-  } else {
-    writeStdoutLine(JSON.stringify(done));
-  }
-
+  emitStreamDone(count, opts.requestId, pretty);
   return { count };
 }
 
@@ -259,8 +229,6 @@ export async function writeAsyncStream<T>(
 
 export function writeProgress(event: ProgressEvent): void {
   if (prefs.quiet) return;
-  // Progress is always NDJSON on stderr; TTY prettification is a Phase 2
-  // concern (not worth a spinner dep in MVP).
   writeStderrLine(JSON.stringify(event));
 }
 

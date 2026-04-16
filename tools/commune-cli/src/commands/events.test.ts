@@ -81,6 +81,7 @@ describe("tailEvents", () => {
     handlers: Array<(event: unknown) => void>;
     closeHandlers: Array<(code: number, reason: string) => void>;
     onEvent: (h: (event: unknown) => void) => void;
+    offEvent: (h: (event: unknown) => void) => void;
     onClose: (h: (code: number, reason: string) => void) => void;
     connect: () => Promise<void>;
     close: ReturnType<typeof vi.fn>;
@@ -92,6 +93,10 @@ describe("tailEvents", () => {
       closeHandlers: [],
       onEvent(h) {
         this.handlers.push(h);
+      },
+      offEvent(h) {
+        const idx = this.handlers.indexOf(h);
+        if (idx !== -1) this.handlers.splice(idx, 1);
       },
       onClose(h) {
         this.closeHandlers.push(h);
