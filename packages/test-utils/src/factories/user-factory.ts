@@ -3,7 +3,7 @@
 
 import { testDb } from "../db";
 import { actors, userCredentials, type UserRecord } from "@commune/db";
-import argon2 from "argon2";
+import { hashPassword } from "@commune/gateway-shared";
 import { getClientPasswordHash } from "@commune/utils/password";
 
 // Re-export so existing callers (tests, auth-client) keep working after the
@@ -19,18 +19,11 @@ let userCounter = 0;
 /**
  * Hash a password using the same double-hash scheme as the app:
  * 1. Client hashes with SHA-256 (via @commune/utils/password)
- * 2. Server hashes with Argon2id
+ * 2. Server hashes with Argon2id (via @commune/gateway-shared)
  */
 export async function hashTestPassword(plaintext: string): Promise<string> {
   const sha256Hash = getClientPasswordHash(plaintext);
-
-  // Server-side Argon2id hash (same as apps/gateway/src/lib/password.ts)
-  return argon2.hash(sha256Hash, {
-    type: argon2.argon2id,
-    memoryCost: 65536, // 64 MB
-    timeCost: 3,
-    parallelism: 4,
-  });
+  return hashPassword(sha256Hash);
 }
 
 export interface CreateTestUserOptions {

@@ -4,16 +4,23 @@
 import type { Context } from "hono";
 import { randomBytes } from "crypto";
 
-// Cookie names
-export const ACCESS_TOKEN_COOKIE = "access_token";
-export const REFRESH_TOKEN_COOKIE = "refresh_token";
-export const CSRF_TOKEN_COOKIE = "csrf_token";
+const isProduction = process.env.NODE_ENV === "production";
+
+// Cookie names — use security prefixes in production (OWASP, RFC 6265bis)
+// __Host- requires Secure + Path=/ + no Domain (access token qualifies)
+// __Secure- requires Secure only (refresh + CSRF have restricted paths or are non-httpOnly)
+export const ACCESS_TOKEN_COOKIE = isProduction
+  ? "__Host-access_token"
+  : "access_token";
+export const REFRESH_TOKEN_COOKIE = isProduction
+  ? "__Secure-refresh_token"
+  : "refresh_token";
+export const CSRF_TOKEN_COOKIE = isProduction
+  ? "__Secure-csrf_token"
+  : "csrf_token";
 
 // CSRF header name (client must send this)
 export const CSRF_HEADER = "X-CSRF-Token";
-
-// Cookie options
-const isProduction = process.env.NODE_ENV === "production";
 
 interface CookieOptions {
   httpOnly: boolean;
@@ -195,28 +202,4 @@ export function clearCsrfCookie(c: Context): void {
     }),
     { append: true },
   );
-}
-
-// Validate CSRF token: compare cookie value with header value
-export function validateCsrfToken(c: Context): boolean {
-  const cookieToken = getCookie(c, CSRF_TOKEN_COOKIE);
-  const headerToken = c.req.header(CSRF_HEADER);
-
-  // Both must be present and match
-  if (!cookieToken || !headerToken) {
-    return false;
-  }
-
-  // Use timing-safe comparison to prevent timing attacks
-  if (cookieToken.length !== headerToken.length) {
-    return false;
-  }
-
-  // Simple constant-time comparison
-  let result = 0;
-  for (let i = 0; i < cookieToken.length; i++) {
-    result |= cookieToken.charCodeAt(i) ^ headerToken.charCodeAt(i);
-  }
-
-  return result === 0;
 }

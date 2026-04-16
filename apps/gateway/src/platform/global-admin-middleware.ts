@@ -15,9 +15,8 @@ import { getCookie, ACCESS_TOKEN_COOKIE } from "./cookies";
  *
  * Checks:
  * 1. User is authenticated (valid JWT)
- * 2. User has isGlobalAdmin flag in JWT
- * 3. User is not in Redis revocation list
- * 4. Fallback: Query database to verify admin status (in case JWT is stale)
+ * 2. User is not in Redis revocation list
+ * 3. User is a global admin (verified against DB — never trusts JWT claims)
  */
 export async function globalAdminMiddleware(c: Context, next: Next) {
   const authHeader = c.req.header("Authorization");
@@ -63,31 +62,16 @@ export async function globalAdminMiddleware(c: Context, next: Next) {
     );
   }
 
-  // Check JWT flag (cached for performance)
-  if (tokenResult.value.isGlobalAdmin) {
-    // Double-check in case long-running requests and JWT flag is stale
-    const admin = await isGlobalAdmin(userId);
-    if (!admin) {
-      return c.json(
-        {
-          code: "FORBIDDEN",
-          message: "You are not a global admin",
-        },
-        403,
-      );
-    }
-  } else {
-    // If JWT flag not set, fallback to database query
-    const admin = await isGlobalAdmin(userId);
-    if (!admin) {
-      return c.json(
-        {
-          code: "FORBIDDEN",
-          message: "You are not a global admin",
-        },
-        403,
-      );
-    }
+  // Verify admin status against the database (authoritative source)
+  const admin = await isGlobalAdmin(userId);
+  if (!admin) {
+    return c.json(
+      {
+        code: "FORBIDDEN",
+        message: "You are not a global admin",
+      },
+      403,
+    );
   }
 
   // Set context for downstream handlers

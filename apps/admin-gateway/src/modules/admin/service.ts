@@ -36,6 +36,7 @@ import {
   err,
   redis,
   invalidateAllUserSessions,
+  hashPassword,
 } from "@commune/gateway-shared";
 import { createHash } from "crypto";
 import { getLogger } from "@commune/utils/logger";
@@ -43,8 +44,6 @@ import { getLogger } from "@commune/utils/logger";
 const log = getLogger(["commune", "admin-gateway", "admin-service"]);
 
 export type AdminResult<T> = Result<T, AdminErrorCode>;
-
-import argon2 from "argon2";
 
 /**
  * Hash a plaintext password using the double-hash architecture:
@@ -57,12 +56,7 @@ export async function hashPlaintextPassword(
   plaintext: string,
 ): Promise<string> {
   const clientHash = createHash("sha256").update(plaintext).digest("hex");
-  return argon2.hash(clientHash, {
-    type: argon2.argon2id,
-    memoryCost: 65536,
-    timeCost: 3,
-    parallelism: 4,
-  });
+  return hashPassword(clientHash);
 }
 
 /**

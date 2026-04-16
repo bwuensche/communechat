@@ -3,11 +3,12 @@
 
 import { getClientPasswordHash } from "./factories/user-factory";
 
-// Cookie names (must match apps/gateway/src/lib/cookies.ts)
-const ACCESS_TOKEN_COOKIE = "access_token";
-const REFRESH_TOKEN_COOKIE = "refresh_token";
-const CSRF_TOKEN_COOKIE = "csrf_token";
-const CSRF_HEADER = "X-CSRF-Token";
+import {
+  ACCESS_TOKEN_COOKIE,
+  REFRESH_TOKEN_COOKIE,
+  CSRF_TOKEN_COOKIE,
+  CSRF_HEADER,
+} from "@commune/gateway-shared";
 
 interface CookieEntry {
   value: string;

@@ -10,5 +10,4 @@ export {
   generateCsrfToken,
   setCsrfCookie,
   clearCsrfCookie,
-  validateCsrfToken,
 } from "@commune/gateway-shared";

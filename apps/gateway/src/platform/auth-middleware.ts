@@ -57,7 +57,7 @@ export async function authMiddleware(c: Context, next: Next) {
   const result = await verifyToken(token);
 
   if (!result.ok) {
-    const isExpired = result.error.message.includes("expired");
+    const isExpired = result.error.code === "TOKEN_EXPIRED";
     return c.json(
       {
         code: isExpired ? "TOKEN_EXPIRED" : "TOKEN_INVALID",

@@ -83,7 +83,10 @@ export async function login(
     throw cliErrorFromResponse(response.status, body, requestId);
   }
 
-  const accessToken = extractCookie(setCookies, "access_token");
+  // Try prefixed name first (production), fall back to unprefixed (dev)
+  const accessToken =
+    extractCookie(setCookies, "__Host-access_token") ??
+    extractCookie(setCookies, "access_token");
   if (!accessToken) {
     throw new CliError({
       code: "E_GENERIC",
@@ -93,7 +96,9 @@ export async function login(
     });
   }
 
-  const csrfToken = extractCookie(setCookies, "csrf_token");
+  const csrfToken =
+    extractCookie(setCookies, "__Secure-csrf_token") ??
+    extractCookie(setCookies, "csrf_token");
   const user =
     (body as { user?: { id?: string; email?: string } } | null)?.user ??
     undefined;

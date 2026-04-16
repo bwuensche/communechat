@@ -6,12 +6,21 @@ export { type ServiceError, type Result, ok, err } from "./result";
 // JWT utilities
 export {
   type TokenPayload,
+  type TokenError,
   type TokenResult,
   generateAccessToken,
   generateRefreshToken,
   verifyToken,
   generateTokenPair,
 } from "./jwt";
+
+// Password utilities
+export {
+  ARGON2_OPTIONS,
+  hashPassword,
+  verifyPassword,
+  passwordNeedsRehash,
+} from "./password";
 
 // Cookie utilities
 export {
@@ -25,7 +34,6 @@ export {
   generateCsrfToken,
   setCsrfCookie,
   clearCsrfCookie,
-  validateCsrfToken,
 } from "./cookies";
 
 // CSRF middleware
@@ -52,6 +60,7 @@ export {
 // Redis helpers
 export {
   redis,
+  ABSOLUTE_SESSION_TTL,
   type SessionData,
   type RateLimitResult,
   type RateLimitConfig,

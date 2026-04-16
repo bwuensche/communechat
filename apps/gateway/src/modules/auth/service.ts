@@ -31,6 +31,7 @@ import {
   getSession,
   invalidateAllUserSessions,
 } from "../../platform/redis";
+import { ABSOLUTE_SESSION_TTL } from "@commune/gateway-shared";
 import { sendVerificationEmail } from "../../platform/email";
 import { getLogger } from "@commune/utils/logger";
 import type { MetricsCounter } from "@commune/gateway-shared";
@@ -376,11 +377,11 @@ export async function loginUser(
     );
   }
 
-  // F020: Check if user is global admin (for JWT claim)
+  // F020: Check if user is global admin (for response enrichment)
   const isAdmin = await getUserIsGlobalAdmin(user.id);
 
   // Generate tokens and create session
-  const tokens = await generateTokenPair(user.id, isAdmin);
+  const tokens = await generateTokenPair(user.id);
   await storeSession(tokens.refreshToken, {
     userId: user.id,
     deviceId: nanoid(),
@@ -409,20 +410,25 @@ export async function refreshTokens(
     return err("TOKEN_INVALID", "Invalid refresh token");
   }
 
+  // Check absolute session timeout (30 days from creation)
+  const sessionAge =
+    (Date.now() - new Date(session.createdAt).getTime()) / 1000;
+  if (sessionAge > ABSOLUTE_SESSION_TTL) {
+    await deleteSession(refreshToken);
+    return err("TOKEN_EXPIRED", "Session expired. Please log in again.");
+  }
+
   // Delete old session (token rotation)
   await deleteSession(refreshToken);
 
-  // F020: Check if user is global admin (for JWT claim)
-  const isAdmin = await getUserIsGlobalAdmin(session.userId);
+  // Generate new tokens
+  const tokens = await generateTokenPair(session.userId);
 
-  // Generate new tokens with admin flag
-  const tokens = await generateTokenPair(session.userId, isAdmin);
-
-  // Store new session
+  // Store new session — preserve original creation time for absolute timeout
   await storeSession(tokens.refreshToken, {
     userId: session.userId,
     deviceId: session.deviceId,
-    createdAt: new Date().toISOString(),
+    createdAt: session.createdAt,
   });
 
   return ok(tokens);

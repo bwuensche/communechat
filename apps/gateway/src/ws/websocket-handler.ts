@@ -17,6 +17,7 @@
 
 import type { ServerWebSocket } from "bun";
 import { verifyToken } from "../platform/jwt";
+import { ACCESS_TOKEN_COOKIE } from "../platform/cookies";
 import { verifyToken as verifyApiToken } from "../modules/tokens/service";
 import { db, members } from "@commune/db";
 import { eq } from "drizzle-orm";
@@ -696,7 +697,8 @@ export async function upgradeToWebSocket(
   // Get token from httpOnly cookie only (secure - tokens should never be in URLs)
   const cookieHeader = request.headers.get("cookie");
   const cookies = parseCookies(cookieHeader);
-  const token = cookies["access_token"];
+  // eslint-disable-next-line security/detect-object-injection -- ACCESS_TOKEN_COOKIE is a module-level constant, not user input
+  const token = cookies[ACCESS_TOKEN_COOKIE];
 
   // Query parameter auth removed for security - tokens in URLs are logged
   // in browser history, server logs, proxy logs, and referer headers

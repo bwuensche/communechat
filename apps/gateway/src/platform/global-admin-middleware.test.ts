@@ -63,12 +63,12 @@ describe("globalAdminMiddleware", () => {
       );
     });
 
-    it("should accept valid tokens with admin flag", async () => {
+    it("should accept valid tokens and verify admin via DB", async () => {
       const token = "valid-token";
       (mockContext.req as any).header.mockReturnValue(`Bearer ${token}`);
       vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
         ok: true,
-        value: { userId: "admin-user-id", isGlobalAdmin: true },
+        value: { userId: "admin-user-id", type: "access" },
       } as any);
       vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(true);
 
@@ -91,7 +91,7 @@ describe("globalAdminMiddleware", () => {
       (mockContext.req as any).header.mockReturnValue("Bearer token");
       vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
         ok: true,
-        value: { userId: "revoked-admin", isGlobalAdmin: true },
+        value: { userId: "revoked-admin", type: "access" },
       } as any);
 
       // Mock Redis revocation list
@@ -106,11 +106,11 @@ describe("globalAdminMiddleware", () => {
   });
 
   describe("admin status verification", () => {
-    it("should verify admin status against database if JWT flag set", async () => {
+    it("should always verify admin status against database", async () => {
       (mockContext.req as any).header.mockReturnValue("Bearer token");
       vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
         ok: true,
-        value: { userId: "user-id", isGlobalAdmin: true },
+        value: { userId: "user-id", type: "access" },
       } as any);
       vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(true);
 
@@ -120,11 +120,11 @@ describe("globalAdminMiddleware", () => {
       expect(mockNext).toHaveBeenCalled();
     });
 
-    it("should fallback to database if JWT flag not set", async () => {
+    it("should reject non-admin users regardless of token content", async () => {
       (mockContext.req as any).header.mockReturnValue("Bearer token");
       vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
         ok: true,
-        value: { userId: "user-id", isGlobalAdmin: undefined },
+        value: { userId: "user-id", type: "access" },
       } as any);
       vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(true);
 
@@ -138,7 +138,7 @@ describe("globalAdminMiddleware", () => {
       (mockContext.req as any).header.mockReturnValue("Bearer token");
       vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
         ok: true,
-        value: { userId: "not-admin", isGlobalAdmin: true },
+        value: { userId: "not-admin", type: "access" },
       } as any);
       vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(false);
 
@@ -157,7 +157,7 @@ describe("globalAdminMiddleware", () => {
       (mockContext.req as any).header.mockReturnValue("Bearer token");
       vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
         ok: true,
-        value: { userId: "test-admin-id", isGlobalAdmin: true },
+        value: { userId: "test-admin-id", type: "access" },
       } as any);
       vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(true);
 
@@ -173,7 +173,7 @@ describe("globalAdminMiddleware", () => {
       (mockContext.req as any).header.mockReturnValue("Bearer token");
       vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
         ok: true,
-        value: { userId: "admin-id", isGlobalAdmin: true },
+        value: { userId: "admin-id", type: "access" },
       } as any);
       vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(true);
 
@@ -193,7 +193,7 @@ describe("globalAdminMiddleware", () => {
       });
       vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
         ok: true,
-        value: { userId: "admin-id", isGlobalAdmin: true },
+        value: { userId: "admin-id", type: "access" },
       } as any);
       vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(true);
 
@@ -213,7 +213,7 @@ describe("globalAdminMiddleware", () => {
       });
       vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
         ok: true,
-        value: { userId: "admin-id", isGlobalAdmin: true },
+        value: { userId: "admin-id", type: "access" },
       } as any);
       vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(true);
 
@@ -260,7 +260,7 @@ describe("globalAdminMiddleware", () => {
       (mockContext.req as any).header.mockReturnValue("Bearer token");
       vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
         ok: true,
-        value: { userId: "regular-user", isGlobalAdmin: false },
+        value: { userId: "regular-user", type: "access" },
       } as any);
       vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(false);
 
@@ -284,7 +284,7 @@ describe("globalAdminMiddleware", () => {
       });
       vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
         ok: true,
-        value: { userId: "admin-id", isGlobalAdmin: true },
+        value: { userId: "admin-id", type: "access" },
       } as any);
       vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(true);
 
@@ -322,7 +322,7 @@ describe("globalAdminMiddleware", () => {
       vi.mocked(cookiesLib.getCookie).mockReturnValue("valid-cookie-token");
       vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
         ok: true,
-        value: { userId: "admin-id", isGlobalAdmin: true },
+        value: { userId: "admin-id", type: "access" },
       } as any);
       vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(true);
 
@@ -337,7 +337,7 @@ describe("globalAdminMiddleware", () => {
       vi.mocked(cookiesLib.getCookie).mockReturnValue("cookie-token");
       vi.mocked(jwtLib.verifyToken).mockResolvedValueOnce({
         ok: true,
-        value: { userId: "admin-from-cookie", isGlobalAdmin: true },
+        value: { userId: "admin-from-cookie", type: "access" },
       } as any);
       vi.mocked(permissionsLib.isGlobalAdmin).mockResolvedValueOnce(true);
 

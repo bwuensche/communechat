@@ -7,7 +7,10 @@
  * read from the csrf_token cookie and sent in the X-CSRF-Token header.
  */
 
-const CSRF_COOKIE_NAME = "csrf_token";
+// Cookie name matches backend prefix logic (production uses __Secure- prefix)
+const isSecure =
+  typeof window !== "undefined" && window.location.protocol === "https:";
+const CSRF_COOKIE_NAME = isSecure ? "__Secure-csrf_token" : "csrf_token";
 export const CSRF_HEADER_NAME = "X-CSRF-Token";
 
 // ============================================================================

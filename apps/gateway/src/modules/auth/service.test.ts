@@ -106,9 +106,9 @@ describe("auth-service", () => {
       }
     });
 
-    it("should include isGlobalAdmin flag for admin users", async () => {
+    it("should generate tokens with userId only (no admin flag)", async () => {
       const mockSession = {
-        userId: "admin-user-id",
+        userId: "user-id",
         deviceId: "device-123",
         createdAt: new Date().toISOString(),
       };
@@ -121,72 +121,13 @@ describe("auth-service", () => {
 
       (getSession as any).mockResolvedValue(mockSession);
       (generateTokenPair as any).mockResolvedValue(mockTokens);
-
-      // Mock user is a global admin
-      (db.query.globalAdmins.findFirst as any).mockResolvedValue({
-        userId: "admin-user-id",
-        grantedBy: "another-admin",
-        grantedAt: new Date(),
-        revokedAt: null,
-      });
 
       const result = await refreshTokens("valid-refresh-token");
 
       expect(result.ok).toBe(true);
       expect(deleteSession).toHaveBeenCalledWith("valid-refresh-token");
-      expect(generateTokenPair).toHaveBeenCalledWith("admin-user-id", true);
+      expect(generateTokenPair).toHaveBeenCalledWith("user-id");
       expect(storeSession).toHaveBeenCalled();
-    });
-
-    it("should not include isGlobalAdmin flag for non-admin users", async () => {
-      const mockSession = {
-        userId: "regular-user-id",
-        deviceId: "device-123",
-        createdAt: new Date().toISOString(),
-      };
-
-      const mockTokens = {
-        accessToken: "new-access-token",
-        refreshToken: "new-refresh-token",
-        expiresIn: 900,
-      };
-
-      (getSession as any).mockResolvedValue(mockSession);
-      (generateTokenPair as any).mockResolvedValue(mockTokens);
-
-      // Mock user is NOT a global admin
-      (db.query.globalAdmins.findFirst as any).mockResolvedValue(null);
-
-      const result = await refreshTokens("valid-refresh-token");
-
-      expect(result.ok).toBe(true);
-      expect(generateTokenPair).toHaveBeenCalledWith("regular-user-id", false);
-    });
-
-    it("should not include isGlobalAdmin flag for revoked admins", async () => {
-      const mockSession = {
-        userId: "revoked-admin-id",
-        deviceId: "device-123",
-        createdAt: new Date().toISOString(),
-      };
-
-      const mockTokens = {
-        accessToken: "new-access-token",
-        refreshToken: "new-refresh-token",
-        expiresIn: 900,
-      };
-
-      (getSession as any).mockResolvedValue(mockSession);
-      (generateTokenPair as any).mockResolvedValue(mockTokens);
-
-      // Mock admin record exists but is revoked (revokedAt is set)
-      // The query should return null because we filter by isNull(revokedAt)
-      (db.query.globalAdmins.findFirst as any).mockResolvedValue(null);
-
-      const result = await refreshTokens("valid-refresh-token");
-
-      expect(result.ok).toBe(true);
-      expect(generateTokenPair).toHaveBeenCalledWith("revoked-admin-id", false);
     });
 
     it("should rotate tokens and store new session", async () => {

@@ -14,14 +14,12 @@ vi.mock("@commune/utils/logger", () => ({
   createLogger: () => mockLogger,
 }));
 
-// Mock argon2
-const mockArgon2 = vi.hoisted(() => ({
-  verify: vi.fn(),
-}));
-vi.mock("argon2", () => ({
-  default: mockArgon2,
-  ...mockArgon2,
-}));
+// Mock password functions from gateway-shared
+const mockVerifyPassword = vi.hoisted(() => vi.fn());
+const mockPasswordNeedsRehash = vi.hoisted(() =>
+  vi.fn().mockReturnValue(false),
+);
+const mockHashPassword = vi.hoisted(() => vi.fn());
 
 // Mock nanoid
 vi.mock("nanoid", () => ({
@@ -70,13 +68,17 @@ vi.mock("@commune/gateway-shared", () => ({
   getSession: vi.fn(),
   deleteSession: vi.fn(),
   checkRateLimit: vi.fn().mockResolvedValue({ allowed: true }),
-  resetRateLimit: vi.fn(),
+  checkRateLimitGeneric: vi.fn().mockResolvedValue({ allowed: true }),
   getCookie: vi.fn(),
   getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
-  REFRESH_TOKEN_COOKIE: "refresh_token",
+  REFRESH_TOKEN_COOKIE: "refresh_token", // test env value; production = "__Secure-refresh_token"
+  ABSOLUTE_SESSION_TTL: 30 * 24 * 60 * 60,
   markPublic: () => async (c: any, next: () => Promise<void>) => {
     await next();
   },
+  verifyPassword: mockVerifyPassword,
+  passwordNeedsRehash: mockPasswordNeedsRehash,
+  hashPassword: mockHashPassword,
 }));
 
 // Mock auth middleware
@@ -132,9 +134,9 @@ describe("admin authRoutes — structured log emission", () => {
       passwordResetRequired: false,
     };
 
-    it("should emit 'Password verification failed' error log when argon2.verify throws", async () => {
+    it("should return 401 when verifyPassword returns false", async () => {
       mockLoginDbSelect([{ user: mockUser, credential: mockCredential }]);
-      mockArgon2.verify.mockRejectedValue(new Error("argon2 internal error"));
+      mockVerifyPassword.mockResolvedValue(false);
 
       // Mock recordLoginAttempt's insert
       mockDbInsert.mockReturnValue({
@@ -152,15 +154,13 @@ describe("admin authRoutes — structured log emission", () => {
       });
 
       expect(res.status).toBe(401);
-      expect(mockLogger.error).toHaveBeenCalledWith(
-        "Password verification failed",
-        expect.objectContaining({ error: expect.any(Error) }),
-      );
+      const body = await res.json();
+      expect(body.code).toBe("INVALID_CREDENTIALS");
     });
 
-    it("should NOT emit 'Password verification failed' log when argon2.verify succeeds (returns false)", async () => {
+    it("should call verifyPassword with stored hash and provided password", async () => {
       mockLoginDbSelect([{ user: mockUser, credential: mockCredential }]);
-      mockArgon2.verify.mockResolvedValue(false);
+      mockVerifyPassword.mockResolvedValue(false);
       mockDbInsert.mockReturnValue({
         values: vi.fn().mockResolvedValue(undefined),
       });
@@ -175,9 +175,9 @@ describe("admin authRoutes — structured log emission", () => {
         }),
       });
 
-      expect(mockLogger.error).not.toHaveBeenCalledWith(
-        "Password verification failed",
-        expect.anything(),
+      expect(mockVerifyPassword).toHaveBeenCalledWith(
+        "argon2-hash",
+        "wrong-password",
       );
     });
   });

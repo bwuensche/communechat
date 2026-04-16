@@ -12,7 +12,6 @@ import {
   userLoginHistory,
 } from "@commune/db";
 import { eq, and, isNull } from "drizzle-orm";
-import argon2 from "argon2";
 import {
   generateTokenPair,
   setAuthCookies,
@@ -23,10 +22,15 @@ import {
   getSession,
   deleteSession,
   checkRateLimit,
-  resetRateLimit,
+  checkRateLimitGeneric,
   getCookie,
   REFRESH_TOKEN_COOKIE,
+  ABSOLUTE_SESSION_TTL,
   markPublic,
+  hashPassword,
+  verifyPassword,
+  passwordNeedsRehash,
+  getClientIp,
 } from "@commune/gateway-shared";
 import type { PresenceStatus, VisibilityOption } from "@commune/types";
 import { createLogger } from "@commune/utils/logger";
@@ -35,24 +39,11 @@ import { authMiddleware } from "../../platform/auth-middleware";
 
 const authLog = createLogger("admin-auth");
 
-/**
- * Current Argon2id parameters — must stay in sync with the main gateway's
- * ARGON2_OPTIONS in apps/gateway/src/platform/password.ts.
- */
-const ARGON2_OPTIONS = {
-  type: argon2.argon2id,
-  memoryCost: 65536,
-  timeCost: 3,
-  parallelism: 4,
-} as const;
-
 // Validation schemas
 const loginSchema = z.object({
   email: z.email(),
   password: z.string().min(1),
 });
-
-import { getClientIp } from "@commune/gateway-shared";
 
 /**
  * Check if a user is an active global admin
@@ -174,14 +165,11 @@ const authRoutes = new Hono()
       );
     }
 
-    // Verify password
-    let validPassword: boolean;
-    try {
-      validPassword = await argon2.verify(credential.passwordHash, password);
-    } catch (error) {
-      authLog.error("Password verification failed", { error });
-      validPassword = false;
-    }
+    // Verify password (uses shared Argon2id verify with concurrency limiting)
+    const validPassword = await verifyPassword(
+      credential.passwordHash,
+      password,
+    );
 
     if (!validPassword) {
       await recordLoginAttempt(
@@ -198,9 +186,8 @@ const authRoutes = new Hono()
     }
 
     // Progressive rehash: update hash if argon2 params have changed
-    if (argon2.needsRehash(credential.passwordHash, ARGON2_OPTIONS)) {
-      argon2
-        .hash(password, ARGON2_OPTIONS)
+    if (passwordNeedsRehash(credential.passwordHash)) {
+      hashPassword(password)
         .then(async (newHash) => {
           await db
             .update(userCredentials)
@@ -267,11 +254,8 @@ const authRoutes = new Hono()
       );
     }
 
-    // Reset rate limit on successful login
-    await resetRateLimit(ip);
-
-    // Generate tokens with admin flag
-    const tokens = await generateTokenPair(user.id, true);
+    // Generate tokens
+    const tokens = await generateTokenPair(user.id);
     await storeSession(tokens.refreshToken, {
       userId: user.id,
       deviceId: nanoid(),
@@ -311,9 +295,29 @@ const authRoutes = new Hono()
    * @returns {200} { expiresIn, tokens }
    * @throws {400} MISSING_TOKEN
    * @throws {401} TOKEN_INVALID
+   * @throws {401} TOKEN_EXPIRED - Absolute session timeout exceeded
    * @throws {403} NOT_ADMIN - User is no longer an admin
+   * @throws {429} RATE_LIMITED - Too many refresh attempts from this IP
    */
   .post("/refresh", markPublic(), async (c) => {
+    // Rate-limit refresh attempts to prevent token-grinding attacks
+    const ip = getClientIp(c);
+    if (ip !== null) {
+      const rateLimitResult = await checkRateLimitGeneric(ip, "refresh", {
+        maxAttempts: 10,
+        windowSeconds: 60,
+      });
+      if (!rateLimitResult.allowed) {
+        return c.json(
+          {
+            code: "RATE_LIMITED",
+            message: "Too many refresh attempts",
+          },
+          429,
+        );
+      }
+    }
+
     // Try to get refresh token from cookie first, then fallback to body
     let refreshToken = getCookie(c, REFRESH_TOKEN_COOKIE);
 
@@ -343,6 +347,21 @@ const authRoutes = new Hono()
       );
     }
 
+    // Check absolute session timeout (30 days from creation)
+    const sessionAge =
+      (Date.now() - new Date(session.createdAt).getTime()) / 1000;
+    if (sessionAge > ABSOLUTE_SESSION_TTL) {
+      await deleteSession(refreshToken);
+      clearAuthCookies(c);
+      return c.json(
+        {
+          code: "TOKEN_EXPIRED",
+          message: "Session expired. Please log in again.",
+        },
+        401,
+      );
+    }
+
     // Delete old session (token rotation)
     await deleteSession(refreshToken);
 
@@ -359,14 +378,14 @@ const authRoutes = new Hono()
       );
     }
 
-    // Generate new tokens with admin flag
-    const tokens = await generateTokenPair(session.userId, true);
+    // Generate new tokens
+    const tokens = await generateTokenPair(session.userId);
 
-    // Store new session
+    // Store new session — preserve original creation time for absolute timeout
     await storeSession(tokens.refreshToken, {
       userId: session.userId,
       deviceId: session.deviceId,
-      createdAt: new Date().toISOString(),
+      createdAt: session.createdAt,
     });
 
     // Set new cookies

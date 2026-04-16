@@ -351,8 +351,11 @@ export class CliClient {
 const DEBUG_BODY_PREVIEW_LENGTH = 200;
 const SENSITIVE_COOKIES = new Set([
   "csrf_token",
+  "__secure-csrf_token",
   "access_token",
+  "__host-access_token",
   "refresh_token",
+  "__secure-refresh_token",
 ]);
 
 type HeaderRedactor = (value: string) => string;

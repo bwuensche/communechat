@@ -10,7 +10,10 @@
  */
 
 const API_BASE = "/api/v1";
-const CSRF_COOKIE_NAME = "csrf_token";
+// Cookie name matches backend prefix logic (production uses __Secure- prefix)
+const isSecure =
+  typeof window !== "undefined" && window.location.protocol === "https:";
+const CSRF_COOKIE_NAME = isSecure ? "__Secure-csrf_token" : "csrf_token";
 export const CSRF_HEADER_NAME = "X-CSRF-Token";
 
 // ============================================================================

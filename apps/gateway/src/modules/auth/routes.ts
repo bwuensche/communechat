@@ -20,7 +20,6 @@ import {
 import { serviceError } from "../../platform/route-helpers";
 import {
   checkRateLimit,
-  resetRateLimit,
   checkRateLimitGeneric,
   RATE_LIMITS,
 } from "../../platform/redis";
@@ -213,8 +212,8 @@ const authRoutes = new Hono()
   )
   /**
    * Authenticate a user with email and password. On success, generates auth
-   * tokens, sets httpOnly cookies, resets the login rate limiter, and records
-   * the login attempt in history. Rate-limited by client IP.
+   * tokens, sets httpOnly cookies, and records the login attempt in history.
+   * Rate-limited by client IP.
    * @param {string} json.email - User email
    * @param {string} json.password - Password (SHA-256 hash from client)
    * @returns {200} { user: User, expiresIn: number, tokens: TokenPair }
@@ -255,9 +254,6 @@ const authRoutes = new Hono()
 
     if (!result.ok) return serviceError(c, result.error);
 
-    // Reset rate limit on successful login
-    await resetRateLimit(ip);
-
     // Set httpOnly cookies for tokens
     const { tokens, user } = result.value;
     setAuthCookies(c, tokens.accessToken, tokens.refreshToken);
@@ -282,8 +278,27 @@ const authRoutes = new Hono()
    * @returns {200} { expiresIn: number, tokens: TokenPair }
    * @throws {400} MISSING_TOKEN - No refresh token provided
    * @throws {401} TOKEN_INVALID - Refresh token not found in session store
+   * @throws {429} RATE_LIMITED - Too many refresh attempts from this IP
    */
   .post("/refresh", markPublic(), async (c) => {
+    // Rate-limit refresh attempts to prevent token-grinding attacks
+    const ip = getClientIp(c);
+    if (ip !== null) {
+      const rateLimitResult = await checkRateLimitGeneric(ip, "refresh", {
+        maxAttempts: 10,
+        windowSeconds: 60,
+      });
+      if (!rateLimitResult.allowed) {
+        return c.json(
+          {
+            code: "RATE_LIMITED",
+            message: "Too many refresh attempts",
+          },
+          429,
+        );
+      }
+    }
+
     // Try to get refresh token from cookie first, then fallback to body
     let refreshToken = getCookie(c, REFRESH_TOKEN_COOKIE);
 

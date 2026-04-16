@@ -38,14 +38,8 @@ echo "Hashing password..."
 CLIENT_HASH=$(echo -n "$PASSWORD" | shasum -a 256 | cut -d' ' -f1)
 
 ARGON_HASH=$(cd "$SCRIPT_DIR" && bun -e "
-const argon2 = require('argon2');
-const h = await argon2.hash('$CLIENT_HASH', {
-  type: argon2.argon2id,
-  memoryCost: 65536,
-  timeCost: 3,
-  parallelism: 4,
-});
-process.stdout.write(h);
+import { hashPassword } from './packages/gateway-shared/src/password.ts';
+process.stdout.write(await hashPassword('$CLIENT_HASH'));
 " 2>/dev/null)
 
 echo "Password hashed."

@@ -1,5 +1,6 @@
 // Shared Redis helpers for sessions and rate limiting
 
+import { createHash } from "crypto";
 import { getRedis } from "@commune/utils/redis";
 import type { MetricsCounter } from "./metrics";
 
@@ -11,6 +12,15 @@ export function setRateLimitMetricsCounter(c: MetricsCounter) {
 export const redis = getRedis();
 
 const SESSION_TTL = 60 * 60 * 24 * 7; // 7 days in seconds
+export const ABSOLUTE_SESSION_TTL = 30 * 24 * 60 * 60; // 30 days in seconds
+
+/**
+ * Hash a refresh token with SHA-256 before using it as a Redis key.
+ * Prevents leaked Redis data from being directly usable as a session token.
+ */
+function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
 
 export interface SessionData {
   userId: string;
@@ -25,20 +35,22 @@ export async function storeSession(
   data: SessionData,
 ): Promise<void> {
   const redis = getRedis();
-  const key = `session:${refreshToken}`;
-  await redis.set(key, JSON.stringify(data), "EX", SESSION_TTL);
-
-  // Track this refresh token in the user's session SET for bulk invalidation
+  const hashed = hashToken(refreshToken);
+  const key = `session:${hashed}`;
   const userSetKey = `user-sessions:${data.userId}`;
-  await redis.sadd(userSetKey, refreshToken);
-  await redis.expire(userSetKey, SESSION_TTL);
+
+  const pipeline = redis.pipeline();
+  pipeline.set(key, JSON.stringify(data), "EX", SESSION_TTL);
+  pipeline.sadd(userSetKey, hashed);
+  pipeline.expire(userSetKey, SESSION_TTL);
+  await pipeline.exec();
 }
 
 export async function getSession(
   refreshToken: string,
 ): Promise<SessionData | null> {
   const redis = getRedis();
-  const key = `session:${refreshToken}`;
+  const key = `session:${hashToken(refreshToken)}`;
   const data = await redis.get(key);
   return data ? JSON.parse(data) : null;
 }
@@ -48,7 +60,8 @@ export async function deleteSession(
   userId?: string,
 ): Promise<void> {
   const redis = getRedis();
-  const key = `session:${refreshToken}`;
+  const hashed = hashToken(refreshToken);
+  const key = `session:${hashed}`;
 
   // If userId not provided, read the session to get it
   let resolvedUserId = userId;
@@ -60,17 +73,18 @@ export async function deleteSession(
     }
   }
 
-  await redis.del(key);
-
-  // Remove token from user's session SET if we know the userId
+  const pipeline = redis.pipeline();
+  pipeline.del(key);
   if (resolvedUserId) {
-    await redis.srem(`user-sessions:${resolvedUserId}`, refreshToken);
+    pipeline.srem(`user-sessions:${resolvedUserId}`, hashed);
   }
+  await pipeline.exec();
 }
 
 /**
  * Invalidate all sessions for a user. Optionally keep one session alive
  * (e.g., the current session during password change).
+ * @param exceptToken - raw (unhashed) refresh token to keep alive
  */
 export async function invalidateAllUserSessions(
   userId: string,
@@ -78,13 +92,14 @@ export async function invalidateAllUserSessions(
 ): Promise<void> {
   const redis = getRedis();
   const userSetKey = `user-sessions:${userId}`;
+  const hashedExcept = exceptToken ? hashToken(exceptToken) : undefined;
 
-  // Get all refresh tokens for this user
-  const tokens = await redis.smembers(userSetKey);
+  // Get all hashed refresh tokens for this user
+  const hashedTokens = await redis.smembers(userSetKey);
 
   // Build list of session keys to delete (exclude the excepted token)
-  const keysToDelete: string[] = tokens
-    .filter((token) => token !== exceptToken)
+  const keysToDelete: string[] = hashedTokens
+    .filter((token) => token !== hashedExcept)
     .map((token) => `session:${token}`);
 
   // Always delete the SET itself
@@ -92,9 +107,9 @@ export async function invalidateAllUserSessions(
 
   await redis.del(...keysToDelete);
 
-  // If we're keeping one session, re-create the SET with just that token
-  if (exceptToken && tokens.includes(exceptToken)) {
-    await redis.sadd(userSetKey, exceptToken);
+  // If we're keeping one session, re-create the SET with just the hashed token
+  if (hashedExcept && hashedTokens.includes(hashedExcept)) {
+    await redis.sadd(userSetKey, hashedExcept);
     await redis.expire(userSetKey, SESSION_TTL);
   }
 }
@@ -112,6 +127,17 @@ export interface RateLimitConfig {
   windowSeconds: number;
 }
 
+// Atomic Lua script for rate limiting — INCR + EXPIRE in a single round-trip
+// to eliminate the race condition where EXPIRE could be lost if the process
+// crashes between INCR and EXPIRE.
+const RATE_LIMIT_SCRIPT = `
+local count = redis.call('INCR', KEYS[1])
+if count == 1 then
+  redis.call('EXPIRE', KEYS[1], ARGV[1])
+end
+return count
+`;
+
 // Generic rate limiting function
 export async function checkRateLimitGeneric(
   identifier: string,
@@ -121,11 +147,12 @@ export async function checkRateLimitGeneric(
   const redis = getRedis();
   const key = `ratelimit:${identifier}:${action}`;
 
-  const count = await redis.incr(key);
-
-  if (count === 1) {
-    await redis.expire(key, config.windowSeconds);
-  }
+  const count = (await redis.eval(
+    RATE_LIMIT_SCRIPT,
+    1,
+    key,
+    config.windowSeconds,
+  )) as number;
 
   const ttl = await redis.ttl(key);
 
@@ -171,11 +198,13 @@ export async function rateLimit(
   maxAttempts: number,
   windowSeconds: number,
 ): Promise<boolean> {
-  const count = await redis.incr(key);
-
-  if (count === 1) {
-    await redis.expire(key, windowSeconds);
-  }
+  const redis = getRedis();
+  const count = (await redis.eval(
+    RATE_LIMIT_SCRIPT,
+    1,
+    key,
+    windowSeconds,
+  )) as number;
 
   return count > maxAttempts;
 }

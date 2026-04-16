@@ -1,15 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createHash } from "crypto";
 
-// Mock argon2
-const mockArgon2 = vi.hoisted(() => ({
-  default: {
-    hash: vi.fn().mockResolvedValue("$argon2id$hashed"),
-    argon2id: 2,
-  },
-}));
-
-vi.mock("argon2", () => mockArgon2);
+// Mock hashPassword from gateway-shared (used by hashPlaintextPassword)
+const mockHashPassword = vi.hoisted(() =>
+  vi.fn().mockResolvedValue("$argon2id$hashed"),
+);
 
 // Mock DB
 const mockDb = vi.hoisted(() => ({
@@ -85,6 +80,7 @@ vi.mock("@commune/gateway-shared", () => ({
     del: vi.fn().mockResolvedValue(1),
   },
   invalidateAllUserSessions: vi.fn().mockResolvedValue(undefined),
+  hashPassword: mockHashPassword,
 }));
 
 vi.mock("@commune/utils/logger", () => ({
@@ -112,8 +108,8 @@ describe("Admin Service", () => {
     it("applies SHA-256 then Argon2id", async () => {
       const result = await hashPlaintextPassword("mypassword");
 
-      expect(mockArgon2.default.hash).toHaveBeenCalledTimes(1);
-      const calledWith = mockArgon2.default.hash.mock.calls[0]![0];
+      expect(mockHashPassword).toHaveBeenCalledTimes(1);
+      const calledWith = mockHashPassword.mock.calls[0]![0];
       // Should be the SHA-256 hex of "mypassword"
       const expectedSha256 = createHash("sha256")
         .update("mypassword")
@@ -122,16 +118,12 @@ describe("Admin Service", () => {
       expect(result).toBe("$argon2id$hashed");
     });
 
-    it("uses Argon2id with correct parameters", async () => {
+    it("passes SHA-256 hash to shared hashPassword", async () => {
       await hashPlaintextPassword("test");
 
-      const options = mockArgon2.default.hash.mock.calls[0]![1];
-      expect(options).toEqual({
-        type: 2, // argon2id
-        memoryCost: 65536,
-        timeCost: 3,
-        parallelism: 4,
-      });
+      const calledWith = mockHashPassword.mock.calls[0]![0];
+      const expectedSha256 = createHash("sha256").update("test").digest("hex");
+      expect(calledWith).toBe(expectedSha256);
     });
   });
 
@@ -142,7 +134,7 @@ describe("Admin Service", () => {
       // but the stored hash was Argon2id(plaintext) instead of Argon2id(SHA-256(plaintext)).
       mockDb.query.userCredentials.findFirst.mockResolvedValue(null);
       mockDb.query.users.findFirst.mockResolvedValue(null);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
       mockDb.transaction.mockImplementation(async (fn: any) =>
         fn({
           insert: vi.fn().mockReturnThis(),
@@ -160,12 +152,12 @@ describe("Admin Service", () => {
         "PlainPassword123!",
       );
 
-      // Verify argon2 was called with SHA-256(password), not with plaintext
-      const argon2Input = mockArgon2.default.hash.mock.calls[0]![0];
+      // Verify hashPassword was called with SHA-256(password), not with plaintext
+      const hashInput = mockHashPassword.mock.calls[0]![0];
       const expectedSha256 = createHash("sha256")
         .update("PlainPassword123!")
         .digest("hex");
-      expect(argon2Input).toBe(expectedSha256);
+      expect(hashInput).toBe(expectedSha256);
     });
   });
 

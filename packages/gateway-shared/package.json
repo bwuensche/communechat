@@ -19,6 +19,7 @@
     "@commune/types": "workspace:*",
     "@commune/utils": "workspace:*",
     "hono": "^4.12.14",
+    "argon2": "^0.44.0",
     "jose": "^6.0.0",
     "nanoid": "^5.1.9",
     "prom-client": "^15.1.3"
