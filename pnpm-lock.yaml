@@ -212,8 +212,8 @@ importers:
         specifier: '>=4.12.12'
         version: 4.12.14
       jose:
-        specifier: ^5.10.0
-        version: 5.10.0
+        specifier: ^6.0.0
+        version: 6.2.2
       livekit-server-sdk:
         specifier: ^2.15.1
         version: 2.15.1
@@ -398,8 +398,8 @@ importers:
         specifier: '>=4.12.12'
         version: 4.12.14
       jose:
-        specifier: ^5.10.0
-        version: 5.10.0
+        specifier: ^6.0.0
+        version: 6.2.2
       nanoid:
         specifier: ^5.1.9
         version: 5.1.9

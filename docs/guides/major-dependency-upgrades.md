@@ -96,10 +96,10 @@ Checklist of pending major version bumps. Each section explains the key advantag
 
 **Tasks:**
 
-- [ ] Bump `jose` to `^6.0.0` in `apps/gateway/package.json` and any other packages that use it
-- [ ] Replace `PEMImportOptions` with `KeyImportOptions` in all `importPKCS8` / `importSPKI` / `importJWK` call sites
-- [ ] Verify that any `KeyObject` references are replaced with `CryptoKey` — typically this is transparent if keys are only created/used via `jose` APIs
-- [ ] Run JWT-related integration tests to confirm sign/verify round-trips work
+- [x] Bump `jose` to `^6.0.0` in `apps/gateway/package.json` and any other packages that use it
+- [x] Replace `PEMImportOptions` with `KeyImportOptions` in all `importPKCS8` / `importSPKI` / `importJWK` call sites
+- [x] Verify that any `KeyObject` references are replaced with `CryptoKey` — typically this is transparent if keys are only created/used via `jose` APIs
+- [x] Run JWT-related integration tests to confirm sign/verify round-trips work
 
 ---
 
