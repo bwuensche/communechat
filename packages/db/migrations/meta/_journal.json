@@ -337,6 +337,13 @@
       "when": 1744934400000,
       "tag": "0047_artifact_versioning",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1745020800000,
+      "tag": "0048_webhook_actor_type",
+      "breakpoints": true
     }
   ]
 }

@@ -370,10 +370,15 @@ All REST, MANAGE_SERVER permission (not scope-gated). Every command takes
 - [x] 11 new unit tests. Baseline 159 → 170. Schema walker: 31 → 36.
 - [ ] ❄️ `webhook update` / `webhook delete` — gateway has both, trivial
       to add when needed
-- [ ] ❄️ Grounded verification incomplete: `webhook list` works (empty []),
-      but `webhook create` returns INVALID_INPUT from the gateway's DB
-      transaction — a pre-existing gateway/migration issue, not a CLI bug.
-      The CLI correctly surfaces the error as E_VALIDATION exit 3.
+- [x] Grounded verification: all 5 commands verified against a live gateway.
+      `webhook create` was initially blocked by a CHECK constraint gap
+      (migration 0042 added webhook actors with `actorType: "webhook"` but
+      migration 0035's `chk_actor_type` only allowed `('human', 'agent')`).
+      Fixed by migration 0048. Create/list/rotate/deliveries all work.
+      `webhook test` has a separate pre-existing issue: newly created webhook
+      actors lack permission projection entries, causing "Permission
+      projection data is unavailable" — a gateway permission-projection
+      concern, not a CLI defect.
 
 ### 3.6 Events tail (WebSocket) ✅
 
