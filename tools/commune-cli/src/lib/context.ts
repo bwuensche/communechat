@@ -8,6 +8,7 @@
 import { CliClient } from "./client";
 import { readDevSecretFile } from "./dev-secret";
 import {
+  DEFAULT_ADMIN_URL,
   getProfileLocation,
   resolveProfile,
   type ResolvedProfile,
@@ -20,6 +21,7 @@ export interface GlobalFlags {
   token?: string;
   url?: string;
   adminUrl?: string;
+  adminKey?: string;
   profile?: string;
   devToken?: string;
 }
@@ -27,6 +29,8 @@ export interface GlobalFlags {
 export interface CommandContext {
   profile: ResolvedProfile;
   client: CliClient;
+  /** Admin gateway client (port 3005). Uses API key auth (adminkey_ prefix). */
+  adminClient: CliClient;
   flags: GlobalFlags;
   /** DEV_BOOTSTRAP_TOKEN resolved from --dev-token or the environment. */
   devBootstrapToken?: string;
@@ -65,9 +69,22 @@ export async function buildContext(
     ...(devBootstrapToken ? { devBootstrapToken } : {}),
   });
 
+  // Admin client: API key auth (adminkey_ prefix) against admin gateway.
+  // Key precedence: --admin-key flag > COMMUNE_ADMIN_API_KEY env > profile field.
+  const adminApiKey =
+    flags.adminKey ??
+    process.env.COMMUNE_ADMIN_API_KEY ??
+    profile.entry?.adminApiKey;
+  const adminToken = adminApiKey ? `adminkey_${adminApiKey}` : undefined;
+  const adminClient = new CliClient({
+    apiUrl: profile.adminUrl ?? DEFAULT_ADMIN_URL,
+    ...(adminToken ? { token: adminToken } : {}),
+  });
+
   return {
     profile,
     client,
+    adminClient,
     flags,
     ...(devBootstrapToken ? { devBootstrapToken } : {}),
   };

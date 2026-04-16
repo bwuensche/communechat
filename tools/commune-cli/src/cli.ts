@@ -24,6 +24,7 @@ import * as roleCmd from "./commands/role";
 import * as dmCmd from "./commands/dm";
 import * as webhookCmd from "./commands/webhook";
 import * as eventsCmd from "./commands/events";
+import * as adminCmd from "./commands/admin";
 import * as devCmd from "./commands/dev";
 import * as schemaCmd from "./commands/schema";
 import * as statusCmd from "./commands/status";
@@ -58,7 +59,14 @@ program
     "--url <url>",
     "Gateway base URL (overrides profile and COMMUNE_API_URL)",
   )
-  .option("--admin-url <url>", "Admin gateway base URL (phase 2)")
+  .option(
+    "--admin-url <url>",
+    "Admin gateway base URL (default: http://localhost:3005)",
+  )
+  .option(
+    "--admin-key <key>",
+    "Admin API key (overrides COMMUNE_ADMIN_API_KEY). WARNING: visible in `ps aux` — prefer the env var.",
+  )
   .option(
     "--profile <name>",
     "Profile name to load from .commune-cli/profile.json",
@@ -84,6 +92,8 @@ Exit codes:
 
 Environment:
   COMMUNE_API_URL            Default API URL (default: http://localhost:3000)
+  COMMUNE_ADMIN_URL          Admin gateway URL (default: http://localhost:3005)
+  COMMUNE_ADMIN_API_KEY      Admin API key for \`admin\` commands
   COMMUNE_TOKEN              Default bearer token
   COMMUNE_DEV_BOOTSTRAP_TOKEN Dev bootstrap token for \`dev bootstrap\` and \`user create\`
 
@@ -114,6 +124,7 @@ roleCmd.register(program);
 dmCmd.register(program);
 webhookCmd.register(program);
 eventsCmd.register(program);
+adminCmd.register(program);
 devCmd.register(program);
 statusCmd.register(program);
 schemaCmd.register(program);

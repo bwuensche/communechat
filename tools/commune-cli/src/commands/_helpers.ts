@@ -54,6 +54,7 @@ function getGlobalFlags(cmd: Command): GlobalFlags {
     ...(opts.token ? { token: String(opts.token) } : {}),
     ...(opts.url ? { url: String(opts.url) } : {}),
     ...(opts.adminUrl ? { adminUrl: String(opts.adminUrl) } : {}),
+    ...(opts.adminKey ? { adminKey: String(opts.adminKey) } : {}),
     ...(opts.profile ? { profile: String(opts.profile) } : {}),
     ...(opts.devToken ? { devToken: String(opts.devToken) } : {}),
   };

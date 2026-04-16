@@ -427,13 +427,16 @@ Bearer <token>`) bypass the Origin header check. Tokens are NOT
 
 ### 3.7 Admin commands (hits `:3005`)
 
-- [ ] ⬜️ `--admin-url` flag + `adminUrl` in profile entry, precedence matches P10
-- [ ] ⬜️ Admin auth spike — what's the canonical way for a CLI to auth against
-      admin-gateway in dev? JWT via admin login? Separate admin bootstrap token?
-- [ ] ⬜️ `admin user list/get/suspend/unsuspend/delete`
-- [ ] ⬜️ `admin server list/get`
-- [ ] ⬜️ `admin audit --since --action`
-- [ ] ⬜️ `admin settings get/set`
+- [x] ✅ `--admin-url` flag + `adminUrl` in profile entry, precedence matches P10
+- [x] ✅ Admin auth spike — uses API key auth (`adminkey_` prefix) via
+      `COMMUNE_ADMIN_API_KEY` env / `--admin-key` flag / profile `adminApiKey` field.
+      CSRF bypassed for API key auth (gateway-shared csrf.ts line 40).
+- [x] ✅ `admin user list/get/suspend/unsuspend/delete`
+- [x] ✅ `admin server list` — `admin server get` blocked (no GET /servers/:id
+      endpoint in admin gateway)
+- [x] ✅ `admin audit list --server-id --action --actor-id --target-type --limit --before`
+      (ROADMAP originally said `--since`; actual API uses cursor pagination via `--before`)
+- [x] ✅ `admin settings get/set`
 - [ ] ⬜️ Document in README that admin commands fail fast outside the VPN
 
 ---

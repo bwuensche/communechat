@@ -30,3 +30,14 @@ export function makeClient(
       : {}),
   });
 }
+
+export function makeAdminClient(
+  fetchMock: typeof fetch,
+  opts: { token?: string } = {},
+): CliClient {
+  return new CliClient({
+    apiUrl: "http://localhost:3005",
+    token: opts.token ?? "adminkey_test-key-that-is-at-least-32-chars-long",
+    fetch: fetchMock,
+  });
+}

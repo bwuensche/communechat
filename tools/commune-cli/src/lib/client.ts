@@ -102,6 +102,11 @@ export class CliClient {
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
 
+  /** Whether this client has an auth token configured. */
+  get hasAuth(): boolean {
+    return Boolean(this.token || this.devBootstrapToken);
+  }
+
   constructor(opts: ClientOptions) {
     this.apiUrl = opts.apiUrl.replace(/\/+$/, "");
     this.token = opts.token;

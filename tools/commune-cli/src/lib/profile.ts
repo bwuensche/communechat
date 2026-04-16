@@ -54,6 +54,10 @@ const profileEntrySchema = z.object({
     )
     .optional(),
   token: z.string().optional(),
+  adminApiKey: z
+    .string()
+    .min(32, "adminApiKey must be at least 32 characters (server requirement)")
+    .optional(),
   userId: z.string().optional(),
   email: z.string().optional(),
   bootstrapServerId: z.string().optional(),
