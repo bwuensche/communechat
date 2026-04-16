@@ -82,12 +82,13 @@ export class WsClient {
     isReconnect: boolean,
   ): void {
     ws.on("open", () => {
+      const attemptThatSucceeded = this.reconnectAttempt;
       this.reconnectAttempt = 0;
       if (isReconnect) {
         writeProgress({
           step: "reconnect",
           status: "ok",
-          details: { attempt: this.reconnectAttempt },
+          details: { attempt: attemptThatSucceeded },
         });
       }
       resolve();
@@ -169,6 +170,15 @@ export class WsClient {
 
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
+      // Clean up the old socket to prevent stale event handler accumulation.
+      // Under a flapping connection, the old ws may still be in CLOSING state
+      // and could fire one more close event — removeAllListeners prevents that
+      // from forking the reconnect chain.
+      if (this.ws) {
+        this.ws.removeAllListeners();
+        this.ws.terminate();
+        this.ws = null;
+      }
       this.ws = new WebSocket(this.wsUrl, {
         headers: { Authorization: `Bearer ${this.token}` },
       });

@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 
-import { CliClient } from "../lib/client";
+import { makeJsonResponse, makeClient } from "./_test-helpers";
 import {
   resolveGetMode,
   uploadFile,
@@ -12,37 +12,16 @@ import {
   deleteFile,
 } from "./file";
 
-function makeJsonResponse(
-  status: number,
-  body: unknown,
-  headers: Record<string, string> = {},
-): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json", ...headers },
-  });
-}
-
 function makeBinaryResponse(
   status: number,
   bytes: Uint8Array,
   headers: Record<string, string> = {},
 ): Response {
-  // Copy into a fresh Uint8Array backed by a plain ArrayBuffer so TS's
-  // strict DOM typing (Uint8Array<ArrayBuffer>) is satisfied.
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
   return new Response(copy, {
     status,
     headers: { "content-type": "application/octet-stream", ...headers },
-  });
-}
-
-function makeClient(fetchMock: typeof fetch): CliClient {
-  return new CliClient({
-    apiUrl: "http://localhost:3000",
-    token: "cmc_test",
-    fetch: fetchMock,
   });
 }
 

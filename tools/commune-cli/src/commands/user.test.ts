@@ -1,31 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { CliClient } from "../lib/client";
+import { makeJsonResponse, makeClient } from "./_test-helpers";
 import { createDevUser } from "./user";
-
-function makeJsonResponse(
-  status: number,
-  body: unknown,
-  headers: Record<string, string> = {},
-): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json", ...headers },
-  });
-}
-
-function makeClient(
-  fetchMock: typeof fetch,
-  opts: { devBootstrapToken?: string } = {},
-): CliClient {
-  return new CliClient({
-    apiUrl: "http://localhost:3000",
-    fetch: fetchMock,
-    ...(opts.devBootstrapToken
-      ? { devBootstrapToken: opts.devBootstrapToken }
-      : {}),
-  });
-}
 
 describe("createDevUser", () => {
   it("POSTs to /api/v1/dev/users with the dev-bootstrap bearer", async () => {

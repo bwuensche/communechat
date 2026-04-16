@@ -1,26 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { CliClient } from "../lib/client";
+import { makeJsonResponse, makeClient } from "./_test-helpers";
 import { createChannel } from "./channel";
-
-function makeJsonResponse(
-  status: number,
-  body: unknown,
-  headers: Record<string, string> = {},
-): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json", ...headers },
-  });
-}
-
-function makeClient(fetchMock: typeof fetch): CliClient {
-  return new CliClient({
-    apiUrl: "http://localhost:3000",
-    token: "cmc_test",
-    fetch: fetchMock,
-  });
-}
 
 describe("createChannel", () => {
   it("POSTs the full body to /api/v1/servers/:id/channels", async () => {

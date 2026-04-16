@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { CliClient } from "../lib/client";
+import { makeJsonResponse, makeClient } from "./_test-helpers";
 import {
   listRoles,
   createRole,
@@ -9,25 +9,6 @@ import {
   addRoleToMember,
   describePermissions,
 } from "./role";
-
-function makeJsonResponse(
-  status: number,
-  body: unknown,
-  headers: Record<string, string> = {},
-): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json", ...headers },
-  });
-}
-
-function makeClient(fetchMock: typeof fetch): CliClient {
-  return new CliClient({
-    apiUrl: "http://localhost:3000",
-    token: "cmc_test",
-    fetch: fetchMock,
-  });
-}
 
 // A minimal role shape that matches what the gateway serializes. Permissions
 // are a decimal string on the wire.

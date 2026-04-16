@@ -11,7 +11,7 @@
 // The bootstrap token works out of the box.
 
 import type { Command } from "commander";
-import { emitSuccess, runHandler, withMeta } from "./_helpers";
+import { emitSuccess, runHandler, splitCsv, withMeta } from "./_helpers";
 import { writeStream } from "../lib/output";
 import { CliError } from "../lib/errors";
 import type { CliClient, WithRequestId } from "../lib/client";
@@ -146,14 +146,6 @@ export async function listDMMessages(
 // ---------------------------------------------------------------------------
 // Commander wiring
 // ---------------------------------------------------------------------------
-
-function splitCsv(value: string | undefined): string[] {
-  if (!value) return [];
-  return value
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
-}
 
 export function register(program: Command): void {
   const dm = program

@@ -1,29 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { CliClient } from "../lib/client";
+import { makeJsonResponse, makeClient } from "./_test-helpers";
 import { getStatus } from "./status";
-
-function makeJsonResponse(
-  status: number,
-  body: unknown,
-  headers: Record<string, string> = {},
-): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json", ...headers },
-  });
-}
-
-function makeClient(
-  fetchMock: typeof fetch,
-  opts: { token?: string } = {},
-): CliClient {
-  return new CliClient({
-    apiUrl: "http://localhost:3000",
-    fetch: fetchMock,
-    ...(opts.token ? { token: opts.token } : {}),
-  });
-}
 
 const PROFILE = { apiUrl: "http://localhost:3000", name: "dev" };
 

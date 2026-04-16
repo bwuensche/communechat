@@ -102,3 +102,12 @@ export function withMeta(cmd: Command, meta: CommuneCommandMeta): Command {
   setCommuneMeta(cmd, meta);
   return cmd;
 }
+
+/** Parse a comma-separated flag value into a trimmed, non-empty string array. */
+export function splitCsv(value: string | undefined): string[] {
+  if (!value) return [];
+  return value
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+}
