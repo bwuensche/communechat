@@ -282,12 +282,24 @@ frontend-test skill. Shipped in this PR.
       added to `__integration__/bootstrap.test.ts`
 - [x] SKILL.md Recipe 6 — "upload an artifact as the agent"
 
-### 3.3 DM commands
+### 3.3 DM commands ✅
 
-- [ ] ⬜️ `dm create --user-ids` — find-or-create 1:1 or group DM
-- [ ] ⬜️ `dm list` — NDJSON stream of conversations
-- [ ] ⬜️ `dm send --conversation-id --content`
-- [ ] ⬜️ `dm messages --conversation-id [--limit] [--before]` — NDJSON
+All REST, no WS needed, no bootstrap changes, no scope gating.
+
+- [x] `dm create --user-id` → `POST /api/v1/dm/conversations/find-or-create`
+      (idempotent 1:1 DM)
+- [x] `dm create-group --user-ids <ids,...> [--name]` → `POST /api/v1/dm/conversations`
+      (group DM, 1-9 participants)
+- [x] `dm list [--limit] [--before]` → `GET /api/v1/dm/conversations`
+      (NDJSON stream of conversation previews)
+- [x] `dm send --conversation-id --content [--nonce]` → `POST /api/v1/dm/conversations/:id/messages`
+      (REST, not WS — simpler for point operations)
+- [x] `dm messages --conversation-id [--limit] [--before]` → `GET /api/v1/dm/conversations/:id/messages`
+      (NDJSON stream)
+- [x] 13 new unit tests. Baseline 146 → 159. Schema walker: 26 → 31.
+- [x] Grounded: create 1:1 DM → send message → list messages → list conversations.
+- [ ] ❄️ `dm edit` / `dm delete` — gateway REST endpoints exist, trivial
+      to add when needed
 
 ### 3.4 Role commands ✅
 
@@ -314,7 +326,7 @@ flag on `dev bootstrap`).
       hits the network, exit codes `[0, 2, 3]`.
 - [x] `dev bootstrap --grant-artifacts` — new idempotent step 6.5 that
       finds `@everyone` via `isDefault: true`, computes `current |
-  VIEW_ARTIFACTS | UPLOAD_ARTIFACTS`, and PATCHes only if the bits
+VIEW_ARTIFACTS | UPLOAD_ARTIFACTS`, and PATCHes only if the bits
       differ. Re-running reports `step 6.5/grant-artifacts: skipped`.
 - [x] `BOOTSTRAP_TOKEN_SCOPES` annotated inline and extended with
       `roles:manage` (unconditional, documented reason — the bootstrap
@@ -353,13 +365,13 @@ First WebSocket surface in the CLI. Streams real-time events as NDJSON.
 
 - [x] `ws` package as runtime dep — Bun's native `WebSocket(url)` can't set
       custom headers at upgrade, and the gateway requires `Authorization:
-    Bearer <cmc_*>` header. `ws` is the only option that works.
+  Bearer <cmc_*>` header. `ws` is the only option that works.
 - [x] `lib/ws-client.ts` — reconnecting `WsClient` class wrapping `ws`.
       Exponential backoff 1s/2s/4s/8s/16s, max 5 attempts (mirrors web
       client). Close codes 1000 (normal), 1008 (rate limit), 4001 (auth)
       are non-reconnectable; everything else retries.
 - [x] `events tail [--channel-id <id>] [--type <types>] [--limit <n>]
-    [--timeout <ms>]` — single leaf command. Filter flags are CLIENT-SIDE
+  [--timeout <ms>]` — single leaf command. Filter flags are CLIENT-SIDE
       (the gateway auto-subscribes all user servers on connect; no explicit
       subscribe message). The command wraps an async generator that yields
       filtered events via `writeAsyncStream` (new output.ts addition).
@@ -371,7 +383,7 @@ First WebSocket surface in the CLI. Streams real-time events as NDJSON.
       `lib/output.ts` — mirrors `writeStream` with `for await`, sets the
       precedent for any future streaming commands.
 - [x] Gateway change: API-token-bearing WS upgrades (`Authorization:
-    Bearer <token>`) bypass the Origin header check. Tokens are NOT
+  Bearer <token>`) bypass the Origin header check. Tokens are NOT
       ambient credentials (they must be explicitly placed in the header,
       which the browser WebSocket API cannot do), so no CSRF risk. Cookie-
       based connections still get the full Origin validation. This follows
@@ -380,7 +392,7 @@ First WebSocket surface in the CLI. Streams real-time events as NDJSON.
 - [x] 14 new unit tests (7 matchesFilters + 7 tailEvents async generator
       with mock WsClient). Baseline 132 → 146.
 - [x] Grounded verification: spawned `events tail --channel-id --limit 1
-    --timeout 3000`, sent a message via `commune-cli message send`, tail
+  --timeout 3000`, sent a message via `commune-cli message send`, tail
       received the `message:new` event envelope within 1s, exit 0.
 - [x] SKILL.md Recipe 8 with the self-test pattern (background tail +
       send + wait).

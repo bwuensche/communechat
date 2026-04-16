@@ -333,6 +333,32 @@ SIGINT produces a final `{ok: true, done: true, count: N}` envelope.
   exponential backoff (1s/2s/4s/8s/16s, max 5 attempts). Auth failures
   (close code 4001) and rate-limit violations (1008) do NOT reconnect.
 
+## Recipe 9 — Send and list direct messages
+
+Five commands cover the DM surface. All REST — no WebSocket needed for
+point operations.
+
+```bash
+# Find or create a 1:1 DM with a user (idempotent)
+pnpm -s commune-cli dm create --user-id <uid>
+
+# Create a group DM (1-9 other participants)
+pnpm -s commune-cli dm create-group --user-ids u_a,u_b --name "project team"
+
+# Send a DM
+CONV_ID=<from dm create output>
+pnpm -s commune-cli dm send --conversation-id "$CONV_ID" --content "hello"
+
+# List messages in a conversation (NDJSON)
+pnpm -s commune-cli dm messages --conversation-id "$CONV_ID" --limit 10
+
+# List all your conversations (NDJSON)
+pnpm -s commune-cli dm list --limit 10
+```
+
+**No scope gating** — DM routes use identity auth only. The bootstrap
+token works out of the box.
+
 ## Health check / whoami
 
 Two commands useful at the start of any agent workflow:

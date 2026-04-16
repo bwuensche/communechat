@@ -1,17 +1,9 @@
-// WebSocket client for commune-cli.
+// Reconnecting WebSocket client for commune-cli.
 //
-// Wraps the `ws` npm package to provide a thin, reconnecting event stream
-// that the `events tail` command can consume. This is the CLI's ONLY
-// WebSocket surface — all HTTP goes through `lib/client.ts` (I2).
-//
-// The gateway's /ws endpoint authenticates at upgrade time via
-// `Authorization: Bearer <cmc_* token>` — Bun's native WebSocket API can't
-// set custom headers, so we use the `ws` package which can.
-//
-// Reconnection mirrors the web client's policy
-// (apps/web/src/stores/websocket.ts:42-44): exponential backoff with
-// 5 attempts. Close codes 1000 (normal), 1008 (rate limit), and 4001
-// (auth failure) are non-reconnectable.
+// Uses the `ws` package because Bun's native WebSocket can't set custom
+// headers at upgrade (needed for `Authorization: Bearer <cmc_*>`).
+// Reconnection: exponential backoff (1s/2s/4s/8s/16s), max 5 attempts.
+// Close codes 1000, 1008, 4001 are non-reconnectable.
 
 import WebSocket from "ws";
 
@@ -52,6 +44,11 @@ export class WsClient {
     this.eventHandlers.push(handler);
   }
 
+  offEvent(handler: WsEventHandler): void {
+    const idx = this.eventHandlers.indexOf(handler);
+    if (idx !== -1) this.eventHandlers.splice(idx, 1);
+  }
+
   onClose(handler: WsCloseHandler): void {
     this.closeHandlers.push(handler);
   }
@@ -60,64 +57,9 @@ export class WsClient {
     return new Promise<void>((resolve, reject) => {
       this.intentionallyClosed = false;
       this.ws = new WebSocket(this.wsUrl, {
-        headers: {
-          Authorization: `Bearer ${this.token}`,
-        },
+        headers: { Authorization: `Bearer ${this.token}` },
       });
-
-      this.ws.on("open", () => {
-        this.reconnectAttempt = 0;
-        resolve();
-      });
-
-      this.ws.on("message", (raw: WebSocket.RawData) => {
-        try {
-          const parsed = JSON.parse(raw.toString());
-          // Ignore pong and connected messages — only forward domain events.
-          if (parsed.type === "pong" || parsed.type === "connected") return;
-          for (const handler of this.eventHandlers) handler(parsed);
-        } catch {
-          // Non-JSON frame — ignore silently (shouldn't happen with our gateway).
-        }
-      });
-
-      this.ws.on("close", (code: number, reason: Buffer) => {
-        const reasonStr = reason.toString();
-        for (const handler of this.closeHandlers) handler(code, reasonStr);
-
-        if (this.intentionallyClosed) return;
-
-        if (NON_RECONNECTABLE_CODES.has(code)) {
-          if (code === 4001) {
-            reject(
-              new CliError({
-                code: "E_AUTH",
-                message: `WebSocket closed with code ${code}: ${reasonStr || "authentication failed"}`,
-                hint: "Check that your API token has the ws:connect scope. Run `commune-cli token list` to inspect scopes.",
-              }),
-            );
-          }
-          return;
-        }
-
-        this.scheduleReconnect(resolve, reject);
-      });
-
-      this.ws.on("error", (err: Error) => {
-        if (
-          this.reconnectAttempt === 0 &&
-          this.ws?.readyState !== WebSocket.OPEN
-        ) {
-          reject(
-            new CliError({
-              code: "E_NETWORK",
-              message: `WebSocket connection failed: ${err.message}`,
-              hint: "Is the gateway running? Check the URL with `commune-cli status`.",
-              cause: err,
-            }),
-          );
-        }
-      });
+      this.attachHandlers(this.ws, resolve, reject, false);
     });
   }
 
@@ -131,6 +73,74 @@ export class WsClient {
       this.ws.close(code);
     }
     this.ws = null;
+  }
+
+  private attachHandlers(
+    ws: WebSocket,
+    resolve: () => void,
+    reject: (err: Error) => void,
+    isReconnect: boolean,
+  ): void {
+    ws.on("open", () => {
+      this.reconnectAttempt = 0;
+      if (isReconnect) {
+        writeProgress({
+          step: "reconnect",
+          status: "ok",
+          details: { attempt: this.reconnectAttempt },
+        });
+      }
+      resolve();
+    });
+
+    ws.on("message", (raw: WebSocket.RawData) => {
+      try {
+        const parsed = JSON.parse(raw.toString());
+        if (parsed.type === "pong" || parsed.type === "connected") return;
+        for (const handler of this.eventHandlers) handler(parsed);
+      } catch {
+        // Non-JSON frame — shouldn't happen with our gateway.
+      }
+    });
+
+    ws.on("close", (code: number, reason: Buffer) => {
+      const reasonStr = reason.toString();
+      for (const handler of this.closeHandlers) handler(code, reasonStr);
+      if (this.intentionallyClosed) return;
+
+      if (NON_RECONNECTABLE_CODES.has(code)) {
+        if (code === 4001) {
+          reject(
+            new CliError({
+              code: "E_AUTH",
+              message: `WebSocket closed with code ${code}: ${reasonStr || "authentication failed"}`,
+              hint: "Check that your API token has the ws:connect scope. Run `commune-cli token list` to inspect scopes.",
+            }),
+          );
+        }
+        return;
+      }
+
+      this.scheduleReconnect(resolve, reject);
+    });
+
+    ws.on("error", (err: Error) => {
+      if (
+        !isReconnect &&
+        this.reconnectAttempt === 0 &&
+        ws.readyState !== WebSocket.OPEN
+      ) {
+        reject(
+          new CliError({
+            code: "E_NETWORK",
+            message: `WebSocket connection failed: ${err.message}`,
+            hint: "Is the gateway running? Check the URL with `commune-cli status`.",
+            cause: err,
+          }),
+        );
+      }
+      // On reconnect, the close handler fires next and schedules another retry.
+    });
   }
 
   private scheduleReconnect(
@@ -162,39 +172,7 @@ export class WsClient {
       this.ws = new WebSocket(this.wsUrl, {
         headers: { Authorization: `Bearer ${this.token}` },
       });
-
-      this.ws.on("open", () => {
-        this.reconnectAttempt = 0;
-        writeProgress({
-          step: "reconnect",
-          status: "ok",
-          details: { attempt: this.reconnectAttempt },
-        });
-        resolve();
-      });
-
-      this.ws.on("message", (raw: WebSocket.RawData) => {
-        try {
-          const parsed = JSON.parse(raw.toString());
-          if (parsed.type === "pong" || parsed.type === "connected") return;
-          for (const handler of this.eventHandlers) handler(parsed);
-        } catch {
-          // ignore
-        }
-      });
-
-      this.ws.on("close", (code: number, reason: Buffer) => {
-        const reasonStr = reason.toString();
-        for (const handler of this.closeHandlers) handler(code, reasonStr);
-        if (this.intentionallyClosed) return;
-        if (NON_RECONNECTABLE_CODES.has(code)) return;
-        this.scheduleReconnect(resolve, reject);
-      });
-
-      this.ws.on("error", () => {
-        // Error on reconnect attempt — the close handler will fire next
-        // and schedule another retry if attempts remain.
-      });
+      this.attachHandlers(this.ws, resolve, reject, true);
     }, delay);
   }
 }

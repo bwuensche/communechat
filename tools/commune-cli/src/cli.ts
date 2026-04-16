@@ -21,6 +21,7 @@ import * as channelCmd from "./commands/channel";
 import * as messageCmd from "./commands/message";
 import * as fileCmd from "./commands/file";
 import * as roleCmd from "./commands/role";
+import * as dmCmd from "./commands/dm";
 import * as eventsCmd from "./commands/events";
 import * as devCmd from "./commands/dev";
 import * as schemaCmd from "./commands/schema";
@@ -28,26 +29,14 @@ import * as statusCmd from "./commands/status";
 
 const program = new Command("commune-cli");
 
-// Make commander throw a CommanderError (with the exit code attached) instead
-// of calling `process.exit(1)` directly when it hits a usage error — missing
-// required option, unknown option, bad argument, etc. Without this, commander
-// bypasses `main()`'s catch block and we emit a plain-text stderr message
-// with exit 1, violating I6 (every exit code a command declares in
-// `withMeta({exitCodes})` must be reachable).
-//
-// The `main()` catch block already handles the thrown CommanderError — when
-// `err.exitCode === 0` (help/version short-circuit) it returns cleanly, and
-// any non-zero case falls through to the E_USAGE wrapping branch which
-// writes a proper `{ok: false, error: {...}}` envelope via `writeError` and
-// sets `process.exitCode = 2`.
+// Route commander usage errors through our envelope writer instead of letting
+// commander call process.exit() or write plain-text to stderr. The main()
+// catch block maps exitCode === 0 (help/version) to a clean return, and
+// non-zero to an E_USAGE envelope.
 program.exitOverride();
 
-// Commander's default error sink writes a plain-text "error: …" line to
-// stderr BEFORE the exitOverride callback runs. That would leave two copies
-// of the same error visible: commander's plain text on stderr plus our JSON
-// envelope from `writeError`. Suppress commander's line — its `.message`
-// field is preserved on the thrown CommanderError and flows into our
-// envelope via `err.message` in the catch block, so no information is lost.
+// Suppress commander's built-in "error: …" stderr line — our envelope
+// already carries the message, so two copies would appear otherwise.
 program.configureOutput({ outputError: () => {} });
 
 program
@@ -102,10 +91,6 @@ Machine-readable catalog:
 `,
   );
 
-// Hook the preParse step: pull global flags out as early as possible so
-// writeSuccess/writeError in registration-time code (should not exist, but
-// just in case) behave correctly. Commander parses options lazily, so we
-// repeat this at action time inside runHandler.
 program.hook("preAction", (thisCommand) => {
   let root: Command = thisCommand;
   while (root.parent) root = root.parent;
@@ -116,7 +101,7 @@ program.hook("preAction", (thisCommand) => {
   });
 });
 
-// Register command modules. ORDER matters only for help text grouping.
+// Order determines help text grouping.
 authCmd.register(program);
 tokenCmd.register(program);
 userCmd.register(program);
@@ -125,24 +110,19 @@ channelCmd.register(program);
 messageCmd.register(program);
 fileCmd.register(program);
 roleCmd.register(program);
+dmCmd.register(program);
 eventsCmd.register(program);
 devCmd.register(program);
 statusCmd.register(program);
 schemaCmd.register(program);
 
-// Top-level dispatcher: commander throws for usage errors; our handlers
-// catch CliError internally and set process.exitCode. Anything that reaches
-// the outermost catch is a bug — map it to E_GENERIC for consistency.
 async function main(): Promise<void> {
   try {
     await program.parseAsync(process.argv);
   } catch (err) {
-    // Commander usage errors throw with .exitCode = 1 and write to stderr
-    // by default. Respect the user's --json flag by writing through the
-    // envelope renderer instead.
     const exitOverride = (err as { exitCode?: number }).exitCode;
     if (exitOverride === 0) {
-      // This is commander's `--help` / `--version` short circuit path.
+      // Commander's --help / --version short circuit.
       return;
     }
     if (err instanceof CliError) {
@@ -150,9 +130,6 @@ async function main(): Promise<void> {
       process.exitCode = err.exitCode;
       return;
     }
-    // Strip commander's "error: " prefix from the wrapped message so the
-    // envelope text reads cleanly ("required option '--x' not specified"
-    // rather than "error: required option '--x' not specified").
     const rawMessage = (err as Error).message || "Invalid usage";
     const wrapped = new CliError({
       code: "E_USAGE",

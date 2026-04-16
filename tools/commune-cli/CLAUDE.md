@@ -48,6 +48,7 @@ tools/commune-cli/
 │   │   ├── message.ts
 │   │   ├── file.ts
 │   │   ├── role.ts
+│   │   ├── dm.ts
 │   │   ├── events.ts
 │   │   ├── dev.ts
 │   │   ├── status.ts

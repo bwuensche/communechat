@@ -1,24 +1,9 @@
-// `commune-cli events tail` — stream real-time events as NDJSON.
-//
-// The gateway auto-subscribes the authenticated user to all their servers
-// on WS connect — there's no explicit "subscribe to channel X" message.
-// Filter flags (--channel-id, --type) are applied CLIENT-SIDE: the CLI
-// receives all events and drops non-matching ones before emitting.
-//
-// Output flows through `writeAsyncStream` in output.ts which handles
-// the NDJSON envelope wrapping and the final `done` envelope after the
-// async generator returns.
-
 import type { Command } from "commander";
 
 import { runHandler, withMeta } from "./_helpers";
 import { CliError } from "../lib/errors";
 import { WsClient } from "../lib/ws-client";
 import { writeAsyncStream } from "../lib/output";
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 interface EventsTailOptions {
   channelId?: string;
@@ -34,21 +19,8 @@ export interface TailOptions {
   timeoutMs?: number;
 }
 
-// ---------------------------------------------------------------------------
-// Pure helper (exported for unit tests)
-// ---------------------------------------------------------------------------
-
-/**
- * Filter predicate for incoming WS events. Returns true if the event
- * passes the configured filters.
- *
- * `--channel-id` matches events that carry a `channelId` field equal to
- * the given value. Events without `channelId` (presence, member join/leave,
- * server update, audit log, DM events) are dropped when this filter is active.
- *
- * `--type` matches the event's `type` discriminator against a set of
- * allowed types (e.g. "message:new,typing:update").
- */
+// Events without channelId (presence, member join/leave, server update, DM
+// events) are dropped when the channelId filter is active.
 export function matchesFilters(
   event: Record<string, unknown>,
   opts: TailOptions,
@@ -62,17 +34,6 @@ export function matchesFilters(
   return true;
 }
 
-/**
- * Create an async generator that yields filtered events from a WsClient.
- * Stops when:
- * - `signal` is aborted (SIGINT)
- * - `limit` events have been yielded
- * - `timeoutMs` wall-clock time has elapsed
- *
- * The generator returns cleanly in all three cases — the consumer
- * (`writeAsyncStream`) emits the final `done` envelope after the
- * `for await` loop exits.
- */
 export async function* tailEvents(
   wsClient: WsClient,
   opts: TailOptions,
@@ -80,21 +41,18 @@ export async function* tailEvents(
 ): AsyncGenerator<unknown> {
   let yielded = 0;
 
-  // Buffer events from the WS callback into a queue that the generator
-  // loop can pull from. This bridges the callback-style `onEvent` API
-  // with the pull-based async generator model.
   const queue: unknown[] = [];
   let resolve: (() => void) | null = null;
 
-  wsClient.onEvent((event) => {
+  const eventHandler = (event: unknown) => {
     queue.push(event);
     if (resolve) {
       resolve();
       resolve = null;
     }
-  });
+  };
+  wsClient.onEvent(eventHandler);
 
-  // Timeout: schedule a wake-up that causes the loop to exit.
   let timedOut = false;
   let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
   if (opts.timeoutMs && opts.timeoutMs > 0) {
@@ -107,7 +65,6 @@ export async function* tailEvents(
     }, opts.timeoutMs);
   }
 
-  // SIGINT abort: wake the loop so it can exit.
   const onAbort = () => {
     if (resolve) {
       resolve();
@@ -118,7 +75,6 @@ export async function* tailEvents(
 
   try {
     while (!signal.aborted && !timedOut) {
-      // Drain everything currently in the queue.
       while (queue.length > 0) {
         const event = queue.shift()!;
         if (!matchesFilters(event as Record<string, unknown>, opts)) continue;
@@ -129,7 +85,6 @@ export async function* tailEvents(
 
       if (signal.aborted || timedOut) return;
 
-      // Wait for the next event or wake-up signal.
       await new Promise<void>((r) => {
         resolve = r;
       });
@@ -137,13 +92,10 @@ export async function* tailEvents(
   } finally {
     signal.removeEventListener("abort", onAbort);
     if (timeoutHandle) clearTimeout(timeoutHandle);
+    wsClient.offEvent(eventHandler);
     wsClient.close();
   }
 }
-
-// ---------------------------------------------------------------------------
-// Commander wiring
-// ---------------------------------------------------------------------------
 
 export function register(program: Command): void {
   const events = program
@@ -212,20 +164,20 @@ export function register(program: Command): void {
         await wsClient.connect();
 
         const controller = new AbortController();
-        process.once("SIGINT", () => controller.abort());
+        const onSigint = () => controller.abort();
+        process.once("SIGINT", onSigint);
 
-        await writeAsyncStream(
-          tailEvents(
-            wsClient,
-            {
-              ...(opts.channelId ? { channelId: opts.channelId } : {}),
-              ...(types ? { types } : {}),
-              ...(limit !== undefined ? { limit } : {}),
-              ...(timeoutMs !== undefined ? { timeoutMs } : {}),
-            },
-            controller.signal,
-          ),
-        );
+        try {
+          await writeAsyncStream(
+            tailEvents(
+              wsClient,
+              { channelId: opts.channelId, types, limit, timeoutMs },
+              controller.signal,
+            ),
+          );
+        } finally {
+          process.removeListener("SIGINT", onSigint);
+        }
       }),
     );
 
