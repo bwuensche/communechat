@@ -14,54 +14,54 @@ const MAX_EMOJI_LENGTH = 64;
 // Message event schemas
 export const messageSendSchema = z.object({
   type: z.literal("message:send"),
-  channelId: z.string().uuid(),
+  channelId: z.uuid(),
   content: z.string().max(MAX_MESSAGE_LENGTH),
   nonce: z.string().min(1).max(64),
 });
 
 export const messageEditSchema = z.object({
   type: z.literal("message:edit"),
-  messageId: z.string().uuid(),
+  messageId: z.uuid(),
   content: z.string().min(1).max(MAX_MESSAGE_LENGTH),
 });
 
 export const messageDeleteSchema = z.object({
   type: z.literal("message:delete"),
-  messageId: z.string().uuid(),
+  messageId: z.uuid(),
 });
 
 // Typing event schemas
 export const typingSchema = z.object({
   type: z.enum(["typing:start", "typing:stop"]),
-  channelId: z.string().uuid(),
+  channelId: z.uuid(),
 });
 
 // Voice event schemas
 export const voiceJoinSchema = z.object({
   type: z.literal("voice:join"),
-  channelId: z.string().uuid(),
+  channelId: z.uuid(),
 });
 
 export const voiceLeaveSchema = z.object({
   type: z.literal("voice:leave"),
-  channelId: z.string().uuid(),
+  channelId: z.uuid(),
 });
 
 export const voiceMuteSchema = z.object({
   type: z.literal("voice:mute"),
-  channelId: z.string().uuid(),
+  channelId: z.uuid(),
   muted: z.boolean(),
 });
 
 export const voiceDeafenSchema = z.object({
   type: z.literal("voice:deafen"),
-  channelId: z.string().uuid(),
+  channelId: z.uuid(),
   deafened: z.boolean(),
 });
 
 export const voiceStateUpdateSchema = z.object({
   type: z.literal("voice:state_update"),
-  channelId: z.string().uuid(),
+  channelId: z.uuid(),
   state: z.object({
     muted: z.boolean().optional(),
     deafened: z.boolean().optional(),
@@ -72,12 +72,12 @@ export const voiceStateUpdateSchema = z.object({
 // Screen share event schemas
 export const screenShareStartSchema = z.object({
   type: z.literal("voice:screen_start"),
-  channelId: z.string().uuid(),
+  channelId: z.uuid(),
 });
 
 export const screenShareStopSchema = z.object({
   type: z.literal("voice:screen_stop"),
-  channelId: z.string().uuid(),
+  channelId: z.uuid(),
 });
 
 // Presence event schemas
@@ -89,31 +89,31 @@ export const presenceUpdateSchema = z.object({
 // Reaction event schemas
 export const reactionAddSchema = z.object({
   type: z.literal("reaction:add"),
-  messageId: z.string().uuid(),
+  messageId: z.uuid(),
   emoji: z.string().min(1).max(MAX_EMOJI_LENGTH),
 });
 
 export const reactionRemoveSchema = z.object({
   type: z.literal("reaction:remove"),
-  messageId: z.string().uuid(),
+  messageId: z.uuid(),
   emoji: z.string().min(1).max(MAX_EMOJI_LENGTH),
 });
 
 // Pin event schemas (F016)
 export const messagePinSchema = z.object({
   type: z.literal("message:pin"),
-  messageId: z.string().uuid(),
+  messageId: z.uuid(),
 });
 
 export const messageUnpinSchema = z.object({
   type: z.literal("message:unpin"),
-  messageId: z.string().uuid(),
+  messageId: z.uuid(),
 });
 
 // Thread event schemas
 export const threadCreateSchema = z.object({
   type: z.literal("thread:create"),
-  messageId: z.string().uuid(),
+  messageId: z.uuid(),
   content: z.string().max(MAX_MESSAGE_LENGTH),
   name: z.string().max(100).optional(),
   nonce: z.string().min(1).max(64),
@@ -121,7 +121,7 @@ export const threadCreateSchema = z.object({
 
 export const threadReplySchema = z.object({
   type: z.literal("thread:reply"),
-  threadId: z.string().uuid(),
+  threadId: z.uuid(),
   content: z.string().max(MAX_MESSAGE_LENGTH),
   nonce: z.string().min(1).max(64),
 });
@@ -129,36 +129,36 @@ export const threadReplySchema = z.object({
 // DM event schemas
 export const dmSendSchema = z.object({
   type: z.literal("dm:send"),
-  conversationId: z.string().uuid(),
+  conversationId: z.uuid(),
   content: z.string().max(MAX_MESSAGE_LENGTH),
   nonce: z.string().min(1).max(64),
 });
 
 export const dmEditSchema = z.object({
   type: z.literal("dm:edit"),
-  messageId: z.string().uuid(),
+  messageId: z.uuid(),
   content: z.string().min(1).max(MAX_MESSAGE_LENGTH),
 });
 
 export const dmDeleteSchema = z.object({
   type: z.literal("dm:delete"),
-  messageId: z.string().uuid(),
+  messageId: z.uuid(),
 });
 
 export const dmTypingSchema = z.object({
   type: z.literal("dm:typing"),
-  conversationId: z.string().uuid(),
+  conversationId: z.uuid(),
 });
 
 export const dmReactionAddSchema = z.object({
   type: z.literal("dm:reaction:add"),
-  messageId: z.string().uuid(),
+  messageId: z.uuid(),
   emoji: z.string().min(1).max(MAX_EMOJI_LENGTH),
 });
 
 export const dmReactionRemoveSchema = z.object({
   type: z.literal("dm:reaction:remove"),
-  messageId: z.string().uuid(),
+  messageId: z.uuid(),
   emoji: z.string().min(1).max(MAX_EMOJI_LENGTH),
 });
 
@@ -170,7 +170,7 @@ export const pingSchema = z.object({
 // Visual effects event schemas (F028)
 export const effectTriggerSchema = z.object({
   type: z.literal("effect:trigger"),
-  channelId: z.string().uuid(),
+  channelId: z.uuid(),
   effectType: z.enum([
     "fireworks",
     "hearts",
@@ -188,8 +188,8 @@ export const effectTriggerSchema = z.object({
 // Soundboard event schemas (F027 - broadcasting)
 export const soundPlaySchema = z.object({
   type: z.literal("sound:play"),
-  channelId: z.string().uuid(),
-  soundId: z.string().uuid(),
+  channelId: z.uuid(),
+  soundId: z.uuid(),
 });
 
 // F063: Artifact edit lock heartbeat (client → server, ~every 20s)
@@ -198,18 +198,18 @@ export const soundPlaySchema = z.object({
 // silently drops non-holder heartbeats (spec I-003).
 export const artifactHeartbeatSchema = z.object({
   type: z.literal("artifact:heartbeat"),
-  artifactId: z.string().uuid(),
+  artifactId: z.uuid(),
 });
 
 // Component interaction event schema (GenUI)
 export const componentInteractionSchema = z.object({
   type: z.literal("component:interaction"),
-  messageId: z.string().uuid(),
-  channelId: z.string().uuid(),
+  messageId: z.uuid(),
+  channelId: z.uuid(),
   action: z.string().min(1).max(100),
   kind: z.enum(["button", "select", "modal-submit"]),
   values: z.array(z.string().max(500)).max(25).optional(),
-  fields: z.record(z.string().max(4000)).optional(),
+  fields: z.record(z.string(), z.string().max(4000)).optional(),
 });
 
 // Union of all message types for validation
@@ -260,7 +260,7 @@ export function validateWSMessage(
 
   if (!result.success) {
     // Get first error message
-    const firstError = result.error.errors[0];
+    const firstError = result.error.issues[0];
     const path = firstError?.path.join(".") || "unknown";
     const message = firstError?.message || "Invalid message format";
     return {

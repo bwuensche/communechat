@@ -24,11 +24,13 @@ vi.mock("@commune/utils/redis", () => ({
 }));
 
 vi.mock("@aws-sdk/client-s3", () => ({
-  S3Client: vi.fn().mockImplementation(() => ({
-    send: mockS3Send,
-    destroy: mockS3Destroy,
-  })),
-  HeadBucketCommand: vi.fn(),
+  S3Client: vi.fn().mockImplementation(function () {
+    return {
+      send: mockS3Send,
+      destroy: mockS3Destroy,
+    };
+  }),
+  HeadBucketCommand: vi.fn().mockImplementation(function () {}),
 }));
 
 vi.mock("../graceful-shutdown", () => ({
@@ -51,8 +53,6 @@ vi.mock("../logger", () => ({
 
 import { healthRoutes } from "../health";
 
-type Json = any;
-
 describe("health check endpoints", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -66,7 +66,7 @@ describe("health check endpoints", () => {
     it("returns ok when not shutting down", async () => {
       const res = await healthRoutes.request("/health/live");
       expect(res.status).toBe(200);
-      const body: Json = await res.json();
+      const body = (await res.json()) as { status: string };
       expect(body.status).toBe("ok");
     });
 
@@ -74,7 +74,7 @@ describe("health check endpoints", () => {
       mockIsShuttingDown.mockReturnValue(true);
       const res = await healthRoutes.request("/health/live");
       expect(res.status).toBe(503);
-      const body: Json = await res.json();
+      const body = (await res.json()) as { status: string };
       expect(body.status).toBe("shutting_down");
     });
   });
@@ -83,7 +83,15 @@ describe("health check endpoints", () => {
     it("returns healthy when all dependencies are up", async () => {
       const res = await healthRoutes.request("/health/ready");
       expect(res.status).toBe(200);
-      const body: Json = await res.json();
+      const body = (await res.json()) as {
+        status: string;
+        checks: {
+          postgres: { status: string };
+          redis: { status: string };
+          s3: { status: string };
+        };
+        uptime: number;
+      };
       expect(body.status).toBe("healthy");
       expect(body.checks.postgres.status).toBe("up");
       expect(body.checks.redis.status).toBe("up");
@@ -95,7 +103,13 @@ describe("health check endpoints", () => {
       mockPing.mockRejectedValue(new Error("Connection refused"));
       const res = await healthRoutes.request("/health/ready");
       expect(res.status).toBe(503);
-      const body: Json = await res.json();
+      const body = (await res.json()) as {
+        status: string;
+        checks: {
+          postgres: { status: string };
+          redis: { status: string; error: string };
+        };
+      };
       expect(body.status).toBe("degraded");
       expect(body.checks.postgres.status).toBe("up");
       expect(body.checks.redis.status).toBe("down");
@@ -106,7 +120,10 @@ describe("health check endpoints", () => {
       mockDbExecute.mockRejectedValue(new Error("Connection refused"));
       const res = await healthRoutes.request("/health/ready");
       expect(res.status).toBe(503);
-      const body: Json = await res.json();
+      const body = (await res.json()) as {
+        status: string;
+        checks: { postgres: { status: string } };
+      };
       expect(body.status).toBe("degraded");
       expect(body.checks.postgres.status).toBe("down");
     });
@@ -122,7 +139,7 @@ describe("health check endpoints", () => {
     it("returns ok when postgres and redis are up", async () => {
       const res = await healthRoutes.request("/health");
       expect(res.status).toBe(200);
-      const body: Json = await res.json();
+      const body = (await res.json()) as { status: string };
       expect(body.status).toBe("ok");
     });
 
@@ -130,7 +147,7 @@ describe("health check endpoints", () => {
       mockDbExecute.mockRejectedValue(new Error("Connection refused"));
       const res = await healthRoutes.request("/health");
       expect(res.status).toBe(503);
-      const body: Json = await res.json();
+      const body = (await res.json()) as { status: string };
       expect(body.status).toBe("degraded");
     });
 

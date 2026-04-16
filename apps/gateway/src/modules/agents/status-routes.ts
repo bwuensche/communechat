@@ -34,7 +34,7 @@ const agentStatusRoutes = new Hono()
       z.object({
         activity: z.string().max(200).optional(),
         activityDetail: z.string().max(500).optional(),
-        channelId: z.string().uuid().optional(),
+        channelId: z.uuid().optional(),
         subagents: z
           .array(
             z.object({
@@ -107,7 +107,7 @@ const agentStatusRoutes = new Hono()
     zValidator(
       "query",
       z.object({
-        serverId: z.string().uuid(),
+        serverId: z.uuid(),
         limit: z.coerce.number().min(1).max(100).default(50).optional(),
         before: z.string().optional(),
       }),

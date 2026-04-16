@@ -91,7 +91,7 @@ const userListSchema = z.object({
 });
 
 const createUserSchema = z.object({
-  email: z.string().email(),
+  email: z.email(),
   username: z.string().min(3).max(32),
   password: z.string().min(8),
   grantGlobalAdmin: z.boolean().optional().default(false),
@@ -107,14 +107,14 @@ const forceResetSchema = z.object({
 });
 
 const updateUserSchema = z.object({
-  email: z.string().email().optional(),
+  email: z.email().optional(),
   username: z.string().min(3).max(32).optional(),
   displayName: z.string().min(1).max(64).optional(),
   password: z.string().min(8).optional(),
 });
 
 const userIdParamSchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
 });
 
 const serverListSchema = z.object({

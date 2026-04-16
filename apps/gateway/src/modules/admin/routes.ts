@@ -67,11 +67,11 @@ const AUDIT_TARGET_TYPES: [string, ...string[]] = [
 
 const getAuditLogsQuerySchema = z.object({
   limit: z.coerce.number().min(1).max(100).optional(),
-  before: z.string().uuid().optional(),
+  before: z.uuid().optional(),
   actionType: z.enum(AUDIT_ACTION_TYPES).optional(),
-  actorId: z.string().uuid().optional(),
+  actorId: z.uuid().optional(),
   targetType: z.enum(AUDIT_TARGET_TYPES).optional(),
-  targetId: z.string().uuid().optional(),
+  targetId: z.uuid().optional(),
 });
 
 const auditRoutes = new Hono()

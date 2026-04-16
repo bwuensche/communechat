@@ -147,7 +147,7 @@ import * as threadService from "./service";
 
 const THREAD_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 const THREAD_URL = `/api/v1/threads/${THREAD_ID}/messages`;
-const FILE_ID = "dddddddd-dddd-dddd-dddd-dddddddddddd";
+const FILE_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 
 const MOCK_REPLY_VALUE = {
   message: {

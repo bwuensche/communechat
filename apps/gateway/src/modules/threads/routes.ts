@@ -23,13 +23,13 @@ const createThreadSchema = z.object({
     .string()
     .max(100, "Thread name must be at most 100 characters")
     .optional(),
-  fileIds: z.array(z.string().uuid()).max(10).optional(),
+  fileIds: z.array(z.uuid()).max(10).optional(),
 });
 
 const threadReplySchema = z
   .object({
     content: z.string().max(2000, "Message must be at most 2000 characters"),
-    fileIds: z.array(z.string().uuid()).max(10).optional(),
+    fileIds: z.array(z.uuid()).max(10).optional(),
     nonce: z.string().max(64).optional(),
   })
   .refine(
@@ -41,8 +41,8 @@ const threadReplySchema = z
 
 const getThreadRepliesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
-  before: z.string().uuid().optional(),
-  after: z.string().uuid().optional(),
+  before: z.uuid().optional(),
+  after: z.uuid().optional(),
 });
 
 const getChannelThreadsQuerySchema = z.object({
@@ -217,7 +217,7 @@ const threadRoutes = new Hono()
     "/threads/summaries",
     zValidator(
       "json",
-      z.object({ messageIds: z.array(z.string().uuid()).min(1).max(100) }),
+      z.object({ messageIds: z.array(z.uuid()).min(1).max(100) }),
     ),
     async (c) => {
       const userId = c.get("userId");

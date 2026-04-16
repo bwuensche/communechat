@@ -28,13 +28,13 @@ import { rateLimit } from "@commune/gateway-shared";
 // ============================================================================
 
 const createArtifactSchema = z.object({
-  serverId: z.string().uuid(),
-  channelId: z.string().uuid().optional(),
+  serverId: z.uuid(),
+  channelId: z.uuid().optional(),
   type: z.enum(["html", "markdown", "json", "image", "text"]),
   title: z.string().min(1).max(255),
   summary: z.string().max(500).optional(),
   content: z.string().min(1),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 // F063: Save body — includes optional `saveNonce` for retry idempotency (I-004),
@@ -49,14 +49,14 @@ const updateArtifactSchema = z.object({
     .max(5 * 1024 * 1024)
     .optional(),
   metadata: z
-    .record(z.unknown())
+    .record(z.string(), z.unknown())
     .optional()
     .refine(
       (v) => v === undefined || JSON.stringify(v).length <= 10_000,
       "metadata too large",
     ),
   pinned: z.boolean().optional(),
-  saveNonce: z.string().uuid().optional(),
+  saveNonce: z.uuid().optional(),
   /**
    * F063 hardening: ISO timestamp of the artifact's `updatedAt` as seen by
    * the client when it loaded for edit. When present, the save path enforces
@@ -68,9 +68,9 @@ const updateArtifactSchema = z.object({
 });
 
 const listArtifactsSchema = z.object({
-  serverId: z.string().uuid(),
-  authorId: z.string().uuid().optional(),
-  channelId: z.string().uuid().optional(),
+  serverId: z.uuid(),
+  authorId: z.uuid().optional(),
+  channelId: z.uuid().optional(),
   type: z.enum(["html", "markdown", "json", "image", "text"]).optional(),
   search: z.string().max(200).optional(),
   limit: z.coerce.number().min(1).max(100).default(20).optional(),

@@ -40,8 +40,19 @@ export const DEFAULT_ADMIN_URL = "http://localhost:3005";
  * below but validates at runtime so corrupt files fail loudly.
  */
 const profileEntrySchema = z.object({
-  apiUrl: z.string().url(),
-  adminUrl: z.string().url().optional(),
+  apiUrl: z
+    .url()
+    .refine(
+      (url) => url.startsWith("https://") || url.startsWith("http://"),
+      "API URL must use http or https",
+    ),
+  adminUrl: z
+    .url()
+    .refine(
+      (url) => url.startsWith("https://") || url.startsWith("http://"),
+      "Admin URL must use http or https",
+    )
+    .optional(),
   token: z.string().optional(),
   userId: z.string().optional(),
   email: z.string().optional(),
@@ -52,7 +63,7 @@ const profileEntrySchema = z.object({
 const profileFileSchema = z.object({
   version: z.literal(1),
   current: z.string(),
-  profiles: z.record(profileEntrySchema),
+  profiles: z.record(z.string(), profileEntrySchema),
 });
 
 export type ProfileEntry = z.infer<typeof profileEntrySchema>;

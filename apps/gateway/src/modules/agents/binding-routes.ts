@@ -11,9 +11,9 @@ import {
 import { serviceError } from "../../platform/route-helpers";
 
 const createBindingSchema = z.object({
-  agentId: z.string().uuid(),
+  agentId: z.uuid(),
   targetType: z.enum(["channel", "thread", "dm"]),
-  targetId: z.string().uuid(),
+  targetId: z.uuid(),
   priority: z.number().int().min(0).max(100).optional(),
   enabled: z.boolean().optional(),
   requireMentionOverride: z.boolean().nullable().optional(),
@@ -26,9 +26,9 @@ const updateBindingSchema = z.object({
 });
 
 const listBindingsQuery = z.object({
-  agentId: z.string().uuid().optional(),
+  agentId: z.uuid().optional(),
   targetType: z.enum(["channel", "thread", "dm"]).optional(),
-  targetId: z.string().uuid().optional(),
+  targetId: z.uuid().optional(),
 });
 
 export const agentBindingRoutes = new Hono()

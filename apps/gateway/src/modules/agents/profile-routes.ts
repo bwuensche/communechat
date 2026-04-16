@@ -24,7 +24,7 @@ const createAgentSchema = z.object({
   displayName: z.string().max(64).optional(),
   description: z.string().max(500).optional(),
   capabilities: z.array(z.string().max(100)).max(20).optional(),
-  ownerId: z.string().uuid(),
+  ownerId: z.uuid(),
 });
 
 const updateAgentSchema = z.object({
@@ -39,7 +39,7 @@ const updateSettingsSchema = z.object({
 });
 
 const transferOwnershipSchema = z.object({
-  newOwnerId: z.string().uuid(),
+  newOwnerId: z.uuid(),
 });
 
 export const agentProfileRoutes = new Hono()

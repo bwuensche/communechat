@@ -6,7 +6,7 @@ import { z } from "zod";
 // NOTE: Password fields expect SHA-256 hash (64 hex chars) due to client-side hashing.
 // See ADR-006 for security architecture details.
 export const registerSchema = z.object({
-  email: z.string().email("Invalid email format"),
+  email: z.email("Invalid email format"),
   username: z
     .string()
     .min(3, "Username must be at least 3 characters")
@@ -22,7 +22,7 @@ export const registerSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  email: z.string().email("Invalid email format"),
+  email: z.email("Invalid email format"),
   password: z
     .string()
     .length(64, "Invalid password format")
@@ -38,7 +38,7 @@ export const verifyEmailSchema = z.object({
 });
 
 export const resendVerificationSchema = z.object({
-  email: z.string().email("Invalid email format"),
+  email: z.email("Invalid email format"),
 });
 
 // Server schemas
@@ -110,7 +110,7 @@ export const createChannelSchema = z.object({
     )
     .transform((val) => val.toLowerCase().replace(/\s+/g, "-")),
   type: z.enum(["text", "voice"]),
-  categoryId: z.string().uuid().optional().nullable(),
+  categoryId: z.uuid().optional().nullable(),
   topic: z
     .string()
     .max(1024, "Topic must be at most 1024 characters")
@@ -134,16 +134,16 @@ export const updateChannelSchema = z.object({
     .max(1024, "Topic must be at most 1024 characters")
     .nullable()
     .optional(),
-  categoryId: z.string().uuid().nullable().optional(),
+  categoryId: z.uuid().nullable().optional(),
   position: z.number().int().min(0).optional(),
 });
 
 export const reorderChannelsSchema = z.object({
   channels: z.array(
     z.object({
-      id: z.string().uuid(),
+      id: z.uuid(),
       position: z.number().int().min(0),
-      categoryId: z.string().uuid().nullable().optional(),
+      categoryId: z.uuid().nullable().optional(),
     }),
   ),
 });
@@ -153,13 +153,13 @@ export const createMessageSchema = z
   .object({
     content: z.string().max(2000, "Message must be at most 2000 characters"),
     fileIds: z
-      .array(z.string().uuid())
+      .array(z.uuid())
       .max(10, "Maximum 10 files per message")
       .optional(),
     nonce: z.string().max(64).optional(),
     components: z.unknown().optional(),
     artifactIds: z
-      .array(z.string().uuid())
+      .array(z.uuid())
       .max(10, "Maximum 10 artifact references per message")
       .optional(),
   })
@@ -186,10 +186,10 @@ export const updateMessageSchema = z.object({
 
 export const getMessagesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
-  before: z.string().uuid().optional(),
-  after: z.string().uuid().optional(),
-  authorId: z.string().uuid().optional(),
-  around: z.string().uuid().optional(),
+  before: z.uuid().optional(),
+  after: z.uuid().optional(),
+  authorId: z.uuid().optional(),
+  around: z.uuid().optional(),
 });
 
 // Role schemas (F005)
@@ -243,7 +243,7 @@ export const reorderRolesSchema = z.object({
   roles: z
     .array(
       z.object({
-        id: z.string().uuid(),
+        id: z.uuid(),
         position: z.number().int().min(0),
       }),
     )
@@ -251,9 +251,7 @@ export const reorderRolesSchema = z.object({
 });
 
 export const updateMemberRolesSchema = z.object({
-  roleIds: z
-    .array(z.string().uuid())
-    .max(50, "Cannot assign more than 50 roles"),
+  roleIds: z.array(z.uuid()).max(50, "Cannot assign more than 50 roles"),
 });
 
 export const updateMemberNicknameSchema = z.object({
@@ -265,7 +263,7 @@ export const updateMemberNicknameSchema = z.object({
 
 export const getMembersQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
-  after: z.string().uuid().optional(),
+  after: z.uuid().optional(),
 });
 
 // Member search schema (F036)
@@ -297,14 +295,14 @@ export const updatePresenceSchema = z.object({
 
 export const batchPresenceSchema = z.object({
   userIds: z
-    .array(z.string().uuid("Invalid user ID format"))
+    .array(z.uuid("Invalid user ID format"))
     .min(1, "At least one user ID is required")
     .max(100, "Maximum 100 users per batch"),
 });
 
 // Shared param schemas
 export const serverIdParamSchema = z.object({
-  serverId: z.string().uuid("Invalid server ID"),
+  serverId: z.uuid("Invalid server ID"),
 });
 
 export type ServerIdParamInput = z.infer<typeof serverIdParamSchema>;
@@ -316,8 +314,8 @@ export const searchMessagesQuerySchema = z.object({
     .min(2, "Search query must be at least 2 characters")
     .max(1000, "Search query must be at most 1000 characters"),
   mode: z.enum(["keyword", "semantic", "hybrid"]).optional().default("hybrid"),
-  channelId: z.string().uuid().optional(),
-  authorId: z.string().uuid().optional(),
+  channelId: z.uuid().optional(),
+  authorId: z.uuid().optional(),
   before: z
     .string()
     .refine(
@@ -386,7 +384,7 @@ export type SearchMessagesQueryInput = z.infer<
 // DM schemas (F013)
 export const createDMConversationSchema = z.object({
   participantIds: z
-    .array(z.string().uuid())
+    .array(z.uuid())
     .min(1, "At least one participant is required")
     .max(
       9,
@@ -401,7 +399,7 @@ export const createDMConversationSchema = z.object({
 });
 
 export const findOrCreateDMSchema = z.object({
-  targetUserId: z.string().uuid("Invalid user ID"),
+  targetUserId: z.uuid("Invalid user ID"),
 });
 
 export const createDMMessageSchema = z
@@ -409,7 +407,7 @@ export const createDMMessageSchema = z
     content: z.string().max(2000, "Message must be at most 2000 characters"),
     nonce: z.string().optional(),
     fileIds: z
-      .array(z.string().uuid())
+      .array(z.uuid())
       .max(10, "Maximum 10 files per message")
       .optional(),
   })
@@ -432,13 +430,13 @@ export const updateDMMessageSchema = z.object({
 
 export const getDMMessagesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
-  before: z.string().uuid().optional(),
-  after: z.string().uuid().optional(),
+  before: z.uuid().optional(),
+  after: z.uuid().optional(),
 });
 
 export const getDMConversationsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
-  before: z.string().uuid().optional(),
+  before: z.uuid().optional(),
 });
 
 export const updateDMGroupNameSchema = z.object({
@@ -450,7 +448,7 @@ export const updateDMGroupNameSchema = z.object({
 });
 
 export const addDMParticipantSchema = z.object({
-  userId: z.string().uuid("Invalid user ID"),
+  userId: z.uuid("Invalid user ID"),
 });
 
 export const userSearchQuerySchema = z.object({
@@ -496,12 +494,12 @@ export const listPluginsQuerySchema = z.object({
 });
 
 export const installPluginSchema = z.object({
-  config: z.record(z.unknown()).optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const updateInstalledPluginSchema = z.object({
   enabled: z.boolean().optional(),
-  config: z.record(z.unknown()).optional(),
+  config: z.record(z.string(), z.unknown()).optional(),
 });
 
 // Plugin type exports
@@ -580,7 +578,7 @@ export const agentSearchQuerySchema = z.object({
   channelIds: z
     .string()
     .transform((val) => val.split(",").filter(Boolean))
-    .pipe(z.array(z.string().uuid("Invalid channel ID")).max(25))
+    .pipe(z.array(z.uuid("Invalid channel ID")).max(25))
     .optional(),
   channelNames: z
     .string()
@@ -612,7 +610,7 @@ export const agentSearchQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().min(0).default(0),
   includeFacets: z.coerce.boolean().optional(),
-  inThread: z.string().uuid("Invalid thread ID").optional(),
+  inThread: z.uuid("Invalid thread ID").optional(),
 });
 
 export const agentMemoryListQuerySchema = z.object({
@@ -656,7 +654,7 @@ export const agentThreadListQuerySchema = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
   status: z.enum(["active", "archived", "all"]).default("active"),
-  channelId: z.string().uuid().optional(),
+  channelId: z.uuid().optional(),
 });
 
 const agentThreadContextIncludeValues = [
@@ -682,13 +680,13 @@ export const agentThreadActivityQuerySchema = z.object({
   since: z
     .string()
     .datetime({ message: "since must be a valid ISO 8601 datetime" }),
-  channelId: z.string().uuid().optional(),
+  channelId: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
 export const batchMessagesBodySchema = z.object({
   messageIds: z
-    .array(z.string().uuid("Invalid message ID"))
+    .array(z.uuid("Invalid message ID"))
     .min(1, "At least one message ID is required")
     .max(50, "Maximum 50 messages per batch"),
 });

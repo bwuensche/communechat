@@ -17,7 +17,7 @@ import { getFileContent } from "../../platform/s3";
 
 // Schema for upload request params
 const uploadParamsSchema = z.object({
-  channelId: z.string().uuid(),
+  channelId: z.uuid(),
 });
 
 /**

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { Context, Next } from "hono";
 import { authMiddleware } from "./auth-middleware";
 import * as jwtLib from "./jwt";
@@ -12,9 +12,9 @@ vi.mock("../modules/tokens/service");
 describe("authMiddleware", () => {
   let mockContext: Partial<Context>;
   let mockNext: Next;
-  let jsonMock: ReturnType<typeof vi.fn>;
-  let headerMock: ReturnType<typeof vi.fn>;
-  let setMock: ReturnType<typeof vi.fn>;
+  let jsonMock: Mock<() => Response>;
+  let headerMock: Mock<(name: string) => string | undefined>;
+  let setMock: Mock<(key: string, value: unknown) => void>;
 
   type JwtVerifyResult = Awaited<ReturnType<typeof jwtLib.verifyToken>>;
   type ApiVerifyResult = Awaited<
@@ -37,8 +37,8 @@ describe("authMiddleware", () => {
         header: headerMock,
       } as unknown as Context["req"],
       json: jsonMock as unknown as Context["json"],
-      set: setMock,
-      get: vi.fn(),
+      set: setMock as unknown as Context["set"],
+      get: vi.fn() as unknown as Context["get"],
     };
 
     mockNext = vi.fn().mockResolvedValue(undefined);

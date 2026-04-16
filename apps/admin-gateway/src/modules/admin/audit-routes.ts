@@ -55,11 +55,11 @@ const AUDIT_TARGET_TYPES: [string, ...string[]] = [
 /** Query params schema for listing audit logs */
 const getAuditLogsQuerySchema = z.object({
   limit: z.coerce.number().min(1).max(100).optional(),
-  before: z.string().uuid().optional(),
+  before: z.uuid().optional(),
   actionType: z.enum(AUDIT_ACTION_TYPES).optional(),
-  actorId: z.string().uuid().optional(),
+  actorId: z.uuid().optional(),
   targetType: z.enum(AUDIT_TARGET_TYPES).optional(),
-  targetId: z.string().uuid().optional(),
+  targetId: z.uuid().optional(),
 });
 
 // All audit routes require global admin auth
@@ -71,7 +71,7 @@ const auditRoutes = new Hono()
    */
   .get(
     "/servers/:serverId/logs",
-    zValidator("param", z.object({ serverId: z.string().uuid() })),
+    zValidator("param", z.object({ serverId: z.uuid() })),
     zValidator("query", getAuditLogsQuerySchema),
     async (c) => {
       const userId = c.get("userId");
@@ -113,32 +113,28 @@ const auditRoutes = new Hono()
   /**
    * Get a single audit log entry by ID. Admin-only.
    */
-  .get(
-    "/:id",
-    zValidator("param", z.object({ id: z.string().uuid() })),
-    async (c) => {
-      const userId = c.get("userId");
-      const { id: entryId } = c.req.valid("param");
+  .get("/:id", zValidator("param", z.object({ id: z.uuid() })), async (c) => {
+    const userId = c.get("userId");
+    const { id: entryId } = c.req.valid("param");
 
-      const limited = await rateLimit(`admin:audit:${userId}`, 60, 60);
-      if (limited) {
-        return c.json(
-          { code: "RATE_LIMITED", message: "Too many requests" },
-          429,
-        );
-      }
+    const limited = await rateLimit(`admin:audit:${userId}`, 60, 60);
+    if (limited) {
+      return c.json(
+        { code: "RATE_LIMITED", message: "Too many requests" },
+        429,
+      );
+    }
 
-      const result = await getAuditLogEntry(entryId, userId);
+    const result = await getAuditLogEntry(entryId, userId);
 
-      if (!result.ok) return serviceError(c, result.error);
+    if (!result.ok) return serviceError(c, result.error);
 
-      return c.json({
-        entry: {
-          ...result.value,
-          createdAt: result.value.createdAt.toISOString(),
-        },
-      });
-    },
-  );
+    return c.json({
+      entry: {
+        ...result.value,
+        createdAt: result.value.createdAt.toISOString(),
+      },
+    });
+  });
 
 export { auditRoutes };

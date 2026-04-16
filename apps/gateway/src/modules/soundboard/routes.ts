@@ -23,11 +23,11 @@ import { getFileContent } from "../../platform/s3";
 
 // Schema validators
 const serverParamsSchema = z.object({
-  serverId: z.string().uuid(),
+  serverId: z.uuid(),
 });
 
 const soundParamsSchema = z.object({
-  soundId: z.string().uuid(),
+  soundId: z.uuid(),
 });
 
 const updateBodySchema = z.object({

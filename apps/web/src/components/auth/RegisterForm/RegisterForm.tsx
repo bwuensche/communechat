@@ -38,7 +38,7 @@ export function RegisterForm() {
       if (err instanceof z.ZodError) {
         setFieldErrors((prev) => ({
           ...prev,
-          [field]: err.errors[0]?.message || "Invalid value",
+          [field]: err.issues[0]?.message || "Invalid value",
         }));
       } else if (err instanceof Error) {
         setFieldErrors((prev) => ({
@@ -63,7 +63,7 @@ export function RegisterForm() {
         registerSchema.pick({ email: true } as any).parse({ email });
       } catch (err: unknown) {
         if (err instanceof z.ZodError) {
-          errors.email = err.errors[0]?.message || "Invalid email";
+          errors.email = err.issues[0]?.message || "Invalid email";
         }
       }
 
@@ -71,7 +71,7 @@ export function RegisterForm() {
         registerSchema.pick({ username: true } as any).parse({ username });
       } catch (err: unknown) {
         if (err instanceof z.ZodError) {
-          errors.username = err.errors[0]?.message || "Invalid username";
+          errors.username = err.issues[0]?.message || "Invalid username";
         }
       }
 

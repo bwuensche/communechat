@@ -46,7 +46,7 @@ export function LoginForm() {
       if (err instanceof z.ZodError) {
         setFieldErrors((prev) => ({
           ...prev,
-          [field]: err.errors[0]?.message || "Invalid value",
+          [field]: err.issues[0]?.message || "Invalid value",
         }));
       } else if (err instanceof Error) {
         setFieldErrors((prev) => ({
@@ -70,7 +70,7 @@ export function LoginForm() {
         loginSchema.pick({ email: true } as any).parse({ email });
       } catch (err: unknown) {
         if (err instanceof z.ZodError) {
-          errors.email = err.errors[0]?.message || "Invalid email";
+          errors.email = err.issues[0]?.message || "Invalid email";
         }
       }
 

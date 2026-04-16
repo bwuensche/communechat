@@ -92,8 +92,8 @@ const adminListQuerySchema = z.object({
     ])
     .optional(),
   severity: z.enum(["critical", "high", "medium", "low"]).optional(),
-  assigneeId: z.string().uuid().optional(),
-  reporterId: z.string().uuid().optional(),
+  assigneeId: z.uuid().optional(),
+  reporterId: z.uuid().optional(),
   search: z.string().optional(),
   limit: z.coerce.number().max(100).default(20),
   offset: z.coerce.number().default(0),
@@ -112,7 +112,7 @@ const updateReportSchema = z.object({
       "wont_fix",
     ])
     .optional(),
-  assigneeId: z.string().uuid().nullable().optional(),
+  assigneeId: z.uuid().nullable().optional(),
   adminNotes: z.string().max(5000).optional(),
   resolution: z.string().max(2000).optional(),
 });

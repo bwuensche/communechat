@@ -18,7 +18,7 @@
 // comparison, heartbeat side effect) so the assertions run without a DOM.
 // The full integration is validated by the existing Chrome DevTools E2E.
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 
 describe("F063 regression — dirty baseline reset", () => {
   // Narrow re-implementation of the hook's baseline-comparison logic.
@@ -102,8 +102,8 @@ describe("F063 regression — heartbeat refreshes local expiresAt", () => {
     if (sent) refreshEditLockTTL(artifactId);
   }
 
-  let send: ReturnType<typeof vi.fn>;
-  let refreshEditLockTTL: ReturnType<typeof vi.fn>;
+  let send: Mock<(ev: unknown) => boolean>;
+  let refreshEditLockTTL: Mock<(artifactId: string) => void>;
 
   beforeEach(() => {
     send = vi.fn(() => true);

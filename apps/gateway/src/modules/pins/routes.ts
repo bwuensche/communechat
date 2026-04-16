@@ -17,11 +17,11 @@ import type {
 
 // Validation schemas
 const pinMessageSchema = z.object({
-  messageId: z.string().uuid(),
+  messageId: z.uuid(),
 });
 
 const unpinMessageSchema = z.object({
-  messageId: z.string().uuid(),
+  messageId: z.uuid(),
 });
 
 const pinRoutes = new Hono()
