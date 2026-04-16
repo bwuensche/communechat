@@ -70,6 +70,21 @@ export default tseslint.config(
       "no-console": "error",
     },
   },
+  // Test files: allow `any` for mock casts (e.g., `(db.query.foo as any).mockResolvedValue(...)`)
+  // Vitest mocks require escaping through `any` because vi.fn() returns
+  // `Mock<...>` which is not assignable to the mocked module's type.
+  // Production code is fully typed — this override only applies to test files.
+  {
+    files: [
+      "**/__tests__/**/*.ts",
+      "**/__integration__/**/*.ts",
+      "**/*.test.ts",
+      "**/*.test.tsx",
+    ],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
   // Security plugin rules
   {
     plugins: { security },

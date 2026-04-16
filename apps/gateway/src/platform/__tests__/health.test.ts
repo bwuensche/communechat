@@ -51,7 +51,6 @@ vi.mock("../logger", () => ({
 
 import { healthRoutes } from "../health";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
 
 describe("health check endpoints", () => {
