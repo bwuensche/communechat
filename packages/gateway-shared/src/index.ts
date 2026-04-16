@@ -3,6 +3,9 @@
 // Result types
 export { type ServiceError, type Result, ok, err } from "./result";
 
+// Crypto utilities
+export { sha256Hex } from "./crypto";
+
 // JWT utilities
 export {
   type TokenPayload,

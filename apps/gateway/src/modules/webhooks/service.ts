@@ -3,7 +3,7 @@
 
 import { db, webhooks, actors, members, channels } from "@commune/db";
 import { eq, and, isNull } from "drizzle-orm";
-import { randomBytes, createHash } from "crypto";
+import { randomBytes } from "crypto";
 import { nanoid } from "nanoid";
 import { Permissions } from "@commune/types";
 import type {
@@ -15,7 +15,7 @@ import type {
   WebhookRegenerateResponse,
   WebhookType,
 } from "@commune/types";
-import { type Result, ok, err } from "../../platform/result";
+import { type Result, ok, err, sha256Hex } from "@commune/gateway-shared";
 import { checkPermission } from "../../platform/permissions";
 import { createAuditLog } from "../admin/audit-service";
 import { createMessage } from "../messages/service";
@@ -42,7 +42,7 @@ function generateWebhookToken(): {
 } {
   const rawBytes = randomBytes(48);
   const rawToken = `${TOKEN_PREFIX}${Buffer.from(rawBytes).toString("base64url")}`;
-  const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+  const tokenHash = sha256Hex(rawToken);
   const tokenPrefix = rawToken.slice(0, 12);
   return { rawToken, tokenHash, tokenPrefix };
 }

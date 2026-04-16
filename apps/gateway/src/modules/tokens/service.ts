@@ -3,13 +3,13 @@
 
 import { db, apiTokens } from "@commune/db";
 import { eq, and, isNull } from "drizzle-orm";
-import { randomBytes, createHash, timingSafeEqual } from "crypto";
+import { randomBytes, timingSafeEqual } from "crypto";
 import type {
   ApiToken,
   ApiTokenCreateResponse,
   ApiTokenScope,
 } from "@commune/types";
-import { type Result, ok, err } from "../../platform/result";
+import { type Result, ok, err, sha256Hex } from "@commune/gateway-shared";
 import { getLogger } from "@commune/utils/logger";
 
 const log = getLogger(["commune", "gateway", "tokens"]);
@@ -31,10 +31,6 @@ const VALID_SCOPES: ApiTokenScope[] = [
   "audit:read",
 ];
 const MAX_EXPIRY_DAYS = 365;
-
-function hashToken(rawToken: string): string {
-  return createHash("sha256").update(rawToken).digest("hex");
-}
 
 export async function generateToken(
   userId: string,
@@ -74,7 +70,7 @@ export async function generateToken(
   const body = randomBytes(48).toString("base64url");
   const fullToken = `${TOKEN_PREFIX}${body}`;
   const prefix = body.slice(0, 8);
-  const hash = hashToken(fullToken);
+  const hash = sha256Hex(fullToken);
 
   // Insert into DB
   const rows = await db
@@ -119,7 +115,7 @@ export async function verifyToken(
 
   const body = rawToken.slice(TOKEN_PREFIX.length);
   const prefix = body.slice(0, 8);
-  const hash = hashToken(rawToken);
+  const hash = sha256Hex(rawToken);
 
   // Query candidates by prefix (non-revoked)
   const candidates = await db

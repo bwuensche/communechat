@@ -1,6 +1,5 @@
 // Shared Redis helpers for sessions and rate limiting
 
-import { createHash } from "crypto";
 import { getRedis } from "@commune/utils/redis";
 import type { MetricsCounter } from "./metrics";
 
@@ -14,13 +13,7 @@ export const redis = getRedis();
 const SESSION_TTL = 60 * 60 * 24 * 7; // 7 days in seconds
 export const ABSOLUTE_SESSION_TTL = 30 * 24 * 60 * 60; // 30 days in seconds
 
-/**
- * Hash a refresh token with SHA-256 before using it as a Redis key.
- * Prevents leaked Redis data from being directly usable as a session token.
- */
-function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
+import { sha256Hex } from "./crypto";
 
 export interface SessionData {
   userId: string;
@@ -35,7 +28,7 @@ export async function storeSession(
   data: SessionData,
 ): Promise<void> {
   const redis = getRedis();
-  const hashed = hashToken(refreshToken);
+  const hashed = sha256Hex(refreshToken);
   const key = `session:${hashed}`;
   const userSetKey = `user-sessions:${data.userId}`;
 
@@ -50,7 +43,7 @@ export async function getSession(
   refreshToken: string,
 ): Promise<SessionData | null> {
   const redis = getRedis();
-  const key = `session:${hashToken(refreshToken)}`;
+  const key = `session:${sha256Hex(refreshToken)}`;
   const data = await redis.get(key);
   return data ? JSON.parse(data) : null;
 }
@@ -60,7 +53,7 @@ export async function deleteSession(
   userId?: string,
 ): Promise<void> {
   const redis = getRedis();
-  const hashed = hashToken(refreshToken);
+  const hashed = sha256Hex(refreshToken);
   const key = `session:${hashed}`;
 
   // If userId not provided, read the session to get it
@@ -92,7 +85,7 @@ export async function invalidateAllUserSessions(
 ): Promise<void> {
   const redis = getRedis();
   const userSetKey = `user-sessions:${userId}`;
-  const hashedExcept = exceptToken ? hashToken(exceptToken) : undefined;
+  const hashedExcept = exceptToken ? sha256Hex(exceptToken) : undefined;
 
   // Get all hashed refresh tokens for this user
   const hashedTokens = await redis.smembers(userSetKey);

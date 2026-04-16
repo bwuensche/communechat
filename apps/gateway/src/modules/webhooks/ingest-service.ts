@@ -3,9 +3,9 @@
 
 import { db, webhooks, webhookDeliveries } from "@commune/db";
 import { eq, and, isNull, lt, desc } from "drizzle-orm";
-import { createHash, timingSafeEqual } from "crypto";
+import { timingSafeEqual } from "crypto";
 import type { WebhookDelivery, WebhookFormatterResult } from "@commune/types";
-import { type Result, ok, err } from "../../platform/result";
+import { type Result, ok, err, sha256Hex } from "@commune/gateway-shared";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
 import { getFormatter } from "./formatters/index";
 import { createMessage } from "../messages/service";
@@ -24,10 +24,6 @@ export type IngestErrorCode =
 export type IngestResult<T> = Result<T, IngestErrorCode>;
 
 const webhookLog = log.getChild("webhooks");
-
-function hashToken(rawToken: string): string {
-  return createHash("sha256").update(rawToken).digest("hex");
-}
 
 /**
  * Handle an incoming webhook ingest request
@@ -62,7 +58,7 @@ export async function handleIngest(
     }
 
     // 2. Verify token via timing-safe comparison
-    const providedHash = hashToken(rawToken);
+    const providedHash = sha256Hex(rawToken);
     const storedHashBuf = Buffer.from(webhook.tokenHash, "hex");
     const providedHashBuf = Buffer.from(providedHash, "hex");
 
