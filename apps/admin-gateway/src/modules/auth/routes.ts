@@ -35,6 +35,17 @@ import { authMiddleware } from "../../platform/auth-middleware";
 
 const authLog = createLogger("admin-auth");
 
+/**
+ * Current Argon2id parameters — must stay in sync with the main gateway's
+ * ARGON2_OPTIONS in apps/gateway/src/platform/password.ts.
+ */
+const ARGON2_OPTIONS = {
+  type: argon2.argon2id,
+  memoryCost: 65536,
+  timeCost: 3,
+  parallelism: 4,
+} as const;
+
 // Validation schemas
 const loginSchema = z.object({
   email: z.email(),
@@ -184,6 +195,27 @@ const authRoutes = new Hono()
         { code: "INVALID_CREDENTIALS", message: "Invalid email or password" },
         401,
       );
+    }
+
+    // Progressive rehash: update hash if argon2 params have changed
+    if (argon2.needsRehash(credential.passwordHash, ARGON2_OPTIONS)) {
+      argon2
+        .hash(password, ARGON2_OPTIONS)
+        .then(async (newHash) => {
+          await db
+            .update(userCredentials)
+            .set({ passwordHash: newHash })
+            .where(eq(userCredentials.actorId, user.id));
+          authLog.info("Password rehashed with updated parameters", {
+            userId: user.id,
+          });
+        })
+        .catch((e) => {
+          authLog.warn("Background password rehash failed", {
+            error: e,
+            userId: user.id,
+          });
+        });
     }
 
     // Check email verification

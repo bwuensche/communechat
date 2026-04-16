@@ -19,7 +19,11 @@ import type {
 import { nanoid } from "nanoid";
 
 import { type Result, ok, err } from "../../platform/result";
-import { hashPassword, verifyPassword } from "../../platform/password";
+import {
+  hashPassword,
+  verifyPassword,
+  passwordNeedsRehash,
+} from "../../platform/password";
 import { generateTokenPair } from "../../platform/jwt";
 import {
   storeSession,
@@ -318,6 +322,26 @@ export async function loginUser(
       normalizedEmail,
     );
     return err("INVALID_CREDENTIALS", "Invalid email or password");
+  }
+
+  // Progressive rehash: update hash if argon2 params have changed
+  if (passwordNeedsRehash(credential.passwordHash)) {
+    hashPassword(password)
+      .then(async (newHash) => {
+        await db
+          .update(userCredentials)
+          .set({ passwordHash: newHash })
+          .where(eq(userCredentials.actorId, user.id));
+        log.info("Password rehashed with updated parameters", {
+          userId: user.id,
+        });
+      })
+      .catch((e) => {
+        log.warn("Background password rehash failed", {
+          error: e,
+          userId: user.id,
+        });
+      });
   }
 
   // Check if email is verified (now from userCredentials)

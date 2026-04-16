@@ -24,18 +24,37 @@
 import argon2 from "argon2";
 
 /**
+ * Current Argon2id parameters.
+ * When these are changed, existing hashes will be transparently re-hashed
+ * on next successful login via `passwordNeedsRehash()`.
+ */
+export const ARGON2_OPTIONS = {
+  type: argon2.argon2id,
+  memoryCost: 65536, // 64 MB
+  timeCost: 3,
+  parallelism: 4,
+} as const;
+
+/**
  * Hash a password (SHA-256 hash from client) using Argon2id
  *
  * @param password - The SHA-256 hash from client (64 hex characters)
  * @returns Promise<string> - Argon2id hash for database storage
  */
 export async function hashPassword(password: string): Promise<string> {
-  return argon2.hash(password, {
-    type: argon2.argon2id,
-    memoryCost: 65536, // 64 MB
-    timeCost: 3,
-    parallelism: 4,
-  });
+  return argon2.hash(password, ARGON2_OPTIONS);
+}
+
+/**
+ * Check whether a stored hash was produced with outdated parameters.
+ * Used for progressive rehashing: if this returns true, the caller should
+ * re-hash the password with the current ARGON2_OPTIONS after a successful verify.
+ *
+ * @param hash - The stored Argon2id hash from database
+ * @returns boolean - True if the hash needs to be re-hashed
+ */
+export function passwordNeedsRehash(hash: string): boolean {
+  return argon2.needsRehash(hash, ARGON2_OPTIONS);
 }
 
 /**
