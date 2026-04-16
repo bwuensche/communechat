@@ -193,6 +193,7 @@ Build source:
 - listens on internal port `3000`
 - assumes TLS is terminated upstream by Traefik
 - uses env-driven URLs for Postgres, Redis, LiveKit, and S3
+- issues `__Host-` prefixed auth cookies (`__Host-access_token`, `__Host-refresh_token`). The reverse proxy MUST NOT add or rewrite a `Domain` attribute on `Set-Cookie` headers, and MUST preserve `Path=/` and `Secure`. Traefik's default pass-through behavior is fine; any middleware that manipulates cookies (e.g. `headers.customResponseHeaders` touching `Set-Cookie`, or domain rewriting) will cause the browser to silently reject the cookie and first-login will appear to succeed but no session is established.
 
 Build source:
 
