@@ -143,14 +143,17 @@ All client traffic goes through the Gateway:
 
 ### Authentication
 
-- JWT tokens with refresh rotation
-- Token stored in HTTP-only cookie (web) or secure storage (mobile)
-- Refresh tokens tracked server-side for revocation
+- **Double-hash passwords**: Client SHA-256 + Server Argon2id (see ADR-006). Argon2 params: 64 MB, t=3, p=4 (RFC 9106 SECOND RECOMMENDED). Concurrency-limited to 4 parallel hashes.
+- **JWT access tokens**: HS256, claims include `iss: "commune"`, `aud: "commune-api"`, `sub: userId`, `type: "access"`. 15-minute expiry. Secret pre-imported as CryptoKey at startup.
+- **Refresh token rotation**: Old token deleted before new issued. Refresh tokens SHA-256 hashed in Redis (not stored in plaintext). Absolute 30-day session timeout.
+- **Cookies**: HttpOnly, SameSite=Lax. Production uses `__Host-`/`__Secure-` prefixes. CSRF token is NOT HttpOnly (JS-readable for header submission).
+- **API tokens**: `cmc_` prefixed, SHA-256 hashed in DB, bypass CSRF (see ADR-011).
+- **Rate limiting**: Atomic Lua script in Redis. Login: 5/15min per IP. Refresh: 10/min per IP. No reset on successful login.
 
 ### Authorization
 
 - Role-based access control (RBAC) per server
-- Permission bits computed from member roles
+- Permission bits computed from member roles (BigInt bitmask)
 - Channel-level permission overrides
 
 ### Plugin Sandbox

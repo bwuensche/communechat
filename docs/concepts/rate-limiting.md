@@ -13,36 +13,34 @@ Redis-backed rate limiting using token bucket pattern. Tracks request counts per
 
 ## How It Works
 
-### Token Bucket Algorithm
+### Atomic Counter Algorithm
 
-Rate limiting uses a simplified token bucket:
+Rate limiting uses an atomic Lua script that performs INCR + conditional EXPIRE + TTL in a single Redis round-trip:
 
-1. Each request increments a counter in Redis
-2. Counter has a TTL (time-to-live) for the window
-3. If counter exceeds limit, reject request
-4. After TTL expires, counter resets automatically
+1. Lua script increments counter and sets TTL atomically
+2. If counter exceeds limit, reject request
+3. After TTL expires, counter resets automatically
 
 ```typescript
 // Redis key format: ratelimit:{identifier}:{action}
 // Example: ratelimit:192.168.1.1:login
 
+// The Lua script ensures INCR and EXPIRE are atomic — a crash between
+// separate INCR and EXPIRE calls could leave a counter without TTL,
+// causing permanent lockout. See packages/gateway-shared/src/redis.ts.
 async function checkRateLimit(
   identifier: string,
   action: string,
   config: RateLimitConfig,
-) {
+): Promise<RateLimitResult> {
   const key = `ratelimit:${identifier}:${action}`;
-
-  // Increment counter (atomic operation)
-  const count = await redis.incr(key);
-
-  // Set TTL on first request
-  if (count === 1) {
-    await redis.expire(key, config.windowSeconds);
-  }
-
-  // Check if limit exceeded
-  const ttl = await redis.ttl(key);
+  // Single atomic Lua call: INCR + conditional EXPIRE + TTL
+  const [count, ttl] = await redis.eval(
+    rateLimitLuaScript,
+    1,
+    key,
+    config.windowSeconds,
+  );
   return {
     allowed: count <= config.maxAttempts,
     remaining: Math.max(0, config.maxAttempts - count),
@@ -155,16 +153,9 @@ authRoutes.post("/channels/:id/files", authMiddleware, async (c) => {
 });
 ```
 
-### Resetting Rate Limits
+### No Reset on Successful Login
 
-Sometimes you need to reset limits (e.g., after successful login):
-
-```typescript
-import { resetRateLimitGeneric } from "../lib/redis";
-
-// After successful login, optionally reset limit
-await resetRateLimitGeneric(ip, "login");
-```
+Rate limits are **not** reset after successful authentication. This prevents an attacker with one valid credential from cycling 4 wrong + 1 right attempts indefinitely to brute-force other accounts from the same IP.
 
 ## Best Practices
 

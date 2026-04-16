@@ -52,10 +52,26 @@ Solutions to problems encountered during development. **Read this before debuggi
 | `apiCall` throws on void-response endpoints (DELETE, etc)  | Use manual `response.ok` check for endpoints that return no JSON body          | L032 |
 | DM list/lookup slow with many conversations                | Replace N+1 loop with SQL join; batch participant + unread queries             | L035 |
 | Background task errors silently swallowed                  | Use `logBackgroundError(task)` instead of `.catch(() => {})`                   | L036 |
+| CSS sanitizer regex bypassed with escape sequences         | Normalize CSS escape sequences before regex validation                         | L038 |
+| INCR+EXPIRE race causes permanent rate-limit lockout       | Use atomic Lua script for Redis counters                                       | L039 |
 
 ---
 
 ## Active Learnings
+
+### L039: Redis INCR + separate EXPIRE race condition causes permanent lockout
+
+**Date**: 2026-04-16
+**Category**: Redis / Rate Limiting / Atomicity
+**Severity**: Medium — only triggers on process crash between the two commands, but causes permanent lockout when it does.
+
+**Problem**: The original rate limiter ran `INCR key` then `EXPIRE key ttl` as two separate Redis commands. If the process crashed (or Redis connection dropped) after INCR but before EXPIRE, the counter existed without a TTL. Subsequent requests incremented it forever, permanently blocking that IP/user for that action.
+
+**Fix**: Replace with an atomic Lua script that performs INCR + conditional EXPIRE + TTL read in a single `EVAL`. Redis executes Lua atomically — no partial state possible.
+
+**Prevention**: Any Redis pattern where two commands must both succeed should use a Lua script or pipeline. Watch for INCR+EXPIRE, HSET+EXPIRE, and SET+EXPIRE patterns.
+
+**See**: `packages/gateway-shared/src/redis.ts` (`checkRateLimitGeneric`)
 
 ### L035: `set_updated_at()` trigger + JS Date precision mismatch breaks optimistic concurrency
 

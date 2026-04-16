@@ -11,6 +11,7 @@ COPY packages/types/package.json packages/types/
 COPY packages/utils/package.json packages/utils/
 COPY packages/db/package.json packages/db/
 COPY packages/permissions/package.json packages/permissions/
+COPY packages/gateway-shared/package.json packages/gateway-shared/
 COPY apps/gateway/package.json apps/gateway/
 
 RUN pnpm install --frozen-lockfile
@@ -27,11 +28,17 @@ COPY packages/types packages/types
 COPY packages/utils packages/utils
 COPY packages/db packages/db
 COPY packages/permissions packages/permissions
+COPY packages/gateway-shared packages/gateway-shared
 COPY apps/gateway apps/gateway
 COPY tsconfig.base.json ./
 
 RUN bun build ./apps/gateway/src/index.ts --outdir=./apps/gateway/dist --target=bun \
     --external sharp --external argon2 --external music-metadata
+
+# Standalone hash-password utility for infrastructure scripts (create-admin.sh).
+# Uses canonical ARGON2_OPTIONS from @commune/gateway-shared — no hardcoded params.
+RUN bun build ./apps/gateway/src/hash-password.ts --outfile=./apps/gateway/dist/hash-password.js --target=bun \
+    --external argon2
 
 # Stage 3: Runtime
 FROM oven/bun:1.3.12-slim@sha256:d3c7094c144dd3975d183a4dbc4ec0a764223995bff73290d983edb47043a75f AS runtime

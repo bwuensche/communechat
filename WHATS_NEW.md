@@ -12,6 +12,20 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-16: Auth Security Hardening (all phases complete)
+
+Comprehensive auth hardening across 7 phases. Fresh-deploy assumption eliminated backward-compat burden.
+
+- **JWT**: Standard claims (`iss`/`aud`/`sub`), HS256 algorithm pinning, `CryptoKey` pre-import at startup (~75% verify overhead reduction). Removed legacy `userId` claim and `isGlobalAdmin` param.
+- **Cookies**: `__Host-`/`__Secure-` prefixed in production, plain names in dev (HTTP-incompatible). Constants conditional on `NODE_ENV`.
+- **Sessions**: Absolute 30-day timeout on refresh chains. Refresh tokens SHA-256 hashed before Redis storage. Pipeline operations for atomicity.
+- **Rate limiting**: Atomic Lua script replaces INCR+EXPIRE (fixes race on crash). Removed rate-limit reset on successful login. Refresh endpoint rate-limited (10 req/min/IP).
+- **Password**: All callers consolidated into `@commune/gateway-shared`. Argon2 concurrency semaphore (max 4 parallel, caps at 256 MB). `create-admin.sh` now uses bundled `hash-password.js`.
+- **Dependencies**: `livekit-server-sdk>jose` overridden to v6 (eliminates EOL v5).
+- **Tests**: 82 gateway-shared + 959 gateway + 24 admin-gateway — all passing.
+
+**Files changed**: 36 files across `packages/gateway-shared`, `apps/gateway`, `apps/admin-gateway`, `apps/web`, `apps/admin`, `tools/commune-cli`, `infrastructure/scripts`.
+
 ### 2026-04-15: F063 PR-3 — OpenClaw-Commune Plugin Artifact Editing (opt-in)
 
 Bot agents running against the OpenClaw-commune plugin can now edit existing artifacts via a new `commune_update_artifact` tool, gated behind a default-off `enableArtifactEditing` flag. Closes the last known F063 gap — `commune_update_artifact` was unfulfilled in the original hardening plan (ARCH-010) and is now shipped alongside a typed error hierarchy, WS event bus, and advisory lock cache. Operators opt in deliberately because the tool also requires granting the `EDIT_ARTIFACTS` permission to the bot's role.

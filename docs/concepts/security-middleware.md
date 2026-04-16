@@ -181,6 +181,23 @@ app.get("/public/images/:id", async (c) => {
 });
 ```
 
+## Cookie Security
+
+Auth cookies are set by `packages/gateway-shared/src/cookies.ts` with these attributes:
+
+| Cookie        | HttpOnly | SameSite | Secure     | Path           | Prefix (production) |
+| ------------- | -------- | -------- | ---------- | -------------- | ------------------- |
+| Access token  | Yes      | Lax      | Yes (prod) | `/`            | `__Host-`           |
+| Refresh token | Yes      | Lax      | Yes (prod) | `/api/v1/auth` | `__Secure-`         |
+| CSRF token    | **No**   | Lax      | Yes (prod) | `/`            | `__Secure-`         |
+
+**Key design decisions**:
+
+- **CSRF token is NOT HttpOnly** — JavaScript must read it to send as a request header for CSRF protection (double-submit cookie pattern).
+- **Refresh token scoped to `/api/v1/auth`** — browser only sends it on refresh/logout requests, reducing exposure surface.
+- **`__Host-` prefix** on access token requires `Secure` + `Path=/` + no `Domain`, preventing subdomain cookie injection.
+- **Dev mode uses plain names** — `__Host-`/`__Secure-` prefixes require HTTPS which isn't available on localhost. Cookie name constants are conditional on `NODE_ENV`.
+
 ## Example Usage
 
 ### Global Application

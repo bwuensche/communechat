@@ -65,29 +65,11 @@ echo "Creating admin user: $USERNAME ($EMAIL)..."
 
 # Step 1: Hash the password inside the gateway container
 # The app uses double-hashing: SHA-256 (client-side) → Argon2id (server-side)
-# Pass password via env var to avoid shell injection issues
+# Uses the bundled hash-password.js which imports canonical ARGON2_OPTIONS
+# from @commune/gateway-shared — no hardcoded Argon2 parameters.
+# Pass password via env var to avoid shell injection issues.
 echo "Hashing password..."
-HASH_SCRIPT='
-const argon2 = require("argon2");
-const crypto = require("crypto");
-
-async function main() {
-    const password = process.env.ADMIN_PASSWORD;
-    // Simulate client-side SHA-256 hash
-    const sha256 = crypto.createHash("sha256").update(password).digest("hex");
-    // Server-side Argon2id hash
-    const hash = await argon2.hash(sha256, {
-        type: argon2.argon2id,
-        memoryCost: 65536,
-        timeCost: 3,
-        parallelism: 4,
-    });
-    process.stdout.write(hash);
-}
-main();
-'
-
-PASSWORD_HASH=$(docker exec -e ADMIN_PASSWORD="$PASSWORD" commune-gateway bun -e "$HASH_SCRIPT")
+PASSWORD_HASH=$(docker exec -e ADMIN_PASSWORD="$PASSWORD" commune-gateway bun run /app/dist/hash-password.js)
 
 if [[ -z "$PASSWORD_HASH" ]]; then
     echo "Error: Failed to hash password"
