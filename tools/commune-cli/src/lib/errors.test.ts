@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   CliError,
   cliErrorCodeFromStatus,
+  DEFAULT_NEXT_ACTIONS_BY_CODE,
   EXIT_CODE_BY_ERROR_CODE,
 } from "./errors";
 
@@ -30,6 +31,52 @@ describe("CliError", () => {
     });
     expect(err.hint).toBe("fix it");
     expect(err.docs).toBe("commune-cli help");
+  });
+
+  it("preserves nextActions when provided", () => {
+    const err = new CliError({
+      code: "E_USAGE",
+      message: "bad",
+      nextActions: [{ command: "commune-cli auth login", docsRef: "RECIPE_2" }],
+    });
+    expect(err.nextActions).toEqual([
+      { command: "commune-cli auth login", docsRef: "RECIPE_2" },
+    ]);
+  });
+
+  it("leaves nextActions undefined by default", () => {
+    const err = new CliError({ code: "E_USAGE", message: "bad" });
+    expect(err.nextActions).toBeUndefined();
+  });
+});
+
+describe("DEFAULT_NEXT_ACTIONS_BY_CODE", () => {
+  it("seeds a retry target for E_AUTH", () => {
+    expect(DEFAULT_NEXT_ACTIONS_BY_CODE.E_AUTH).toEqual([
+      { command: "commune-cli auth login", docsRef: "RECIPE_2" },
+    ]);
+  });
+
+  it("seeds `commune-cli doctor` for E_NETWORK", () => {
+    expect(DEFAULT_NEXT_ACTIONS_BY_CODE.E_NETWORK).toEqual([
+      { command: "commune-cli doctor" },
+    ]);
+  });
+
+  it("seeds the drift-bypass suggestion for E_GATEWAY_VERSION_MISMATCH", () => {
+    expect(DEFAULT_NEXT_ACTIONS_BY_CODE.E_GATEWAY_VERSION_MISMATCH).toEqual([
+      { command: "commune-cli", args: { "allow-version-drift": true } },
+    ]);
+  });
+
+  it("omits entries for codes without a generic retry", () => {
+    // Rather than ship a fake retry string, these codes rely on per-site
+    // nextActions or the prose `hint` alone.
+    expect(DEFAULT_NEXT_ACTIONS_BY_CODE.E_VALIDATION).toBeUndefined();
+    expect(DEFAULT_NEXT_ACTIONS_BY_CODE.E_USAGE).toBeUndefined();
+    expect(DEFAULT_NEXT_ACTIONS_BY_CODE.E_NOT_FOUND).toBeUndefined();
+    expect(DEFAULT_NEXT_ACTIONS_BY_CODE.E_CONFLICT).toBeUndefined();
+    expect(DEFAULT_NEXT_ACTIONS_BY_CODE.E_RATE_LIMITED).toBeUndefined();
   });
 });
 

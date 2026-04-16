@@ -576,6 +576,51 @@ automatically as an idempotent substep (7.5/defaults); opt out with
 `message send --content "hi"` just works — no extra `config defaults
 set` step needed.
 
+## Recipe 15 — Parse `error.nextActions` and retry
+
+Failures carry a structured retry target alongside the prose `hint`:
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "E_AUTH",
+    "message": "No token in the active profile",
+    "hint": "Run `commune-cli auth login` or set COMMUNE_TOKEN …",
+    "nextActions": [
+      { "command": "commune-cli auth login", "docsRef": "RECIPE_2" }
+    ]
+  }
+}
+```
+
+Agents parse `nextActions` instead of the prose `hint`:
+
+```bash
+RESULT=$(pnpm -s commune-cli message send --content "hi" 2>/dev/null)
+if [ "$(echo "$RESULT" | jq -r '.ok')" = "false" ]; then
+  RETRY=$(echo "$RESULT" | jq -r '.error.nextActions[0].command // empty')
+  echo "retry target: $RETRY"
+fi
+```
+
+The envelope shape itself is self-describing — a single
+`pnpm -s commune-cli schema --json | jq '.envelope'` call returns the
+full envelope spec (success / failure / stream / nextAction field lists)
+so agents discover new optional fields without re-reading this doc.
+
+**Gotcha — advisory, not authorization.** `nextActions[0].command` is
+advice, not permission. Never execute a suggested command the agent does
+not already have standing permission to run. If `--yes` appears in
+`nextActions[i].args`, it tells you the user _would have to_ confirm —
+never synthesize the confirmation yourself.
+
+**Missing field means no suggestion.** `error.nextActions` is optional
+on the wire. When it's absent, the prose `hint` is the only guidance
+available. Don't treat absence as "any retry is safe" — some codes
+(E_VALIDATION, E_NOT_FOUND, E_CONFLICT) deliberately ship no default
+retry because the right action depends on the user's intent.
+
 ## Related skills
 
 - `.claude/skills/frontend-test/SKILL.md` — the E2E browser test skill. Phase 2

@@ -50,6 +50,20 @@ describe("schema walker", () => {
     expect(schema.commands.length).toBe(1);
   });
 
+  it("exposes the envelope shape on buildSchema output", () => {
+    const program = buildTestProgram();
+    const schema = buildSchema(program, "0.0.1");
+    expect(schema.envelope).toBeDefined();
+    expect(schema.envelope.failure.error.fields).toContain("nextActions?");
+    expect(schema.envelope.failure.error.fields).toContain("hint?");
+    expect(schema.envelope.success.fields).toContain("data");
+    expect(schema.envelope.nextAction.fields).toEqual([
+      "command",
+      "args?",
+      "docsRef?",
+    ]);
+  });
+
   it("throws when a leaf command has no examples", () => {
     const program = new Command("commune-cli");
     program.description("root");

@@ -41,8 +41,50 @@ export interface CommandSchemaEntry {
   examples: string[];
 }
 
+/**
+ * Describes the envelope shape that commune-cli emits on stdout for every
+ * command. Exposed in the schema catalog so agents can discover new optional
+ * fields (like `error.nextActions`) without re-reading docs (DESIGN P1 / I11).
+ *
+ * Keys marked with trailing `?` are optional on the wire. `error.nextActions`
+ * is an array of `nextAction` objects (see `envelope.nextAction`) — agents
+ * parse it to get structured retry targets instead of the prose `hint`.
+ */
+export interface EnvelopeSchema {
+  success: { fields: string[] };
+  failure: {
+    fields: string[];
+    error: { fields: string[] };
+  };
+  stream: {
+    item: { fields: string[] };
+    done: { fields: string[] };
+  };
+  nextAction: { fields: string[] };
+}
+
+export const ENVELOPE_SCHEMA: EnvelopeSchema = {
+  success: {
+    fields: ["ok", "data", "requestId?", "warnings"],
+  },
+  failure: {
+    fields: ["ok", "error", "requestId?"],
+    error: {
+      fields: ["code", "message", "hint?", "docs?", "nextActions?"],
+    },
+  },
+  stream: {
+    item: { fields: ["ok", "seq", "data", "requestId?"] },
+    done: { fields: ["ok", "done", "seq", "count", "requestId?"] },
+  },
+  nextAction: {
+    fields: ["command", "args?", "docsRef?"],
+  },
+};
+
 export interface CliSchema {
   version: string;
+  envelope: EnvelopeSchema;
   commands: CommandSchemaEntry[];
 }
 
@@ -216,6 +258,7 @@ function extractEntry(cmd: Command, parents: string[]): CommandSchemaEntry {
 export function buildSchema(root: Command, version: string): CliSchema {
   return {
     version,
+    envelope: ENVELOPE_SCHEMA,
     commands: walkProgram(root),
   };
 }

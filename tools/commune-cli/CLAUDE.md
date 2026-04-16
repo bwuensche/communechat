@@ -96,6 +96,17 @@ tools/commune-cli/
    can legitimately produce. The schema walker throws at runtime if any
    leaf command is missing meta — this is the forcing function.
 
+4b. **Where a retry is obvious, declare `nextActions` on the thrown
+`CliError`.** Structured retry targets let agents compose without parsing
+prose (DESIGN P1). Generic E_AUTH / E_NETWORK / E_GATEWAY_VERSION_MISMATCH
+already get defaults from `DEFAULT_NEXT_ACTIONS_BY_CODE` — only add
+per-site when the advice is MORE specific than the default (e.g., a 403
+from `message send` where the right retry is `role add`, not `auth
+   login`). If you seed per-site nextActions, add the referenced command to
+the `PER_SITE_COMMANDS` registry in `lib/next-actions-coverage.test.ts`
+so the I13 meta-test walks it. Invariant I13 enforces that every
+`nextAction.command` resolves to a real leaf command.
+
 5. **Add tests.** Unit test the happy path AND at least one error path in
    `src/lib/<something>.test.ts` or `src/commands/<noun>.test.ts`. If your
    command touches the bootstrap state machine, add an assertion to the

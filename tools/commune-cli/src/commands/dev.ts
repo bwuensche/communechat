@@ -58,6 +58,10 @@ export function register(program: Command): void {
             code: "E_AUTH",
             message: "Dev bootstrap token is required for `dev bootstrap`",
             hint: DEV_BOOTSTRAP_TOKEN_HINT,
+            nextActions: [
+              { command: "commune-cli doctor" },
+              { command: "commune-cli dev bootstrap", docsRef: "RECIPE_1" },
+            ],
           });
         }
         const profileName = opts.profile ?? ctx.profile.name ?? "dev";

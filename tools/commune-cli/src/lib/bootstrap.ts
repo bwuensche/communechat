@@ -163,6 +163,10 @@ export async function runBootstrap(
       code: "E_AUTH",
       message: "Dev bootstrap token is not available",
       hint: DEV_BOOTSTRAP_TOKEN_HINT,
+      nextActions: [
+        { command: "commune-cli doctor" },
+        { command: "commune-cli dev bootstrap", docsRef: "RECIPE_1" },
+      ],
     });
   }
   writeProgress({ step: "2/dev-token", status: "ok" });

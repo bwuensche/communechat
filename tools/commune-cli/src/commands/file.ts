@@ -95,6 +95,13 @@ export function resolveGetMode(opts: FileGetOptions): GetMode {
       code: "E_USAGE",
       message: "--output and --metadata-only are mutually exclusive",
       hint: "Pick one: `--output <path>` to save the bytes, or `--metadata-only` to fetch metadata.",
+      nextActions: [
+        { command: "commune-cli file get", args: { "metadata-only": true } },
+        {
+          command: "commune-cli file get",
+          args: { output: "./download.bin" },
+        },
+      ],
     });
   }
   if (!hasOutput && !metadataOnly) {
@@ -102,6 +109,13 @@ export function resolveGetMode(opts: FileGetOptions): GetMode {
       code: "E_USAGE",
       message: "`file get` requires either --output <path> or --metadata-only",
       hint: "Binary content is never written to stdout — pass `--output <path>` or `--metadata-only`.",
+      nextActions: [
+        { command: "commune-cli file get", args: { "metadata-only": true } },
+        {
+          command: "commune-cli file get",
+          args: { output: "./download.bin" },
+        },
+      ],
     });
   }
   if (metadataOnly) return { kind: "metadata" };
@@ -328,6 +342,9 @@ export function register(program: Command): void {
             code: "E_USAGE",
             message: "refusing to delete without --yes",
             hint: "`file delete` is destructive — re-run with --yes to confirm.",
+            nextActions: [
+              { command: "commune-cli file delete", args: { yes: true } },
+            ],
           });
         }
         const result = await deleteFile(ctx.client, fileId);

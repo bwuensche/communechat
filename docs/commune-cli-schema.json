@@ -1,5 +1,27 @@
 {
   "version": "0.1.0",
+  "envelope": {
+    "success": {
+      "fields": ["ok", "data", "requestId?", "warnings"]
+    },
+    "failure": {
+      "fields": ["ok", "error", "requestId?"],
+      "error": {
+        "fields": ["code", "message", "hint?", "docs?", "nextActions?"]
+      }
+    },
+    "stream": {
+      "item": {
+        "fields": ["ok", "seq", "data", "requestId?"]
+      },
+      "done": {
+        "fields": ["ok", "done", "seq", "count", "requestId?"]
+      }
+    },
+    "nextAction": {
+      "fields": ["command", "args?", "docsRef?"]
+    }
+  },
   "commands": [
     {
       "name": "auth login",

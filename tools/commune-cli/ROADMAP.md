@@ -688,6 +688,35 @@ just works.
 
 ---
 
+## Phase 6.0 — Structured agent-retry envelope ✅
+
+Additive evolution of the failure envelope: every `CliError` may now carry
+an `error.nextActions: Array<{command, args?, docsRef?}>` field alongside
+the prose `hint`. Machine-readable retry targets let agents compose
+retries without parsing strings — pure DESIGN P1 enactment. No version
+bump, no v2 envelope — strictly additive, so existing consumers are
+untouched.
+
+- [x] ✅ `CliNextAction` type in `src/lib/errors.ts`; `CliErrorOptions.nextActions?` wired through the constructor.
+- [x] ✅ `DEFAULT_NEXT_ACTIONS_BY_CODE` — seeded for `E_AUTH` → `auth login`, `E_NETWORK` → `doctor`, `E_GATEWAY_VERSION_MISMATCH` → `--allow-version-drift`.
+- [x] ✅ `ErrorEnvelope.error.nextActions?` added in `src/lib/output.ts`. Writer populates from `cli.nextActions ?? DEFAULT_NEXT_ACTIONS_BY_CODE[code]`, omits when empty.
+- [x] ✅ TTY pretty-renderer synthesizes a `try: <command>` line from `nextActions[0]` when `hint` is absent — display-only, envelope JSON stays faithful (I11).
+- [x] ✅ Per-site seeds at 5 throw sites: `lib/bootstrap.ts` (missing dev-bootstrap token), `commands/dev.ts` (same, top-level), `commands/file.ts` (resolveGetMode × 2 + file delete without --yes).
+- [x] ✅ **Invariant I13** — meta-test in `src/lib/next-actions-coverage.test.ts` walks every `DEFAULT_NEXT_ACTIONS_BY_CODE` entry + per-site registry, asserts each `nextAction.command` resolves to a real leaf command via `buildSchema()`. Bare `commune-cli` sentinel (retry-with-different-flags) tolerated.
+- [x] ✅ **Schema-walker envelope exposure** — `CliSchema` gains a top-level `envelope` key describing success/failure/stream/nextAction field shapes. Agents discover the new field from `schema --json` directly, closing the P1 discovery gap.
+- [x] ✅ `docs/commune-cli-schema.json` regenerated with the new envelope block (50 commands unchanged).
+- [x] ✅ DESIGN.md §2 P1 + §4 I13 + §8 known-limit row; CLAUDE.md 5-step playbook gains step 4b.
+- [x] ✅ 16 new unit tests. Baseline 560 → 576. Schema walker: 50 commands unchanged.
+- [ ] ❄️ Exhaustive per-site coverage across the remaining ~25 CliError throws — first pass seeds the obvious retries; rest is incremental.
+- [ ] ❄️ Snapshot-test pin of envelope shape — deliberately deferred; user picked additive-only, no pin.
+
+Unblocks future work: candidate D (runbooks) and E (op log) can both consume
+`nextActions` as their primitive. A runbook step's "on failure, try X" is
+trivially implemented as `nextActions[0]`. An op-log replay entry is a
+pre-computed `nextAction`.
+
+---
+
 ## Invariants to maintain across ALL phases
 
 Copied from [DESIGN.md](./DESIGN.md) section 4 because they apply forever:
@@ -704,6 +733,7 @@ Copied from [DESIGN.md](./DESIGN.md) section 4 because they apply forever:
 - [x] I10 — Destructive ops require `--yes`
 - [x] I11 — stdout is valid JSON / NDJSON when piped
 - [x] I12 — `schema --json` parses cleanly after every change
+- [x] I13 — `error.nextActions[i].command` resolves to a real leaf command
 
 Any PR that breaks one of these is rejected regardless of the feature it adds.
 

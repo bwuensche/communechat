@@ -34,11 +34,25 @@ export type CliErrorCode =
   | "E_NOT_IMPLEMENTED"
   | "E_GATEWAY_VERSION_MISMATCH";
 
+/**
+ * Machine-readable retry suggestion attached to a failure envelope. Agents
+ * parse `error.nextActions` instead of the prose `hint` string so retries
+ * compose by construction (I13). The `command` string MUST resolve to a
+ * real leaf command in the schema walker — enforced by
+ * `next-actions-coverage.test.ts`.
+ */
+export interface CliNextAction {
+  command: string;
+  args?: Record<string, string | number | boolean>;
+  docsRef?: string;
+}
+
 export interface CliErrorOptions {
   code: CliErrorCode;
   message: string;
   hint?: string;
   docs?: string;
+  nextActions?: CliNextAction[];
   requestId?: string;
   exitCode?: number;
   cause?: unknown;
@@ -48,6 +62,7 @@ export class CliError extends Error {
   readonly code: CliErrorCode;
   readonly hint?: string;
   readonly docs?: string;
+  readonly nextActions?: CliNextAction[];
   readonly requestId?: string;
   readonly exitCode: number;
   override readonly cause?: unknown;
@@ -58,6 +73,7 @@ export class CliError extends Error {
     this.code = opts.code;
     this.hint = opts.hint;
     this.docs = opts.docs;
+    this.nextActions = opts.nextActions;
     this.requestId = opts.requestId;
     this.exitCode = opts.exitCode ?? EXIT_CODE_BY_ERROR_CODE[opts.code];
     this.cause = opts.cause;
@@ -77,6 +93,20 @@ export const EXIT_CODE_BY_ERROR_CODE: Record<CliErrorCode, number> = {
   E_BOOTSTRAP: 1,
   E_NOT_IMPLEMENTED: 1,
   E_GATEWAY_VERSION_MISMATCH: 10,
+};
+
+// Default structured next-action suggestions keyed off of error code.
+// Commands may override by supplying their own `nextActions` on the CliError.
+// An entry is intentionally omitted (vs []) when no generic retry exists —
+// per-site guidance is the only honest answer for E_VALIDATION, E_USAGE, etc.
+export const DEFAULT_NEXT_ACTIONS_BY_CODE: Partial<
+  Record<CliErrorCode, CliNextAction[]>
+> = {
+  E_AUTH: [{ command: "commune-cli auth login", docsRef: "RECIPE_2" }],
+  E_NETWORK: [{ command: "commune-cli doctor" }],
+  E_GATEWAY_VERSION_MISMATCH: [
+    { command: "commune-cli", args: { "allow-version-drift": true } },
+  ],
 };
 
 // Default hint strings keyed off of error code. Commands may override by

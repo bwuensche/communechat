@@ -63,6 +63,14 @@ go to the actual task.
 - **Error hints are part of the error.** An agent that sees `E_AUTH` should also see
   `"Run \`commune-cli auth login\`"` in the same envelope. Don't force a second
   round-trip through docs.
+- **Retry targets are structured, not prose.** Every failure envelope may
+  carry an optional `error.nextActions: Array<{command, args?, docsRef?}>` —
+  machine-readable retry suggestions an agent can compose without parsing the
+  prose `hint`. `hint` stays a string for humans; `nextActions` is the
+  structured sibling for agents. Neither is derived from the other at the
+  envelope layer, so agents get exactly what the throw site declared.
+  Schema-walker surfaces the envelope shape itself (see §3) so agents
+  discover the field once from `schema --json` and never re-read docs.
 - **Output shapes are stable forever.** Additive change only. An agent writing
   `jq '.data.messageId'` should never need to re-learn the shape.
 
@@ -278,20 +286,21 @@ And three cross-cutting modules that **every command must go through**:
 If a PR violates any of these, the PR is wrong. Fix the PR; do not relax the
 invariant.
 
-| #       | Invariant                                                                               | What it defends                        |
-| ------- | --------------------------------------------------------------------------------------- | -------------------------------------- |
-| **I1**  | No `console.*` or `process.stdout.write` outside `lib/output.ts`.                       | Structured output contract (P2, P3)    |
-| **I2**  | No raw `fetch` outside `lib/client.ts`.                                                 | Typed client + uniform error mapping   |
-| **I3**  | No `@commune/db` import anywhere in the CLI.                                            | CLI is a pure HTTP client              |
-| **I4**  | `import type { AppType }` only. Never a value import of `@commune/gateway`.             | No gateway runtime in the CLI bundle   |
-| **I5**  | Every leaf command has `withMeta({summary, examples, exitCodes})`.                      | Schema walker as forcing function (P1) |
-| **I6**  | Every exit code in a command's `exitCodes` meta must actually be reachable.             | No lying about behavior                |
-| **I7**  | Profile writes go through `writeProfileFile()` (atomic tmp+rename+lock).                | No corrupted profile on crash / race   |
-| **I8**  | Bootstrap steps are idempotent: re-run ⇒ all mutating steps report `skipped`.           | P6, re-runnable CI                     |
-| **I9**  | Every command throws `CliError`; never calls `process.exit()` itself.                   | One dispatcher owns exit codes (P4)    |
-| **I10** | Destructive ops require `--yes`; absent ⇒ throw `E_USAGE` with a hint.                  | P5, no interactive prompts             |
-| **I11** | Output on stdout is valid JSON (or NDJSON) when `--json` is set OR stdout is not a TTY. | Agent parseability (P2)                |
-| **I12** | Add a command → `commune-cli schema --json` still parses cleanly.                       | Schema walker is the gate              |
+| #       | Invariant                                                                                | What it defends                           |
+| ------- | ---------------------------------------------------------------------------------------- | ----------------------------------------- |
+| **I1**  | No `console.*` or `process.stdout.write` outside `lib/output.ts`.                        | Structured output contract (P2, P3)       |
+| **I2**  | No raw `fetch` outside `lib/client.ts`.                                                  | Typed client + uniform error mapping      |
+| **I3**  | No `@commune/db` import anywhere in the CLI.                                             | CLI is a pure HTTP client                 |
+| **I4**  | `import type { AppType }` only. Never a value import of `@commune/gateway`.              | No gateway runtime in the CLI bundle      |
+| **I5**  | Every leaf command has `withMeta({summary, examples, exitCodes})`.                       | Schema walker as forcing function (P1)    |
+| **I6**  | Every exit code in a command's `exitCodes` meta must actually be reachable.              | No lying about behavior                   |
+| **I7**  | Profile writes go through `writeProfileFile()` (atomic tmp+rename+lock).                 | No corrupted profile on crash / race      |
+| **I8**  | Bootstrap steps are idempotent: re-run ⇒ all mutating steps report `skipped`.            | P6, re-runnable CI                        |
+| **I9**  | Every command throws `CliError`; never calls `process.exit()` itself.                    | One dispatcher owns exit codes (P4)       |
+| **I10** | Destructive ops require `--yes`; absent ⇒ throw `E_USAGE` with a hint.                   | P5, no interactive prompts                |
+| **I11** | Output on stdout is valid JSON (or NDJSON) when `--json` is set OR stdout is not a TTY.  | Agent parseability (P2)                   |
+| **I12** | Add a command → `commune-cli schema --json` still parses cleanly.                        | Schema walker is the gate                 |
+| **I13** | Every `error.nextActions[i].command` resolves to a real leaf command in `buildSchema()`. | Retry advice can't reference nothing (P1) |
 
 ---
 
@@ -415,6 +424,14 @@ E_GATEWAY_VERSION_MISMATCH, exit 10)` with a hint pointing at
   (phase 3) will need a native WebSocket client.
 - **Admin gateway.** `admin *` commands hit `:3005`, which is VPN-scoped in
   production and needs a different auth flow. Deferred.
+- **`hint` and `nextActions` can diverge.** The envelope carries both
+  independently — neither is synthesized from the other (TTY render is
+  the one exception, display-only). I13 enforces that every
+  `nextAction.command` resolves to a real leaf, but it does NOT enforce
+  that the prose `hint` prose-matches the structured action. Divergence is
+  rare and intentional (e.g., prose adds stakeholder context a command can't).
+  If prose and action drift apart over time, fix the prose — agents trust
+  the structured field.
 
 ---
 

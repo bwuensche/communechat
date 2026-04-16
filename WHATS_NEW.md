@@ -12,6 +12,34 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-17: commune-cli Phase 6.0 — structured `error.nextActions` (additive)
+
+Every `CliError` may now carry an optional `error.nextActions: Array<{command, args?, docsRef?}>` on the failure envelope alongside the prose `hint`. Machine-readable retry targets let agents compose retries without parsing strings (DESIGN P1). Pure additive evolution — no version bump, existing consumers untouched. A `schema --json` dump now includes a top-level `envelope` section so agents discover the new field from the catalog rather than re-reading docs.
+
+**What changed**:
+
+- `src/lib/errors.ts` — new `CliNextAction` interface, `CliErrorOptions.nextActions?` option, `DEFAULT_NEXT_ACTIONS_BY_CODE` seeded for `E_AUTH` (auth login), `E_NETWORK` (doctor), `E_GATEWAY_VERSION_MISMATCH` (--allow-version-drift). Other codes deliberately have no default — the right retry depends on intent.
+- `src/lib/output.ts` — `ErrorEnvelope.error.nextActions?` added. Writer populates from `cli.nextActions ?? DEFAULT_NEXT_ACTIONS_BY_CODE[code]`, omits when empty. TTY pretty-renderer synthesizes a `try: <command>` line from `nextActions[0]` when `hint` is absent — display-only, JSON envelope stays faithful (I11).
+- `src/lib/schema.ts` — `CliSchema` gains a top-level `envelope` key (`success`, `failure`, `stream`, `nextAction` field shapes). Regenerated `docs/commune-cli-schema.json` includes the envelope block at the top.
+- Per-site seeds at 5 throws (`lib/bootstrap.ts` missing dev-bootstrap, `commands/dev.ts` same at command layer, `commands/file.ts` resolveGetMode × 2 + file delete without --yes).
+- **New invariant I13** in DESIGN.md §4 + ROADMAP.md invariants list. Meta-test `src/lib/next-actions-coverage.test.ts` walks `DEFAULT_NEXT_ACTIONS_BY_CODE` + a per-site registry, asserts every `nextAction.command` resolves to a real leaf command via `buildSchema()`.
+- CLAUDE.md "How to add a command" gains step 4b documenting when to seed per-site `nextActions` vs rely on defaults.
+- SKILL.md Recipe 15 shows agents the parse-and-retry pattern with a `jq` one-liner and the "advisory, not authorization" gotcha.
+
+**Tension resolution**: `hint: string` and `nextActions: CliNextAction[]` are independent optional fields — neither is synthesized from the other at the envelope layer. A TTY renderer may synthesize `try: <command>` from `nextActions[0]` when `hint` is absent, but only for display; the JSON envelope is untouched. Intentional divergence (rare) is tolerated; I13 enforces `command` reachability, not prose/action parity.
+
+**Verified**: 576 CLI tests pass (560 → 576, +16). Typecheck + lint clean. Gateway tests: 998 (unchanged — no gateway code touched). `docs/commune-cli-schema.json` regenerated.
+
+**Scope lines (explicit non-goals)**:
+
+- No push to `origin/main`. Phase 4.1 commits (`ec4c3a2`, `abc1c7e`, `8548633`) + this commit all stay local per session directive.
+- No `v2` envelope / version field. User picked additive-only; existing consumers are untouched.
+- No snapshot-test pin of envelope shape. Deferred.
+- No exhaustive per-site coverage. First pass seeds 5 obvious retries; rest is incremental.
+- No runbooks (D), op log (E), or Zod-on-response (F). All unblocked by this milestone as follow-ups.
+
+**Files**: `tools/commune-cli/src/lib/{errors,output,schema,bootstrap,next-actions-coverage.test}.ts`, `tools/commune-cli/src/commands/{dev,file}.ts`, `tools/commune-cli/src/lib/{errors,output,schema}.test.ts`, `tools/commune-cli/{DESIGN,CLAUDE,ROADMAP}.md`, `.claude/skills/commune-cli/SKILL.md`, `docs/commune-cli-schema.json`.
+
 ### 2026-04-16: commune-cli Phase 4.2 — ESM migration cleanup
 
 Retired the CJS/ESM note in DESIGN §8. Four workspace packages gained `"type": "module"` in their `package.json`: `@commune/utils`, `@commune/types`, `@commune/permissions`, and `@commune/cli` (`tools/commune-cli/`). All four already used pure ESM syntax — no `require()` / `module.exports` anywhere — so the "migration" was really just flipping the flag.

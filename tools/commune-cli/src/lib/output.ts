@@ -8,7 +8,7 @@
 // Envelope shapes:
 //
 //   success:     { ok: true, data, requestId?, warnings: [] }
-//   error:       { ok: false, error: { code, message, hint?, docs? }, requestId? }
+//   error:       { ok: false, error: { code, message, hint?, docs?, nextActions? }, requestId? }
 //   stream item: { ok: true, seq, data, requestId? }
 //   stream done: { ok: true, done: true, seq, count, requestId? }
 //
@@ -21,7 +21,12 @@
 // is reserved for progress/diagnostics so the primary stream on stdout stays
 // clean for piping and jq-ing. `--quiet` suppresses stderr progress entirely.
 
-import { CliError, DEFAULT_HINT_BY_CODE } from "./errors";
+import {
+  CliError,
+  DEFAULT_HINT_BY_CODE,
+  DEFAULT_NEXT_ACTIONS_BY_CODE,
+  type CliNextAction,
+} from "./errors";
 
 /**
  * Runtime-wide output preferences. Set once by the top-level dispatcher from
@@ -69,6 +74,7 @@ export interface ErrorEnvelope {
     message: string;
     hint?: string;
     docs?: string;
+    nextActions?: CliNextAction[];
   };
   requestId?: string;
 }
@@ -148,6 +154,7 @@ export function writeError(err: CliError | Error): void {
           message: err.message || String(err),
         });
 
+  const nextActions = cli.nextActions ?? DEFAULT_NEXT_ACTIONS_BY_CODE[cli.code];
   const envelope: ErrorEnvelope = {
     ok: false,
     error: {
@@ -157,6 +164,7 @@ export function writeError(err: CliError | Error): void {
         ? { hint: cli.hint ?? DEFAULT_HINT_BY_CODE[cli.code]! }
         : {}),
       ...(cli.docs ? { docs: cli.docs } : {}),
+      ...(nextActions && nextActions.length > 0 ? { nextActions } : {}),
     },
     ...(cli.requestId ? { requestId: cli.requestId } : {}),
   };
@@ -294,9 +302,32 @@ function renderPrettySuccess(env: SuccessEnvelope<unknown>): void {
 function renderPrettyError(env: ErrorEnvelope): void {
   const red = (s: string) => (process.stdout.isTTY ? `\x1b[31m${s}\x1b[0m` : s);
   writeStdoutLine(red(`ERROR [${env.error.code}] ${env.error.message}`));
-  if (env.error.hint) writeStdoutLine(`  hint: ${env.error.hint}`);
+  if (env.error.hint) {
+    writeStdoutLine(`  hint: ${env.error.hint}`);
+  } else if (env.error.nextActions && env.error.nextActions[0]) {
+    writeStdoutLine(`  try: ${formatNextAction(env.error.nextActions[0])}`);
+  }
   if (env.error.docs) writeStdoutLine(`  docs: ${env.error.docs}`);
   if (env.requestId) writeStdoutLine(`  request: ${env.requestId}`);
+}
+
+/**
+ * Render a `CliNextAction` as a copyable command string for the human TTY
+ * path. The JSON envelope still carries the structured form — this is
+ * display-only (see DESIGN §2 P1, I11).
+ */
+function formatNextAction(action: CliNextAction): string {
+  if (!action.args || Object.keys(action.args).length === 0) {
+    return action.command;
+  }
+  const flags = Object.entries(action.args)
+    .map(([k, v]) => {
+      if (typeof v === "boolean") return v ? `--${k}` : "";
+      return `--${k} ${JSON.stringify(v)}`;
+    })
+    .filter(Boolean)
+    .join(" ");
+  return `${action.command} ${flags}`.trim();
 }
 
 function renderPrettyStreamItem(env: StreamItemEnvelope<unknown>): void {
