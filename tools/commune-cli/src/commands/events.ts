@@ -1,6 +1,6 @@
 import type { Command } from "commander";
 
-import { runHandler, withMeta } from "./_helpers";
+import { resolveChannelIdOptional, runHandler, withMeta } from "./_helpers";
 import { CliError } from "../lib/errors";
 import { WsClient } from "../lib/ws-client";
 import { writeAsyncStream } from "../lib/output";
@@ -109,7 +109,7 @@ export function register(program: Command): void {
     )
     .option(
       "--channel-id <id>",
-      "Only emit events for this channel (client-side filter)",
+      "Only emit events for this channel (client-side filter; default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)",
     )
     .option(
       "--type <types>",
@@ -167,11 +167,18 @@ export function register(program: Command): void {
         const onSigint = () => controller.abort();
         process.once("SIGINT", onSigint);
 
+        const channelId = resolveChannelIdOptional(opts.channelId, ctx);
+
         try {
           await writeAsyncStream(
             tailEvents(
               wsClient,
-              { channelId: opts.channelId, types, limit, timeoutMs },
+              {
+                ...(channelId ? { channelId } : {}),
+                types,
+                limit,
+                timeoutMs,
+              },
               controller.signal,
             ),
           );

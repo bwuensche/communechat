@@ -189,6 +189,23 @@ a fixed precedence, from highest to lowest:
 Never let a command invent its own lookup path. Everything routes through
 `context.ts` and `profile.ts`.
 
+**Runtime convenience defaults (`--server-id` / `--channel-id`).** The same
+layered precedence applies to these two flags, extended with profile-scoped
+defaults stored in `.commune-cli/profile.json` under `profiles.<name>.defaults`:
+
+1. Explicit flag (`--server-id` / `--channel-id`)
+2. Environment variable (`COMMUNE_SERVER_ID` / `COMMUNE_CHANNEL_ID`)
+3. Active profile's `defaults.serverId` / `defaults.channelId`
+4. Unresolved ⇒ `E_USAGE` (no hard-coded default — prompting is
+   forbidden by P5, so we fail fast with a hint pointing at
+   `commune-cli config defaults set`)
+
+The defaults are a separate block from the bootstrap-reserved `bootstrapServerId` /
+`bootstrapChannelId` fields — those describe `dev bootstrap` state, and
+collapsing the two concepts would break idempotency reasoning (P6). Defaults
+are edited via `config defaults set|show|clear`; commands consult them through
+`resolveServerId` / `resolveChannelId` in `commands/_helpers.ts`.
+
 ---
 
 ## 3. Architecture (at a glance)
@@ -329,6 +346,13 @@ something we _considered_ and said no to on purpose.
   context — trivial supply-chain attack.
 - **No "fuzzy" command matching.** Typos throw `E_USAGE`. Commander's
   "did-you-mean" is enough; an edit-distance matcher hides bugs.
+- **No cwd-aware config walk for defaults.** `config defaults` is
+  profile-scoped, not directory-scoped. A command run from any subdirectory
+  of the repo sees the same defaults as at the root — output stays
+  deterministic. `.editorconfig`-style discovery was considered and
+  rejected because it adds a hidden-state axis agents would need to reason
+  about. Use multiple profiles (`--profile`) when you need
+  per-context defaults.
 
 ---
 

@@ -36,8 +36,10 @@ tools/commune-cli/
 │   │   ├── context.ts     # per-invocation CommandContext
 │   │   ├── dev-secret.ts  # read-only accessor for .commune-cli/dev-secret (gateway-generated)
 │   │   ├── permissions.ts # CLI-side BigInt permission helpers (parse/format/decode/resolve names)
+│   │   ├── completion.ts  # shell completion script generators (bash/zsh/fish)
 │   │   ├── ws-client.ts   # reconnecting WebSocket wrapper (ws package, Bearer auth at upgrade)
 │   │   ├── csrf.test.ts   # CSRF double-submit header injection tests
+│   │   ├── completion.test.ts  # shell completion generators + collectCompletionData tests
 │   │   ├── debug.test.ts  # --debug/--trace HTTP diagnostics + header redaction tests
 │   │   ├── exit-code-coverage.test.ts  # meta-test: walks schema, validates every
 │   │   │                               # declared exit code has a test (drift gate)
@@ -65,6 +67,8 @@ tools/commune-cli/
 │   │   ├── doctor.ts      # diagnostic health checks (profile, token, gateway, auth, dev-token, gitignore)
 │   │   ├── doctor.test.ts # doctor handler tests
 │   │   ├── status.ts
+│   │   ├── completion.ts  # generate shell completion scripts (bash/zsh/fish)
+│   │   ├── completion.test.ts
 │   │   └── schema.ts
 │   └── lib/**/*.test.ts   # unit tests (co-located)
 └── __integration__/

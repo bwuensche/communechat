@@ -111,6 +111,64 @@ describe("profile store", () => {
     expect(warning).toBeNull();
   });
 
+  it("accepts an optional `defaults` block with serverId/channelId", async () => {
+    const entry = await saveProfile(
+      "dev",
+      {
+        apiUrl: "http://localhost:3000",
+        defaults: { serverId: "srv_abc", channelId: "ch_xyz" },
+      },
+      loc,
+    );
+    expect(entry.defaults?.serverId).toBe("srv_abc");
+    expect(entry.defaults?.channelId).toBe("ch_xyz");
+
+    const loaded = await loadProfile("dev", loc);
+    expect(loaded?.entry.defaults).toEqual({
+      serverId: "srv_abc",
+      channelId: "ch_xyz",
+    });
+  });
+
+  it("treats a profile without a `defaults` block as valid (backward compat)", async () => {
+    // Hand-write a profile file with no defaults field — mirrors what an
+    // older CLI version would have written.
+    await fs.mkdir(loc.dir, { recursive: true, mode: 0o700 });
+    await fs.writeFile(
+      loc.file,
+      JSON.stringify({
+        version: 1,
+        current: "dev",
+        profiles: {
+          dev: { apiUrl: "http://localhost:3000", token: "cmc_x" },
+        },
+      }),
+      { mode: 0o600 },
+    );
+    const loaded = await loadProfile("dev", loc);
+    expect(loaded?.entry.defaults).toBeUndefined();
+    expect(loaded?.entry.token).toBe("cmc_x");
+  });
+
+  it("rejects a malformed `defaults` block (non-string field)", async () => {
+    await fs.mkdir(loc.dir, { recursive: true, mode: 0o700 });
+    await fs.writeFile(
+      loc.file,
+      JSON.stringify({
+        version: 1,
+        current: "dev",
+        profiles: {
+          dev: {
+            apiUrl: "http://localhost:3000",
+            defaults: { serverId: 42 },
+          },
+        },
+      }),
+      { mode: 0o600 },
+    );
+    await expect(readProfileFile(loc)).rejects.toThrow();
+  });
+
   it("writeProfileFile survives concurrent writes under lock", async () => {
     // Prime the file so proper-lockfile has something to lock against.
     await writeProfileFile({ version: 1, current: "dev", profiles: {} }, loc);

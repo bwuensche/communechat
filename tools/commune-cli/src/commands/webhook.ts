@@ -14,7 +14,13 @@
 // ONCE. The gateway stores only the hash — the token is never recoverable.
 
 import type { Command } from "commander";
-import { emitSuccess, runHandler, withMeta } from "./_helpers";
+import {
+  emitSuccess,
+  resolveChannelId,
+  resolveServerId,
+  runHandler,
+  withMeta,
+} from "./_helpers";
 import { writeStream } from "../lib/output";
 import { CliError } from "../lib/errors";
 import type { CliClient, WithRequestId } from "../lib/client";
@@ -160,8 +166,14 @@ export function register(program: Command): void {
     .description(
       "Create a webhook for a channel. The raw token is shown ONCE — save it immediately.",
     )
-    .requiredOption("--server-id <id>", "Server to create the webhook in")
-    .requiredOption("--channel-id <id>", "Channel to post webhook messages to")
+    .option(
+      "--server-id <id>",
+      "Server to create the webhook in (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+    )
+    .option(
+      "--channel-id <id>",
+      "Channel to post webhook messages to (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)",
+    )
     .requiredOption("--name <name>", "Webhook name (1-64 chars)")
     .option(
       "--type <type>",
@@ -169,10 +181,10 @@ export function register(program: Command): void {
     )
     .action(
       runHandler<WebhookCreateOptions>(async (opts, ctx) => {
-        if (!opts.serverId || !opts.channelId || !opts.name) {
+        if (!opts.name) {
           throw new CliError({
             code: "E_USAGE",
-            message: "--server-id, --channel-id, and --name are required",
+            message: "--name is required",
           });
         }
         if (
@@ -184,9 +196,11 @@ export function register(program: Command): void {
             message: `--type must be one of: ${VALID_TYPES.join(", ")}`,
           });
         }
+        const serverId = resolveServerId(opts.serverId, ctx);
+        const channelId = resolveChannelId(opts.channelId, ctx);
         const result = await createWebhook(ctx.client, {
-          serverId: opts.serverId,
-          channelId: opts.channelId,
+          serverId,
+          channelId,
           name: opts.name,
           ...(opts.type ? { webhookType: opts.type } : {}),
         });
@@ -211,18 +225,14 @@ export function register(program: Command): void {
   const listCmd = webhook
     .command("list")
     .description("List all webhooks in a server (NDJSON stream)")
-    .requiredOption("--server-id <id>", "Server to list webhooks for")
+    .option(
+      "--server-id <id>",
+      "Server to list webhooks for (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+    )
     .action(
       runHandler<WebhookListOptions>(async (opts, ctx) => {
-        if (!opts.serverId) {
-          throw new CliError({
-            code: "E_USAGE",
-            message: "--server-id is required",
-          });
-        }
-        const result = await listWebhooks(ctx.client, {
-          serverId: opts.serverId,
-        });
+        const serverId = resolveServerId(opts.serverId, ctx);
+        const result = await listWebhooks(ctx.client, { serverId });
         writeStream(result.data.items, { requestId: result.requestId });
       }),
     );
@@ -238,18 +248,22 @@ export function register(program: Command): void {
     .description(
       "Regenerate the webhook secret. Old token is invalidated immediately. New token shown ONCE.",
     )
-    .requiredOption("--server-id <id>", "Server containing the webhook")
+    .option(
+      "--server-id <id>",
+      "Server containing the webhook (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+    )
     .requiredOption("--webhook-id <id>", "Webhook to rotate")
     .action(
       runHandler<WebhookIdOptions>(async (opts, ctx) => {
-        if (!opts.serverId || !opts.webhookId) {
+        if (!opts.webhookId) {
           throw new CliError({
             code: "E_USAGE",
-            message: "--server-id and --webhook-id are required",
+            message: "--webhook-id is required",
           });
         }
+        const serverId = resolveServerId(opts.serverId, ctx);
         const result = await rotateWebhook(ctx.client, {
-          serverId: opts.serverId,
+          serverId,
           webhookId: opts.webhookId,
         });
         emitSuccess(result.data, {
@@ -274,18 +288,22 @@ export function register(program: Command): void {
     .description(
       "Send a test payload through the webhook pipeline (creates a real message)",
     )
-    .requiredOption("--server-id <id>", "Server containing the webhook")
+    .option(
+      "--server-id <id>",
+      "Server containing the webhook (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+    )
     .requiredOption("--webhook-id <id>", "Webhook to test")
     .action(
       runHandler<WebhookIdOptions>(async (opts, ctx) => {
-        if (!opts.serverId || !opts.webhookId) {
+        if (!opts.webhookId) {
           throw new CliError({
             code: "E_USAGE",
-            message: "--server-id and --webhook-id are required",
+            message: "--webhook-id is required",
           });
         }
+        const serverId = resolveServerId(opts.serverId, ctx);
         const result = await testWebhook(ctx.client, {
-          serverId: opts.serverId,
+          serverId,
           webhookId: opts.webhookId,
         });
         emitSuccess(result.data, { requestId: result.requestId });
@@ -303,18 +321,22 @@ export function register(program: Command): void {
   const deliveriesCmd = webhook
     .command("deliveries")
     .description("List delivery history for a webhook (NDJSON stream)")
-    .requiredOption("--server-id <id>", "Server containing the webhook")
+    .option(
+      "--server-id <id>",
+      "Server containing the webhook (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+    )
     .requiredOption("--webhook-id <id>", "Webhook to inspect")
     .option("--limit <n>", "Max deliveries to return (default: 50)", "50")
     .option("--offset <n>", "Skip this many deliveries (default: 0)", "0")
     .action(
       runHandler<WebhookDeliveriesOptions>(async (opts, ctx) => {
-        if (!opts.serverId || !opts.webhookId) {
+        if (!opts.webhookId) {
           throw new CliError({
             code: "E_USAGE",
-            message: "--server-id and --webhook-id are required",
+            message: "--webhook-id is required",
           });
         }
+        const serverId = resolveServerId(opts.serverId, ctx);
         const limit = Number.parseInt(opts.limit ?? "50", 10);
         if (!Number.isFinite(limit) || limit <= 0) {
           throw new CliError({
@@ -330,7 +352,7 @@ export function register(program: Command): void {
           });
         }
         const result = await listDeliveries(ctx.client, {
-          serverId: opts.serverId,
+          serverId,
           webhookId: opts.webhookId,
           limit,
           ...(offset > 0 ? { offset } : {}),

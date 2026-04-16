@@ -66,6 +66,17 @@ const profileEntrySchema = z.object({
   email: z.string().optional(),
   bootstrapServerId: z.string().optional(),
   bootstrapChannelId: z.string().optional(),
+  // Runtime defaults used by `resolveServerId` / `resolveChannelId` when the
+  // corresponding --server-id / --channel-id flag is omitted. Edited via
+  // `commune-cli config defaults set|show|clear`. Separate from
+  // bootstrap*Id fields so `dev bootstrap` idempotency reasoning is
+  // unaffected. Both keys optional — empty object is valid.
+  defaults: z
+    .object({
+      serverId: z.string().optional(),
+      channelId: z.string().optional(),
+    })
+    .optional(),
 });
 
 const profileFileSchema = z.object({

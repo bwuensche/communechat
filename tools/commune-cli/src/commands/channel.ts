@@ -1,7 +1,7 @@
 // `commune-cli channel create` — create a text or voice channel in a server.
 
 import type { Command } from "commander";
-import { emitSuccess, runHandler, withMeta } from "./_helpers";
+import { emitSuccess, resolveServerId, runHandler, withMeta } from "./_helpers";
 import { CliError } from "../lib/errors";
 import type { CliClient, WithRequestId } from "../lib/client";
 
@@ -57,7 +57,10 @@ export function register(program: Command): void {
   const createCmd = channel
     .command("create")
     .description("Create a text or voice channel in a server")
-    .requiredOption("--server-id <id>", "Server to create the channel in")
+    .option(
+      "--server-id <id>",
+      "Server to create the channel in (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+    )
     .requiredOption("--name <name>", "Channel name")
     .option(
       "--type <type>",
@@ -68,12 +71,13 @@ export function register(program: Command): void {
     .option("--topic <text>", "Channel topic")
     .action(
       runHandler<ChannelCreateOptions>(async (opts, ctx) => {
-        if (!opts.serverId || !opts.name) {
+        if (!opts.name) {
           throw new CliError({
             code: "E_USAGE",
-            message: "--server-id and --name are required",
+            message: "--name is required",
           });
         }
+        const serverId = resolveServerId(opts.serverId, ctx);
         const type = opts.type ?? "text";
         if (type !== "text" && type !== "voice") {
           throw new CliError({
@@ -82,7 +86,7 @@ export function register(program: Command): void {
           });
         }
         const result = await createChannel(ctx.client, {
-          serverId: opts.serverId,
+          serverId,
           name: opts.name,
           type,
           ...(opts.categoryId ? { categoryId: opts.categoryId } : {}),

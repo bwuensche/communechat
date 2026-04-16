@@ -441,7 +441,7 @@ Bearer <token>`) bypass the Origin header check. Tokens are NOT
 - [x] ✅ `admin audit list --server-id --action --actor-id --target-type --limit --before`
       (ROADMAP originally said `--since`; actual API uses cursor pagination via `--before`)
 - [x] ✅ `admin settings get/set`
-- [ ] ⬜️ Document in README that admin commands fail fast outside the VPN
+- [x] ✅ Document in README that admin commands fail fast outside the VPN
 
 ---
 
@@ -463,12 +463,14 @@ Lower priority than surface expansion. Ship when someone has a concrete reason.
 - [ ] ⬜️ Verify `hc<AppType>()` + commander + zod imports still work
 - [ ] ⬜️ Update `DESIGN.md` section 8 to retire the CJS/ESM note
 
-### 4.3 Schema catalog as a published artifact
+### 4.3 Schema catalog as a published artifact ✅
 
-- [ ] ⬜️ `pnpm commune-cli schema --json > docs/commune-cli-schema.json` as a
-      build step (gitignored or committed?)
-- [ ] ⬜️ Reference from SKILL.md so agents know to read the file if the CLI
-      isn't invokable locally
+- [x] ✅ `pnpm --filter @commune/cli schema:generate` → committed to
+      `docs/commune-cli-schema.json` (1611 lines, 47 commands, pretty-printed).
+      Uses `scripts/generate-schema.ts` which calls the library directly
+      (no CLI process overhead, no envelope wrapper).
+- [x] ✅ SKILL.md updated to reference `docs/commune-cli-schema.json` as
+      the read-only fallback when the CLI isn't invokable locally.
 
 ### 4.4 Telemetry opt-in (maybe)
 
@@ -476,10 +478,21 @@ Lower priority than surface expansion. Ship when someone has a concrete reason.
       (b) local-only by default, (c) structured JSON to stderr. Non-goal
       until there's a real debugging need.
 
-### 4.5 Shell completion
+### 4.5 Shell completion ✅
 
-- [ ] ⬜️ `commune-cli completion bash` / `zsh` / `fish` — commander has
-      plugins for this. Low effort, nice for humans.
+- [x] ✅ `commune-cli completion bash` / `zsh` / `fish` — generates a shell
+      completion script to stdout. Scripts are generated dynamically by
+      walking the commander tree, so they stay in sync with the actual
+      commands. Install via `eval "$(commune-cli completion bash)"`.
+- [x] ✅ `lib/completion.ts` — pure functions: `collectCompletionData()` tree
+      walker, `generateBash()` / `generateZsh()` / `generateFish()` script
+      generators. No new dependencies.
+- [x] ✅ `writeRaw()` in `lib/output.ts` — raw text output for shell scripts
+      (deliberate I11 exception: completion scripts must be source-able).
+- [x] ✅ 36 new tests (27 lib/completion.test.ts + 5 commands/completion.test.ts + 4 via exit-code-coverage meta-test). Baseline 469 → 505. Schema
+      walker: 46 → 47 leaf commands.
+- [x] ✅ Grounded verification: all three shells generate valid scripts with
+      correct command names, subcommands, options, and descriptions.
 
 ### 4.6 Pre-commit hook for `.commune-cli/` gitignore
 
@@ -537,6 +550,44 @@ Lower priority than surface expansion. Ship when someone has a concrete reason.
 - [x] ✅ Bug fix: `auth login` withMeta now declares exit code 1 (E_GENERIC
       for missing access_token cookie) — previously undeclared but reachable
 - [x] ✅ Schema walker: 45 commands unchanged. Typecheck + lint clean.
+
+### 5.5 Profile-scoped `--server-id` / `--channel-id` defaults ✅
+
+Removes the repeated `--channel-id "$CHANNEL"` typing for humans and lets
+agents pin a working channel for a session without re-reading the profile
+file on every call.
+
+- [x] ✅ `profileEntrySchema` gains optional `defaults: { serverId?, channelId? }`
+      block. Additive, backward-compatible — profiles without the block
+      still parse unchanged.
+- [x] ✅ `buildContext()` surfaces `ctx.defaults` from the loaded profile
+      entry — single derivation point.
+- [x] ✅ `resolveServerId` / `resolveChannelId` / `resolveChannelIdOptional`
+      helpers in `commands/_helpers.ts` implement the extended P10
+      precedence: flag > `COMMUNE_SERVER_ID` / `COMMUNE_CHANNEL_ID` env >
+      profile default > throw `E_USAGE` (or return `undefined` for the
+      optional variant).
+- [x] ✅ `config defaults set|show|clear` — new command surface for
+      editing the block without hand-editing JSON. No HTTP, local profile
+      I/O only. Uses `writeProfileFile()` so writes stay atomic (I7).
+- [x] ✅ `requiredOption("--server-id"|"--channel-id")` replaced with
+      `option(…)` + resolver in: `message send/list`, `channel create`,
+      `role list/create/assign/add`, `file upload`, `webhook
+create/list/rotate/test/deliveries`, `events tail`.
+- [x] ✅ Help text on each affected flag explicitly calls out the fallback
+      chain.
+- [x] ✅ `doctor` grows a 7th check: "defaults" (warn when unset, pass when
+      at least one is set, reports the resolved value — no HTTP
+      validation in MVP).
+- [x] ✅ DESIGN.md section P10 extended; section 7 non-goals adds
+      "no cwd-walk for defaults" so future agents don't reopen the
+      question.
+- [x] ✅ 37 new unit tests (3 profile schema + 13 resolver + 17 config
+      handlers + 4 doctor checkDefaults). Baseline 507 → 544. Schema
+      walker: 47 → 50 leaf commands. Exit-code-coverage registry updated.
+- [x] ✅ `docs/commune-cli-schema.json` regenerated.
+- [x] ✅ `README.md` + `.claude/skills/commune-cli/SKILL.md` (Recipe 14)
+      updated with the sticky-defaults workflow.
 
 ### 5.4 `commune-cli doctor` ✅
 

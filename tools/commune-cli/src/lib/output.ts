@@ -99,6 +99,15 @@ export interface ProgressEvent {
 // Writers. These are the only direct stdout/stderr writes in the package.
 // ---------------------------------------------------------------------------
 
+/**
+ * Write raw text to stdout without envelope wrapping. Used exclusively by
+ * `completion <shell>` — the output is a shell script that must be
+ * source-able, not JSON. This is a deliberate exception to I11.
+ */
+export function writeRaw(text: string): void {
+  process.stdout.write(text);
+}
+
 function writeStdoutLine(line: string): void {
   process.stdout.write(line + "\n");
 }

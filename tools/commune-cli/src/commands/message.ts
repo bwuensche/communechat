@@ -1,7 +1,12 @@
 // `commune-cli message {send,list}` — post and retrieve messages.
 
 import type { Command } from "commander";
-import { emitSuccess, runHandler, withMeta } from "./_helpers";
+import {
+  emitSuccess,
+  resolveChannelId,
+  runHandler,
+  withMeta,
+} from "./_helpers";
 import { writeStream } from "../lib/output";
 import { CliError } from "../lib/errors";
 import type { CliClient, WithRequestId } from "../lib/client";
@@ -74,19 +79,23 @@ export function register(program: Command): void {
   const sendCmd = message
     .command("send")
     .description("Post a message to a channel")
-    .requiredOption("--channel-id <id>", "Target channel")
+    .option(
+      "--channel-id <id>",
+      "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)",
+    )
     .requiredOption("--content <text>", "Message body (1-2000 chars)")
     .option("--nonce <nonce>", "Client dedup nonce")
     .action(
       runHandler<MessageSendOptions>(async (opts, ctx) => {
-        if (!opts.channelId || !opts.content) {
+        if (!opts.content) {
           throw new CliError({
             code: "E_USAGE",
-            message: "--channel-id and --content are required",
+            message: "--content is required",
           });
         }
+        const channelId = resolveChannelId(opts.channelId, ctx);
         const result = await sendMessage(ctx.client, {
-          channelId: opts.channelId,
+          channelId,
           content: opts.content,
           ...(opts.nonce ? { nonce: opts.nonce } : {}),
         });
@@ -106,17 +115,15 @@ export function register(program: Command): void {
   const listCmd = message
     .command("list")
     .description("List recent messages in a channel (NDJSON stream)")
-    .requiredOption("--channel-id <id>", "Target channel")
+    .option(
+      "--channel-id <id>",
+      "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)",
+    )
     .option("--limit <n>", "How many messages to return (default: 50)", "50")
     .option("--before <id>", "Return messages older than this message ID")
     .action(
       runHandler<MessageListOptions>(async (opts, ctx) => {
-        if (!opts.channelId) {
-          throw new CliError({
-            code: "E_USAGE",
-            message: "--channel-id is required",
-          });
-        }
+        const channelId = resolveChannelId(opts.channelId, ctx);
         const limit = Number.parseInt(opts.limit ?? "50", 10);
         if (!Number.isFinite(limit) || limit <= 0) {
           throw new CliError({
@@ -125,7 +132,7 @@ export function register(program: Command): void {
           });
         }
         const result = await listMessages(ctx.client, {
-          channelId: opts.channelId,
+          channelId,
           limit,
           ...(opts.before ? { before: opts.before } : {}),
         });

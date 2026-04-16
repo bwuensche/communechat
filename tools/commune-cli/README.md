@@ -55,6 +55,13 @@ pnpm commune-cli message send \
 pnpm commune-cli message list \
   --channel-id $(jq -r '.profiles.dev.bootstrapChannelId' .commune-cli/profile.json) \
   --limit 5
+
+# 6. (Optional) Pin a default channel so --channel-id can be omitted.
+pnpm commune-cli config defaults set \
+  --channel-id $(jq -r '.profiles.dev.bootstrapChannelId' .commune-cli/profile.json)
+
+pnpm commune-cli message send --content 'no more --channel-id typing'
+pnpm commune-cli message list --limit 5
 ```
 
 > **Escape hatch.** `DEV_BOOTSTRAP_TOKEN` on the gateway and
@@ -130,11 +137,17 @@ startup and warns (but does not fail) if it is missing.
   `dev bootstrap` and `user create`. Normally unset in local dev — the
   gateway writes `.commune-cli/dev-secret` on first startup and the CLI
   reads it from there automatically.
+- `COMMUNE_SERVER_ID` / `COMMUNE_CHANNEL_ID` — fallback when `--server-id`
+  / `--channel-id` is omitted. Lower priority than the flag, higher than
+  the profile's `defaults` block.
 
 Precedence:
 
 - Profile fields (`--token`, `--url`): flag > env var > profile file.
 - Dev bootstrap token (`--dev-token`): flag > env var > `.commune-cli/dev-secret` file.
+- Server / channel IDs (`--server-id` / `--channel-id`): flag > env var >
+  profile `defaults.{serverId,channelId}` > fail with `E_USAGE`. Set via
+  `commune-cli config defaults set --channel-id <id>`.
 
 ## Debugging
 
@@ -166,6 +179,16 @@ Produces the full command catalog as a single JSON envelope. Every command
 carries a summary, description, args, options (with types), exit codes, and
 at least one example invocation. This is the agent-facing reference: read it
 once instead of re-reading skill docs.
+
+## Admin commands
+
+The `admin *` subcommands (`admin user`, `admin server`, `admin audit`,
+`admin settings`) hit the admin gateway on port 3005, which is restricted
+to the VPN in production. If the admin gateway is unreachable the commands
+fail fast with exit code 8 (network error) and a hint pointing at the URL.
+
+Configure the admin gateway URL via `--admin-url`, `COMMUNE_ADMIN_URL` env
+var, or the `adminUrl` field in your profile entry.
 
 ## Writing new commands
 

@@ -9,6 +9,7 @@ import {
   checkGateway,
   checkAuth,
   checkDevToken,
+  checkDefaults,
   checkGitignoreEntry,
   runDoctor,
   maskToken,
@@ -250,6 +251,37 @@ describe("checkGitignoreEntry", () => {
 });
 
 // ---------------------------------------------------------------------------
+// checkDefaults
+// ---------------------------------------------------------------------------
+
+describe("checkDefaults", () => {
+  it("warns when no defaults are set", () => {
+    const result = checkDefaults({});
+    expect(result.status).toBe("warn");
+    expect(result.detail).toContain("no profile defaults set");
+  });
+
+  it("passes when serverId is set", () => {
+    const result = checkDefaults({ serverId: "srv_abc" });
+    expect(result.status).toBe("pass");
+    expect(result.detail).toContain("srv_abc");
+  });
+
+  it("passes when channelId is set", () => {
+    const result = checkDefaults({ channelId: "ch_abc" });
+    expect(result.status).toBe("pass");
+    expect(result.detail).toContain("ch_abc");
+  });
+
+  it("passes and reports both when both are set", () => {
+    const result = checkDefaults({ serverId: "srv_1", channelId: "ch_1" });
+    expect(result.status).toBe("pass");
+    expect(result.detail).toContain("srv_1");
+    expect(result.detail).toContain("ch_1");
+  });
+});
+
+// ---------------------------------------------------------------------------
 // runDoctor (orchestrator)
 // ---------------------------------------------------------------------------
 
@@ -287,10 +319,11 @@ describe("runDoctor", () => {
       profile: { ...PROFILE, token: "cmc_test1234" },
       profileLocation: loc,
       devBootstrapToken: "dev-secret-val",
+      defaults: { serverId: "srv_1", channelId: "ch_1" },
     });
 
-    expect(result.checks).toHaveLength(6);
-    expect(result.summary).toEqual({ pass: 6, warn: 0, fail: 0 });
+    expect(result.checks).toHaveLength(7);
+    expect(result.summary).toEqual({ pass: 7, warn: 0, fail: 0 });
     for (const c of result.checks) {
       expect(c.status).toBe("pass");
     }
@@ -312,10 +345,11 @@ describe("runDoctor", () => {
       profile: { name: "dev", apiUrl: "http://localhost:3000" },
       profileLocation: loc,
       devBootstrapToken: undefined,
+      defaults: {},
     });
 
-    expect(result.checks).toHaveLength(6);
-    // All 6 checks should have run — none short-circuited
+    expect(result.checks).toHaveLength(7);
+    // All 7 checks should have run — none short-circuited
     const names = result.checks.map((c) => c.name);
     expect(names).toEqual([
       "profile",
@@ -324,12 +358,13 @@ describe("runDoctor", () => {
       "auth",
       "dev-token",
       "gitignore",
+      "defaults",
     ]);
 
-    // profile: warn (no entry), token: fail, gateway: fail, auth: fail,
-    // dev-token: warn, gitignore: warn
+    // profile: warn, token: fail, gateway: fail, auth: fail,
+    // dev-token: warn, gitignore: warn, defaults: warn
     expect(result.summary.pass).toBe(0);
-    expect(result.summary.fail + result.summary.warn).toBe(6);
+    expect(result.summary.fail + result.summary.warn).toBe(7);
   });
 
   it("exit code 1 scenario: summary has at least one fail", async () => {
@@ -340,6 +375,7 @@ describe("runDoctor", () => {
       client,
       profile: { name: "dev", apiUrl: "http://localhost:3000" },
       profileLocation: loc,
+      defaults: {},
     });
     // No token → token fails, auth fails (no token)
     expect(result.summary.fail).toBeGreaterThan(0);

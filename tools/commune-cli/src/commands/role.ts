@@ -21,7 +21,13 @@
 
 import type { Command } from "commander";
 
-import { emitSuccess, runHandler, splitCsv, withMeta } from "./_helpers";
+import {
+  emitSuccess,
+  resolveServerId,
+  runHandler,
+  splitCsv,
+  withMeta,
+} from "./_helpers";
 import { CliError } from "../lib/errors";
 import type { CliClient, WithRequestId } from "../lib/client";
 import {
@@ -342,16 +348,14 @@ export function register(program: Command): void {
   const listCmd = role
     .command("list")
     .description("List every role in a server (ordered by position desc)")
-    .requiredOption("--server-id <id>", "Server to list roles for")
+    .option(
+      "--server-id <id>",
+      "Server to list roles for (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+    )
     .action(
       runHandler<RoleListOptions>(async (opts, ctx) => {
-        if (!opts.serverId) {
-          throw new CliError({
-            code: "E_USAGE",
-            message: "--server-id is required",
-          });
-        }
-        const result = await listRoles(ctx.client, opts.serverId);
+        const serverId = resolveServerId(opts.serverId, ctx);
+        const result = await listRoles(ctx.client, serverId);
         emitSuccess(result.data, { requestId: result.requestId });
       }),
     );
@@ -365,7 +369,10 @@ export function register(program: Command): void {
   const createCmd = role
     .command("create")
     .description("Create a new role in a server")
-    .requiredOption("--server-id <id>", "Server to create the role in")
+    .option(
+      "--server-id <id>",
+      "Server to create the role in (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+    )
     .requiredOption("--name <name>", "Role name (1-64 chars)")
     .option("--color <hex>", "Hex color code (e.g. #FF5733)")
     .option(
@@ -374,14 +381,15 @@ export function register(program: Command): void {
     )
     .action(
       runHandler<RoleCreateOptions>(async (opts, ctx) => {
-        if (!opts.serverId || !opts.name) {
+        if (!opts.name) {
           throw new CliError({
             code: "E_USAGE",
-            message: "--server-id and --name are required",
+            message: "--name is required",
           });
         }
+        const serverId = resolveServerId(opts.serverId, ctx);
         const result = await createRole(ctx.client, {
-          serverId: opts.serverId,
+          serverId,
           name: opts.name,
           ...(opts.color ? { color: opts.color } : {}),
           ...(opts.permissions !== undefined
@@ -458,7 +466,10 @@ export function register(program: Command): void {
     .description(
       "Atomically replace a member's role set (SET semantics — prefer this for scripted workflows)",
     )
-    .requiredOption("--server-id <id>", "Server containing the member")
+    .option(
+      "--server-id <id>",
+      "Server containing the member (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+    )
     .requiredOption("--user-id <uid>", "Member to update")
     .requiredOption(
       "--role-ids <ids>",
@@ -466,12 +477,13 @@ export function register(program: Command): void {
     )
     .action(
       runHandler<RoleAssignOptions>(async (opts, ctx) => {
-        if (!opts.serverId || !opts.userId || !opts.roleIds) {
+        if (!opts.userId || !opts.roleIds) {
           throw new CliError({
             code: "E_USAGE",
-            message: "--server-id, --user-id, and --role-ids are required",
+            message: "--user-id and --role-ids are required",
           });
         }
+        const serverId = resolveServerId(opts.serverId, ctx);
         const roleIds = splitCsv(opts.roleIds);
         if (roleIds.length === 0) {
           throw new CliError({
@@ -481,7 +493,7 @@ export function register(program: Command): void {
           });
         }
         const result = await assignRoles(ctx.client, {
-          serverId: opts.serverId,
+          serverId,
           userId: opts.userId,
           roleIds,
         });
@@ -502,19 +514,23 @@ export function register(program: Command): void {
     .description(
       "Add ONE role to a member without clobbering existing roles (convenience — emits a warning when the race window is non-trivial)",
     )
-    .requiredOption("--server-id <id>", "Server containing the member")
+    .option(
+      "--server-id <id>",
+      "Server containing the member (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+    )
     .requiredOption("--user-id <uid>", "Member to update")
     .requiredOption("--role-id <rid>", "Role to add")
     .action(
       runHandler<RoleAddOptions>(async (opts, ctx) => {
-        if (!opts.serverId || !opts.userId || !opts.roleId) {
+        if (!opts.userId || !opts.roleId) {
           throw new CliError({
             code: "E_USAGE",
-            message: "--server-id, --user-id, and --role-id are required",
+            message: "--user-id and --role-id are required",
           });
         }
+        const serverId = resolveServerId(opts.serverId, ctx);
         const result = await addRoleToMember(ctx.client, {
-          serverId: opts.serverId,
+          serverId,
           userId: opts.userId,
           roleId: opts.roleId,
         });

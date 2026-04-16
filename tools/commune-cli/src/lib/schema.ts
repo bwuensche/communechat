@@ -72,7 +72,7 @@ export function getCommuneMeta(cmd: Command): CommuneCommandMeta | undefined {
 
 // Commander's typed option/argument shapes are internal — we use a loose
 // structural type rather than reach into `@types/commander`.
-interface CommanderOption {
+export interface CommanderOption {
   flags: string;
   description?: string;
   required?: boolean;
@@ -98,7 +98,7 @@ function optionType(opt: CommanderOption): string {
   return "string";
 }
 
-function optionName(flags: string): string {
+export function optionName(flags: string): string {
   // "--channel-id <id>" → "--channel-id"
   const parts = flags.split(/[\s,]+/).filter((p) => p.startsWith("--"));
   return parts[0] ?? flags;

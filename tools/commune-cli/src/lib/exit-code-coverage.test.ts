@@ -107,6 +107,14 @@ const COVERED: Record<string, number[]> = {
   // status.test.ts
   status: [0],
 
+  // completion.test.ts
+  completion: [0, 2],
+
+  // config.test.ts — local-only profile I/O
+  "config defaults set": [0, 1, 2],
+  "config defaults show": [0, 1],
+  "config defaults clear": [0, 1, 2],
+
   // lib/schema.test.ts
   schema: [0, 1],
 };
@@ -115,8 +123,8 @@ describe("exit code coverage meta-test", () => {
   const program = buildFullProgram();
   const commands = walkProgram(program);
 
-  it("schema walker still reports 46 leaf commands", () => {
-    expect(commands.length).toBe(46);
+  it("schema walker still reports 50 leaf commands", () => {
+    expect(commands.length).toBe(50);
   });
 
   it("coverage registry has an entry for every leaf command", () => {

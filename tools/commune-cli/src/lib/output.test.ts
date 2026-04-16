@@ -13,10 +13,8 @@ import { CliError } from "./errors";
 // with isTTY temporarily enabled.
 
 describe("output envelopes (JSON mode)", () => {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let stdoutSpy: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let stderrSpy: any;
+  let stdoutSpy: ReturnType<typeof vi.spyOn>;
+  let stderrSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     setOutputPreferences({ json: true, quiet: false });

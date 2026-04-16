@@ -20,9 +20,11 @@ import * as webhookCmd from "./webhook";
 import * as eventsCmd from "./events";
 import * as adminCmd from "./admin";
 import * as devCmd from "./dev";
+import * as completionCmd from "./completion";
 import * as schemaCmd from "./schema";
 import * as doctorCmd from "./doctor";
 import * as statusCmd from "./status";
+import * as configCmd from "./config";
 
 /**
  * Build the full CLI program tree (mirrors cli.ts but without the runtime
@@ -48,6 +50,8 @@ export function buildFullProgram(): Command {
   devCmd.register(program);
   doctorCmd.register(program);
   statusCmd.register(program);
+  configCmd.register(program);
+  completionCmd.register(program);
   schemaCmd.register(program);
 
   return program;

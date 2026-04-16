@@ -1,0 +1,1326 @@
+{
+  "version": "0.1.0",
+  "commands": [
+    {
+      "name": "auth login",
+      "summary": "Log in with email/password and store the token in the profile",
+      "description": "Log in with email/password and store the token in the profile",
+      "args": [],
+      "options": [
+        {
+          "name": "--email",
+          "type": "string",
+          "required": true,
+          "description": "Email address"
+        },
+        {
+          "name": "--password",
+          "type": "string",
+          "required": true,
+          "description": "Plaintext password (hashed client-side before sending)"
+        },
+        {
+          "name": "--profile",
+          "type": "string",
+          "required": false,
+          "description": "Profile to store the token under (defaults to the active profile)"
+        }
+      ],
+      "exitCodes": [0, 1, 2, 3, 4, 7, 8, 9],
+      "examples": [
+        "commune-cli auth login --email e2e-agent@test.local --password E2eTestPassword123!",
+        "commune-cli auth login --email me@example.com --password hunter2 --profile dev"
+      ]
+    },
+    {
+      "name": "auth logout",
+      "summary": "Clear the stored token from the active profile",
+      "description": "Clear the stored token from the active profile",
+      "args": [],
+      "options": [
+        {
+          "name": "--profile",
+          "type": "string",
+          "required": false,
+          "description": "Profile to clear the token from"
+        }
+      ],
+      "exitCodes": [0, 1],
+      "examples": [
+        "commune-cli auth logout",
+        "commune-cli auth logout --profile dev"
+      ]
+    },
+    {
+      "name": "auth whoami",
+      "summary": "Show the current authenticated user",
+      "description": "Show the current authenticated user (from GET /users/@me)",
+      "args": [],
+      "options": [],
+      "exitCodes": [0, 4, 8],
+      "examples": ["commune-cli auth whoami"]
+    },
+    {
+      "name": "token create",
+      "summary": "Create a new API token. The raw token is returned only once.",
+      "description": "Create a new API token. The raw token is returned only once.",
+      "args": [],
+      "options": [
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "description": "Human-readable label (1-64 chars)"
+        },
+        {
+          "name": "--scopes",
+          "type": "string",
+          "required": true,
+          "description": "Comma-separated scope list (e.g. messages:send,messages:read,ws:connect)"
+        },
+        {
+          "name": "--expires-days",
+          "type": "string",
+          "required": false,
+          "description": "Expire the token after N days (omit for no expiry)"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 7, 8, 9],
+      "examples": [
+        "commune-cli token create --name ci-bot --scopes messages:send,messages:read",
+        "commune-cli token create --name short-lived --scopes ws:connect --expires-days 7"
+      ]
+    },
+    {
+      "name": "token list",
+      "summary": "List all active API tokens for the authenticated user",
+      "description": "List all active API tokens for the authenticated user",
+      "args": [],
+      "options": [],
+      "exitCodes": [0, 4, 8, 9],
+      "examples": ["commune-cli token list", "commune-cli token list --json"]
+    },
+    {
+      "name": "token revoke",
+      "summary": "Revoke an API token by ID",
+      "description": "Revoke an API token by ID (soft-deletes it)",
+      "args": [
+        {
+          "name": "tokenId",
+          "required": true,
+          "variadic": false,
+          "description": "ID of the token to revoke"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": ["commune-cli token revoke tok_abc123"]
+    },
+    {
+      "name": "user create",
+      "summary": "Create a pre-verified dev user (requires a dev bootstrap token — flag, env, or .commune-cli/dev-secret)",
+      "description": "Create a pre-verified user via the dev bootstrap endpoint (requires a dev bootstrap token — flag, env, or .commune-cli/dev-secret)",
+      "args": [],
+      "options": [
+        {
+          "name": "--email",
+          "type": "string",
+          "required": true,
+          "description": "Email address"
+        },
+        {
+          "name": "--username",
+          "type": "string",
+          "required": true,
+          "description": "Username (3-32 chars, [a-zA-Z0-9_])"
+        },
+        {
+          "name": "--password",
+          "type": "string",
+          "required": true,
+          "description": "Plaintext password (hashed client-side)"
+        },
+        {
+          "name": "--display-name",
+          "type": "string",
+          "required": false,
+          "description": "Optional display name"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 6, 8, 9],
+      "examples": [
+        "commune-cli user create --email e2e-agent@test.local --username e2e_agent --password E2eTestPassword123!"
+      ]
+    },
+    {
+      "name": "server create",
+      "summary": "Create a new server",
+      "description": "Create a new server",
+      "args": [],
+      "options": [
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "description": "Server name"
+        },
+        {
+          "name": "--description",
+          "type": "string",
+          "required": false,
+          "description": "Server description"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 6, 7, 8, 9],
+      "examples": [
+        "commune-cli server create --name \"commune-cli dev\"",
+        "commune-cli server create --name \"e2e\" --description \"test rig\""
+      ]
+    },
+    {
+      "name": "channel create",
+      "summary": "Create a text or voice channel in a server",
+      "description": "Create a text or voice channel in a server",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Server to create the channel in (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "description": "Channel name"
+        },
+        {
+          "name": "--type",
+          "type": "string",
+          "required": false,
+          "description": "Channel type: text | voice (default: text)",
+          "default": "text"
+        },
+        {
+          "name": "--category-id",
+          "type": "string",
+          "required": false,
+          "description": "Place the channel inside this category"
+        },
+        {
+          "name": "--topic",
+          "type": "string",
+          "required": false,
+          "description": "Channel topic"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli channel create --server-id srv_abc --name general",
+        "commune-cli channel create --server-id srv_abc --name voice-1 --type voice"
+      ]
+    },
+    {
+      "name": "message send",
+      "summary": "Post a message to a channel",
+      "description": "Post a message to a channel",
+      "args": [],
+      "options": [
+        {
+          "name": "--channel-id",
+          "type": "string",
+          "required": false,
+          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+        },
+        {
+          "name": "--content",
+          "type": "string",
+          "required": true,
+          "description": "Message body (1-2000 chars)"
+        },
+        {
+          "name": "--nonce",
+          "type": "string",
+          "required": false,
+          "description": "Client dedup nonce"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 7, 8, 9],
+      "examples": [
+        "commune-cli message send --channel-id ch_abc --content 'hello'",
+        "commune-cli message send --channel-id ch_abc --content 'hi' --nonce deadbeef"
+      ]
+    },
+    {
+      "name": "message list",
+      "summary": "List recent messages in a channel (NDJSON stream)",
+      "description": "List recent messages in a channel (NDJSON stream)",
+      "args": [],
+      "options": [
+        {
+          "name": "--channel-id",
+          "type": "string",
+          "required": false,
+          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+        },
+        {
+          "name": "--limit",
+          "type": "string",
+          "required": false,
+          "description": "How many messages to return (default: 50)",
+          "default": "50"
+        },
+        {
+          "name": "--before",
+          "type": "string",
+          "required": false,
+          "description": "Return messages older than this message ID"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli message list --channel-id ch_abc --limit 20",
+        "commune-cli message list --channel-id ch_abc --before msg_xyz"
+      ]
+    },
+    {
+      "name": "file upload",
+      "summary": "Upload a local file to a channel",
+      "description": "Upload a local file to a channel",
+      "args": [],
+      "options": [
+        {
+          "name": "--channel-id",
+          "type": "string",
+          "required": false,
+          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+        },
+        {
+          "name": "--path",
+          "type": "string",
+          "required": true,
+          "description": "Local path to the file to upload"
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": false,
+          "description": "Override the filename sent to the server (defaults to the basename of --path)"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 7, 8, 9],
+      "examples": [
+        "commune-cli file upload --channel-id ch_abc --path ./artifact.png",
+        "commune-cli file upload --channel-id ch_abc --path ./report.pdf --name release-notes.pdf"
+      ]
+    },
+    {
+      "name": "file get",
+      "summary": "Download a file or fetch metadata",
+      "description": "Download a file to disk, or fetch metadata only",
+      "args": [
+        {
+          "name": "fileId",
+          "required": true,
+          "variadic": false,
+          "description": "File ID (UUID)"
+        }
+      ],
+      "options": [
+        {
+          "name": "--output",
+          "type": "string",
+          "required": false,
+          "description": "Save the binary content to this path"
+        },
+        {
+          "name": "--metadata-only",
+          "type": "boolean",
+          "required": false,
+          "description": "Fetch metadata only; do not download binary content"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli file get f_abc --metadata-only",
+        "commune-cli file get f_abc --output ./download.bin"
+      ]
+    },
+    {
+      "name": "file delete",
+      "summary": "Delete a file by ID",
+      "description": "Delete a file by ID",
+      "args": [
+        {
+          "name": "fileId",
+          "required": true,
+          "variadic": false,
+          "description": "File ID (UUID)"
+        }
+      ],
+      "options": [
+        {
+          "name": "--yes",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm destructive operation"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": ["commune-cli file delete f_abc --yes"]
+    },
+    {
+      "name": "role list",
+      "summary": "List every role in a server",
+      "description": "List every role in a server (ordered by position desc)",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Server to list roles for (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": ["commune-cli role list --server-id srv_abc"]
+    },
+    {
+      "name": "role create",
+      "summary": "Create a new role in a server",
+      "description": "Create a new role in a server",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Server to create the role in (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "description": "Role name (1-64 chars)"
+        },
+        {
+          "name": "--color",
+          "type": "string",
+          "required": false,
+          "description": "Hex color code (e.g. #FF5733)"
+        },
+        {
+          "name": "--permissions",
+          "type": "string",
+          "required": false,
+          "description": "Permission bitmap as an unsigned decimal string"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 6, 8, 9],
+      "examples": [
+        "commune-cli role create --server-id srv_abc --name moderators",
+        "commune-cli role create --server-id srv_abc --name viewers --permissions 1024"
+      ]
+    },
+    {
+      "name": "role patch",
+      "summary": "Update a role's name, color, or permissions",
+      "description": "Update a role's name, color, or permissions",
+      "args": [],
+      "options": [
+        {
+          "name": "--role-id",
+          "type": "string",
+          "required": true,
+          "description": "Role to update"
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": false,
+          "description": "New name"
+        },
+        {
+          "name": "--color",
+          "type": "string",
+          "required": false,
+          "description": "New hex color"
+        },
+        {
+          "name": "--permissions",
+          "type": "string",
+          "required": false,
+          "description": "Replace the full permission bitmap (mutually exclusive with --add/--remove)"
+        },
+        {
+          "name": "--add",
+          "type": "string",
+          "required": false,
+          "description": "Comma-separated permission catalog keys to enable (e.g. UPLOAD_ARTIFACTS,VIEW_ARTIFACTS)"
+        },
+        {
+          "name": "--remove",
+          "type": "string",
+          "required": false,
+          "description": "Comma-separated permission catalog keys to disable"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli role patch --role-id r_abc --name leads",
+        "commune-cli role patch --role-id r_abc --add UPLOAD_ARTIFACTS,VIEW_ARTIFACTS",
+        "commune-cli role patch --role-id r_abc --permissions 0"
+      ]
+    },
+    {
+      "name": "role assign",
+      "summary": "Atomically replace a member's role set",
+      "description": "Atomically replace a member's role set (SET semantics — prefer this for scripted workflows)",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Server containing the member (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+        },
+        {
+          "name": "--user-id",
+          "type": "string",
+          "required": true,
+          "description": "Member to update"
+        },
+        {
+          "name": "--role-ids",
+          "type": "string",
+          "required": true,
+          "description": "Comma-separated role ids to set (replaces the full list; use 'role add' to merge without clobbering)"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli role assign --server-id srv_abc --user-id u_x --role-ids r_mod,r_writer"
+      ]
+    },
+    {
+      "name": "role add",
+      "summary": "Add one role to a member (read-modify-write convenience)",
+      "description": "Add ONE role to a member without clobbering existing roles (convenience — emits a warning when the race window is non-trivial)",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Server containing the member (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+        },
+        {
+          "name": "--user-id",
+          "type": "string",
+          "required": true,
+          "description": "Member to update"
+        },
+        {
+          "name": "--role-id",
+          "type": "string",
+          "required": true,
+          "description": "Role to add"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli role add --server-id srv_abc --user-id u_x --role-id r_writer"
+      ]
+    },
+    {
+      "name": "role permissions",
+      "summary": "Decode a permission bitmap into catalog entries (local, no network)",
+      "description": "Decode a permission bitmap into its catalog entries (local)",
+      "args": [],
+      "options": [
+        {
+          "name": "--describe",
+          "type": "string",
+          "required": true,
+          "description": "Permission bitmap as an unsigned decimal string"
+        }
+      ],
+      "exitCodes": [0, 2, 3],
+      "examples": [
+        "commune-cli role permissions --describe 4398046511104",
+        "commune-cli role permissions --describe 0"
+      ]
+    },
+    {
+      "name": "dm create",
+      "summary": "Find or create a 1:1 DM conversation (idempotent)",
+      "description": "Find or create a 1:1 DM conversation with a user (idempotent)",
+      "args": [],
+      "options": [
+        {
+          "name": "--user-id",
+          "type": "string",
+          "required": true,
+          "description": "Target user to DM"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": ["commune-cli dm create --user-id u_abc"]
+    },
+    {
+      "name": "dm create-group",
+      "summary": "Create a group DM with 1-9 other participants",
+      "description": "Create a group DM with 1-9 other participants",
+      "args": [],
+      "options": [
+        {
+          "name": "--user-ids",
+          "type": "string",
+          "required": true,
+          "description": "Comma-separated participant user IDs"
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": false,
+          "description": "Group conversation name"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli dm create-group --user-ids u_a,u_b --name 'project team'"
+      ]
+    },
+    {
+      "name": "dm list",
+      "summary": "List your DM conversations (NDJSON stream)",
+      "description": "List your DM conversations (NDJSON stream)",
+      "args": [],
+      "options": [
+        {
+          "name": "--limit",
+          "type": "string",
+          "required": false,
+          "description": "Max conversations to return (default: 50)",
+          "default": "50"
+        },
+        {
+          "name": "--before",
+          "type": "string",
+          "required": false,
+          "description": "Cursor: return conversations older than this ID"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 8, 9],
+      "examples": [
+        "commune-cli dm list --limit 10",
+        "commune-cli dm list --before conv_xyz"
+      ]
+    },
+    {
+      "name": "dm send",
+      "summary": "Send a DM message",
+      "description": "Send a DM message via REST",
+      "args": [],
+      "options": [
+        {
+          "name": "--conversation-id",
+          "type": "string",
+          "required": true,
+          "description": "Target conversation"
+        },
+        {
+          "name": "--content",
+          "type": "string",
+          "required": true,
+          "description": "Message body (1-2000 chars)"
+        },
+        {
+          "name": "--nonce",
+          "type": "string",
+          "required": false,
+          "description": "Client dedup nonce"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli dm send --conversation-id conv_abc --content 'hello'"
+      ]
+    },
+    {
+      "name": "dm messages",
+      "summary": "List messages in a DM conversation (NDJSON stream)",
+      "description": "List messages in a DM conversation (NDJSON stream)",
+      "args": [],
+      "options": [
+        {
+          "name": "--conversation-id",
+          "type": "string",
+          "required": true,
+          "description": "Target conversation"
+        },
+        {
+          "name": "--limit",
+          "type": "string",
+          "required": false,
+          "description": "Max messages to return (default: 50)",
+          "default": "50"
+        },
+        {
+          "name": "--before",
+          "type": "string",
+          "required": false,
+          "description": "Cursor: return messages older than this ID"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli dm messages --conversation-id conv_abc --limit 20"
+      ]
+    },
+    {
+      "name": "webhook create",
+      "summary": "Create a webhook (token shown ONCE — save immediately)",
+      "description": "Create a webhook for a channel. The raw token is shown ONCE — save it immediately.",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Server to create the webhook in (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+        },
+        {
+          "name": "--channel-id",
+          "type": "string",
+          "required": false,
+          "description": "Channel to post webhook messages to (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "description": "Webhook name (1-64 chars)"
+        },
+        {
+          "name": "--type",
+          "type": "string",
+          "required": false,
+          "description": "Webhook type: generic | alertmanager | grafana | github | gitlab (default: generic)"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 7, 8, 9],
+      "examples": [
+        "commune-cli webhook create --server-id srv_abc --channel-id ch_1 --name alerts",
+        "commune-cli webhook create --server-id srv_abc --channel-id ch_1 --name grafana-hook --type grafana"
+      ]
+    },
+    {
+      "name": "webhook list",
+      "summary": "List all webhooks in a server (NDJSON stream)",
+      "description": "List all webhooks in a server (NDJSON stream)",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Server to list webhooks for (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 8, 9],
+      "examples": ["commune-cli webhook list --server-id srv_abc"]
+    },
+    {
+      "name": "webhook rotate",
+      "summary": "Regenerate the webhook secret (new token shown ONCE)",
+      "description": "Regenerate the webhook secret. Old token is invalidated immediately. New token shown ONCE.",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Server containing the webhook (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+        },
+        {
+          "name": "--webhook-id",
+          "type": "string",
+          "required": true,
+          "description": "Webhook to rotate"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli webhook rotate --server-id srv_abc --webhook-id wh_1"
+      ]
+    },
+    {
+      "name": "webhook test",
+      "summary": "Send a test payload through the webhook (creates a real message)",
+      "description": "Send a test payload through the webhook pipeline (creates a real message)",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Server containing the webhook (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+        },
+        {
+          "name": "--webhook-id",
+          "type": "string",
+          "required": true,
+          "description": "Webhook to test"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli webhook test --server-id srv_abc --webhook-id wh_1"
+      ]
+    },
+    {
+      "name": "webhook deliveries",
+      "summary": "List delivery history for a webhook (NDJSON stream)",
+      "description": "List delivery history for a webhook (NDJSON stream)",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Server containing the webhook (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+        },
+        {
+          "name": "--webhook-id",
+          "type": "string",
+          "required": true,
+          "description": "Webhook to inspect"
+        },
+        {
+          "name": "--limit",
+          "type": "string",
+          "required": false,
+          "description": "Max deliveries to return (default: 50)",
+          "default": "50"
+        },
+        {
+          "name": "--offset",
+          "type": "string",
+          "required": false,
+          "description": "Skip this many deliveries (default: 0)",
+          "default": "0"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli webhook deliveries --server-id srv_abc --webhook-id wh_1 --limit 10"
+      ]
+    },
+    {
+      "name": "events tail",
+      "summary": "Stream real-time events as NDJSON (SIGINT to stop, --limit/--timeout for bounded runs)",
+      "description": "Stream real-time events as NDJSON. Receives all events for every server the user belongs to; filter flags are applied client-side.",
+      "args": [],
+      "options": [
+        {
+          "name": "--channel-id",
+          "type": "string",
+          "required": false,
+          "description": "Only emit events for this channel (client-side filter; default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+        },
+        {
+          "name": "--type",
+          "type": "string",
+          "required": false,
+          "description": "Only emit these event types, comma-separated (e.g. message:new,typing:update)"
+        },
+        {
+          "name": "--limit",
+          "type": "string",
+          "required": false,
+          "description": "Stop after N events"
+        },
+        {
+          "name": "--timeout",
+          "type": "string",
+          "required": false,
+          "description": "Stop after this many milliseconds"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 8],
+      "examples": [
+        "commune-cli events tail --channel-id ch_abc --limit 10",
+        "commune-cli events tail --type message:new --timeout 5000",
+        "commune-cli events tail --channel-id ch_abc --type message:new,typing:update"
+      ]
+    },
+    {
+      "name": "admin user list",
+      "summary": "List platform users with optional filters (NDJSON stream)",
+      "description": "List platform users with optional filters (NDJSON stream)",
+      "args": [],
+      "options": [
+        {
+          "name": "--search",
+          "type": "string",
+          "required": false,
+          "description": "Filter by username or email"
+        },
+        {
+          "name": "--verified",
+          "type": "string",
+          "required": false,
+          "description": "Filter by email verification (true|false)"
+        },
+        {
+          "name": "--suspended",
+          "type": "string",
+          "required": false,
+          "description": "Filter by suspension status (true|false)"
+        },
+        {
+          "name": "--admin",
+          "type": "string",
+          "required": false,
+          "description": "Filter by global admin status (true|false)"
+        },
+        {
+          "name": "--limit",
+          "type": "string",
+          "required": false,
+          "description": "Max users to return (default: 20)",
+          "default": "20"
+        },
+        {
+          "name": "--offset",
+          "type": "string",
+          "required": false,
+          "description": "Pagination offset (default: 0)",
+          "default": "0"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 7, 8, 9],
+      "examples": [
+        "commune-cli admin user list --suspended true --limit 10",
+        "commune-cli admin user list --search alice"
+      ]
+    },
+    {
+      "name": "admin user get",
+      "summary": "Get a single user with activity and server count",
+      "description": "Get a single user with activity and server count",
+      "args": [
+        {
+          "name": "userId",
+          "required": true,
+          "variadic": false,
+          "description": "User ID (UUID)"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2, 4, 5, 7, 8, 9],
+      "examples": [
+        "commune-cli admin user get 550e8400-e29b-41d4-a716-446655440000"
+      ]
+    },
+    {
+      "name": "admin user suspend",
+      "summary": "Suspend a user account",
+      "description": "Suspend a user account",
+      "args": [
+        {
+          "name": "userId",
+          "required": true,
+          "variadic": false,
+          "description": "User ID (UUID)"
+        }
+      ],
+      "options": [
+        {
+          "name": "--reason",
+          "type": "string",
+          "required": true,
+          "description": "Suspension reason (1-1000 chars)"
+        },
+        {
+          "name": "--expires-at",
+          "type": "string",
+          "required": false,
+          "description": "ISO 8601 expiration (optional)"
+        },
+        {
+          "name": "--yes",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm destructive operation"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 7, 8, 9],
+      "examples": [
+        "commune-cli admin user suspend u_abc --reason \"TOS violation\" --yes"
+      ]
+    },
+    {
+      "name": "admin user unsuspend",
+      "summary": "Lift a user suspension",
+      "description": "Lift a user suspension",
+      "args": [
+        {
+          "name": "userId",
+          "required": true,
+          "variadic": false,
+          "description": "User ID (UUID)"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2, 4, 5, 7, 8, 9],
+      "examples": ["commune-cli admin user unsuspend u_abc"]
+    },
+    {
+      "name": "admin user delete",
+      "summary": "Permanently delete a user account",
+      "description": "Permanently delete a user account",
+      "args": [
+        {
+          "name": "userId",
+          "required": true,
+          "variadic": false,
+          "description": "User ID (UUID)"
+        }
+      ],
+      "options": [
+        {
+          "name": "--yes",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm destructive operation"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 7, 8, 9],
+      "examples": ["commune-cli admin user delete u_abc --yes"]
+    },
+    {
+      "name": "admin server list",
+      "summary": "List platform servers with member/channel counts (NDJSON stream)",
+      "description": "List platform servers with member/channel counts (NDJSON stream)",
+      "args": [],
+      "options": [
+        {
+          "name": "--search",
+          "type": "string",
+          "required": false,
+          "description": "Filter by server name"
+        },
+        {
+          "name": "--limit",
+          "type": "string",
+          "required": false,
+          "description": "Max servers to return (default: 20)",
+          "default": "20"
+        },
+        {
+          "name": "--offset",
+          "type": "string",
+          "required": false,
+          "description": "Pagination offset (default: 0)",
+          "default": "0"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 7, 8, 9],
+      "examples": ["commune-cli admin server list --search test --limit 10"]
+    },
+    {
+      "name": "admin audit list",
+      "summary": "List audit log entries for a server (NDJSON stream)",
+      "description": "List audit log entries for a server (NDJSON stream)",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": true,
+          "description": "Server ID to query"
+        },
+        {
+          "name": "--action",
+          "type": "string",
+          "required": false,
+          "description": "Filter by action type (e.g. MEMBER_BAN)"
+        },
+        {
+          "name": "--actor-id",
+          "type": "string",
+          "required": false,
+          "description": "Filter by actor ID"
+        },
+        {
+          "name": "--target-type",
+          "type": "string",
+          "required": false,
+          "description": "Filter by target type (e.g. member)"
+        },
+        {
+          "name": "--target-id",
+          "type": "string",
+          "required": false,
+          "description": "Filter by target ID"
+        },
+        {
+          "name": "--limit",
+          "type": "string",
+          "required": false,
+          "description": "Max entries to return (default: 50)",
+          "default": "50"
+        },
+        {
+          "name": "--before",
+          "type": "string",
+          "required": false,
+          "description": "Cursor: return entries before this ID"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 7, 8, 9],
+      "examples": [
+        "commune-cli admin audit list --server-id s_abc --action MEMBER_BAN --limit 50"
+      ]
+    },
+    {
+      "name": "admin settings get",
+      "summary": "Get current platform settings",
+      "description": "Get current platform settings",
+      "args": [],
+      "options": [],
+      "exitCodes": [0, 4, 7, 8, 9],
+      "examples": ["commune-cli admin settings get"]
+    },
+    {
+      "name": "admin settings set",
+      "summary": "Update platform settings",
+      "description": "Update platform settings",
+      "args": [],
+      "options": [
+        {
+          "name": "--max-screen-share-quality",
+          "type": "string",
+          "required": false,
+          "description": "Screen share quality (720p30, 1080p30, 1080p60, 1440p30, 1440p60)"
+        },
+        {
+          "name": "--file-upload-max-size-mb",
+          "type": "string",
+          "required": false,
+          "description": "Max file upload size in MB (1-100)"
+        },
+        {
+          "name": "--registration-enabled",
+          "type": "string",
+          "required": false,
+          "description": "Enable or disable user registration (true|false)"
+        },
+        {
+          "name": "--yes",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm destructive operation"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 7, 8, 9],
+      "examples": [
+        "commune-cli admin settings set --registration-enabled false --yes",
+        "commune-cli admin settings set --file-upload-max-size-mb 50 --yes"
+      ]
+    },
+    {
+      "name": "dev bootstrap",
+      "summary": "Provision a full e2e environment (users, token, server, channel). Idempotent.",
+      "description": "Provision a full e2e environment (users, token, server, channel). Idempotent.",
+      "args": [],
+      "options": [
+        {
+          "name": "--fresh",
+          "type": "boolean",
+          "required": false,
+          "description": "Run `dev reset` first to wipe any prior state"
+        },
+        {
+          "name": "--profile",
+          "type": "string",
+          "required": false,
+          "description": "Profile to write credentials into (default: dev)"
+        },
+        {
+          "name": "--grant-artifacts",
+          "type": "boolean",
+          "required": false,
+          "description": "After provisioning, grant VIEW_ARTIFACTS | UPLOAD_ARTIFACTS to @everyone on the bootstrap server (idempotent)"
+        }
+      ],
+      "exitCodes": [0, 1, 4, 8, 9],
+      "examples": [
+        "commune-cli dev bootstrap",
+        "commune-cli dev bootstrap --fresh",
+        "commune-cli dev bootstrap --grant-artifacts"
+      ]
+    },
+    {
+      "name": "dev reset",
+      "summary": "Tear down the bootstrap state and clear the profile",
+      "description": "Tear down the bootstrap state (deletes server, revokes bootstrap token, clears profile)",
+      "args": [],
+      "options": [
+        {
+          "name": "--profile",
+          "type": "string",
+          "required": false,
+          "description": "Profile to reset (default: active)"
+        }
+      ],
+      "exitCodes": [0, 1, 4, 8, 9],
+      "examples": ["commune-cli dev reset"]
+    },
+    {
+      "name": "dev impersonate",
+      "summary": "Print a profile template for the named user",
+      "description": "Print profile snippet for the named user (requires session auth)",
+      "args": [
+        {
+          "name": "emailOrUsername",
+          "required": true,
+          "variadic": false,
+          "description": "Email or username to impersonate"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2],
+      "examples": ["commune-cli dev impersonate e2e-human@test.local"]
+    },
+    {
+      "name": "doctor",
+      "summary": "Run diagnostic checks: profile, token, gateway, auth, dev-token, gitignore, defaults",
+      "description": "Run diagnostic checks: profile, token, gateway, auth, dev-token, gitignore, defaults",
+      "args": [],
+      "options": [],
+      "exitCodes": [0, 1],
+      "examples": [
+        "commune-cli doctor",
+        "commune-cli doctor --json",
+        "commune-cli doctor --url http://staging.example.com:3000"
+      ]
+    },
+    {
+      "name": "status",
+      "summary": "Report gateway reachability and the current authenticated user",
+      "description": "Report gateway reachability and the current authenticated user",
+      "args": [],
+      "options": [],
+      "exitCodes": [0],
+      "examples": ["commune-cli status", "commune-cli status --json"]
+    },
+    {
+      "name": "config defaults set",
+      "summary": "Set default --server-id / --channel-id on the active profile (local only, no HTTP)",
+      "description": "Set default --server-id and/or --channel-id on the active profile",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Default server id for commands that need one"
+        },
+        {
+          "name": "--channel-id",
+          "type": "string",
+          "required": false,
+          "description": "Default channel id for commands that need one"
+        }
+      ],
+      "exitCodes": [0, 1, 2],
+      "examples": [
+        "commune-cli config defaults set --channel-id ch_abc",
+        "commune-cli config defaults set --server-id srv_abc --channel-id ch_abc"
+      ]
+    },
+    {
+      "name": "config defaults show",
+      "summary": "Show default --server-id / --channel-id for the active profile",
+      "description": "Show the current defaults for the active profile",
+      "args": [],
+      "options": [],
+      "exitCodes": [0, 1],
+      "examples": ["commune-cli config defaults show"]
+    },
+    {
+      "name": "config defaults clear",
+      "summary": "Remove one or both defaults from the active profile",
+      "description": "Remove one or both defaults from the active profile",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "boolean",
+          "required": false,
+          "description": "Clear only the default server id"
+        },
+        {
+          "name": "--channel-id",
+          "type": "boolean",
+          "required": false,
+          "description": "Clear only the default channel id"
+        },
+        {
+          "name": "--all",
+          "type": "boolean",
+          "required": false,
+          "description": "Clear both defaults"
+        }
+      ],
+      "exitCodes": [0, 1, 2],
+      "examples": [
+        "commune-cli config defaults clear --channel-id",
+        "commune-cli config defaults clear --all"
+      ]
+    },
+    {
+      "name": "completion",
+      "summary": "Generate shell completion scripts for bash, zsh, or fish",
+      "description": "Generate shell completion scripts for bash, zsh, or fish",
+      "args": [
+        {
+          "name": "shell",
+          "required": true,
+          "variadic": false,
+          "description": "Shell to generate completions for (bash, zsh, fish)"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2],
+      "examples": [
+        "eval \"$(commune-cli completion bash)\"",
+        "commune-cli completion zsh > ~/.zfunc/_commune-cli",
+        "commune-cli completion fish | source"
+      ]
+    },
+    {
+      "name": "schema",
+      "summary": "Dump the full command catalog as JSON for agent consumption",
+      "description": "Dump the full command catalog as JSON for agent consumption",
+      "args": [],
+      "options": [
+        {
+          "name": "--json",
+          "type": "boolean",
+          "required": false,
+          "description": "Force JSON output (alias for the global --json)"
+        }
+      ],
+      "exitCodes": [0, 1],
+      "examples": [
+        "commune-cli schema --json",
+        "commune-cli schema --json | jq '.commands | length'"
+      ]
+    }
+  ]
+}

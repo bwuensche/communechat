@@ -26,9 +26,11 @@ import * as webhookCmd from "./commands/webhook";
 import * as eventsCmd from "./commands/events";
 import * as adminCmd from "./commands/admin";
 import * as devCmd from "./commands/dev";
+import * as completionCmd from "./commands/completion";
 import * as schemaCmd from "./commands/schema";
 import * as doctorCmd from "./commands/doctor";
 import * as statusCmd from "./commands/status";
+import * as configCmd from "./commands/config";
 
 const program = new Command("commune-cli");
 
@@ -99,6 +101,8 @@ Environment:
   COMMUNE_ADMIN_API_KEY      Admin API key for \`admin\` commands
   COMMUNE_TOKEN              Default bearer token
   COMMUNE_DEV_BOOTSTRAP_TOKEN Dev bootstrap token for \`dev bootstrap\` and \`user create\`
+  COMMUNE_SERVER_ID          Default --server-id (below env; profile defaults below that)
+  COMMUNE_CHANNEL_ID         Default --channel-id (below env; profile defaults below that)
 
 Machine-readable catalog:
   commune-cli schema --json   # full command reference for agents
@@ -131,6 +135,8 @@ adminCmd.register(program);
 devCmd.register(program);
 doctorCmd.register(program);
 statusCmd.register(program);
+configCmd.register(program);
+completionCmd.register(program);
 schemaCmd.register(program);
 
 async function main(): Promise<void> {

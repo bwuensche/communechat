@@ -21,7 +21,12 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { Command } from "commander";
 
-import { emitSuccess, runHandler, withMeta } from "./_helpers";
+import {
+  emitSuccess,
+  resolveChannelId,
+  runHandler,
+  withMeta,
+} from "./_helpers";
 import { CliError } from "../lib/errors";
 import type { CliClient, WithRequestId } from "../lib/client";
 import {
@@ -230,7 +235,10 @@ export function register(program: Command): void {
   const uploadCmd = file
     .command("upload")
     .description("Upload a local file to a channel")
-    .requiredOption("--channel-id <id>", "Target channel (UUID)")
+    .option(
+      "--channel-id <id>",
+      "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)",
+    )
     .requiredOption("--path <path>", "Local path to the file to upload")
     .option(
       "--name <filename>",
@@ -238,14 +246,15 @@ export function register(program: Command): void {
     )
     .action(
       runHandler<FileUploadOptions>(async (opts, ctx) => {
-        if (!opts.channelId || !opts.path) {
+        if (!opts.path) {
           throw new CliError({
             code: "E_USAGE",
-            message: "--channel-id and --path are required",
+            message: "--path is required",
           });
         }
+        const channelId = resolveChannelId(opts.channelId, ctx);
         const result = await uploadFile(ctx.client, {
-          channelId: opts.channelId,
+          channelId,
           path: opts.path,
           ...(opts.name ? { name: opts.name } : {}),
         });

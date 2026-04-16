@@ -36,6 +36,12 @@ export interface CommandContext {
   flags: GlobalFlags;
   /** DEV_BOOTSTRAP_TOKEN resolved from --dev-token or the environment. */
   devBootstrapToken?: string;
+  /**
+   * Profile-scoped defaults for `--server-id` / `--channel-id`. Consulted by
+   * `resolveServerId` / `resolveChannelId` when the flag is omitted. Edited
+   * via `commune-cli config defaults set|show|clear`.
+   */
+  defaults: { serverId?: string; channelId?: string };
 }
 
 export async function buildContext(
@@ -78,6 +84,15 @@ export async function buildContext(
   // Key precedence: --admin-key flag > COMMUNE_ADMIN_API_KEY env > profile field.
   let _adminClient: CliClient | undefined;
 
+  const defaults: { serverId?: string; channelId?: string } = {
+    ...(profile.entry?.defaults?.serverId
+      ? { serverId: profile.entry.defaults.serverId }
+      : {}),
+    ...(profile.entry?.defaults?.channelId
+      ? { channelId: profile.entry.defaults.channelId }
+      : {}),
+  };
+
   const ctx: CommandContext = {
     profile,
     client,
@@ -96,6 +111,7 @@ export async function buildContext(
       return _adminClient;
     },
     flags,
+    defaults,
     ...(devBootstrapToken ? { devBootstrapToken } : {}),
   };
 

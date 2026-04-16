@@ -411,14 +411,20 @@ pnpm -s commune-cli auth whoami   # current user (requires valid token)
 The recipes above cover ~90% of day-to-day use. For anything else, lean on:
 
 ```bash
+# If the CLI is invokable locally:
 pnpm -s commune-cli schema --json
+
+# If the CLI is not invokable (e.g. in a read-only context):
+cat docs/commune-cli-schema.json
 ```
 
-That catalog lists every command, its flags, argument types, success sample,
-and the exit codes it can legitimately emit. Read it once per session; it's
-the single source of truth. If a command you need isn't there, it's either
-a phase 2 feature (see `tools/commune-cli/CLAUDE.md` roadmap) or a bug to
-file against the CLI maintainer.
+Both produce the same data — every command, its flags, argument types,
+and the exit codes it can emit. `docs/commune-cli-schema.json` is
+committed to the repo and regenerated via
+`pnpm --filter @commune/cli schema:generate`. Read it once per session;
+it's the single source of truth. If a command you need isn't there, it's
+either a phase 2 feature (see `tools/commune-cli/CLAUDE.md` roadmap) or a
+bug to file against the CLI maintainer.
 
 ## Gotchas
 
@@ -505,6 +511,30 @@ Doctor runs 6 independent checks:
 
 Each check reports `pass`, `warn`, or `fail` independently — no short-circuiting.
 Exit code 0 when all pass/warn, exit code 1 when any check fails.
+
+## Recipe 13 — Install shell completions
+
+Generate and install tab-completion for your shell. The scripts are
+generated dynamically from the commander tree, so they always match the
+current CLI surface.
+
+```bash
+# Bash — add to ~/.bashrc for persistence:
+eval "$(commune-cli completion bash)"
+
+# Zsh — add to fpath and rebuild completions:
+commune-cli completion zsh > ~/.zfunc/_commune-cli && compinit
+
+# Fish — source immediately or persist:
+commune-cli completion fish | source
+# Or:
+commune-cli completion fish > ~/.config/fish/completions/commune-cli.fish
+```
+
+Completions cover: command/subcommand names (including nested like
+`admin user list`), global options, and per-command options. Argument
+values (like channel IDs) are not completed — use `--help` or the
+schema dump for those.
 
 ## Related skills
 

@@ -205,6 +205,28 @@ export async function checkGitignoreEntry(
   };
 }
 
+export function checkDefaults(defaults: {
+  serverId?: string;
+  channelId?: string;
+}): CheckResult {
+  const parts: string[] = [];
+  if (defaults.serverId) parts.push(`serverId=${defaults.serverId}`);
+  if (defaults.channelId) parts.push(`channelId=${defaults.channelId}`);
+  if (parts.length === 0) {
+    return {
+      name: "defaults",
+      status: "warn",
+      detail:
+        "no profile defaults set (run `commune-cli config defaults set --channel-id <id>`)",
+    };
+  }
+  return {
+    name: "defaults",
+    status: "pass",
+    detail: parts.join(", "),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Orchestrator (exported for unit tests).
 // ---------------------------------------------------------------------------
@@ -214,12 +236,14 @@ export interface DoctorDeps {
   profile: ResolvedProfile;
   profileLocation: ProfileLocation;
   devBootstrapToken?: string;
+  defaults: { serverId?: string; channelId?: string };
 }
 
 export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
   // Run independent checks in parallel. Only checkAuth depends on prior
   // results (token + gateway), so it runs after the first batch.
   const tokenCheck = checkToken(deps.profile);
+  const defaultsCheck = checkDefaults(deps.defaults);
   const [profileCheck, gatewayCheck, devTokenCheck, gitignoreCheck] =
     await Promise.all([
       checkProfile(deps.profile, deps.profileLocation),
@@ -242,6 +266,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
     authCheck,
     devTokenCheck,
     gitignoreCheck,
+    defaultsCheck,
   ];
 
   const summary = { pass: 0, warn: 0, fail: 0 };
@@ -260,7 +285,7 @@ export function register(program: Command): void {
   const cmd = program
     .command("doctor")
     .description(
-      "Run diagnostic checks: profile, token, gateway, auth, dev-token, gitignore",
+      "Run diagnostic checks: profile, token, gateway, auth, dev-token, gitignore, defaults",
     )
     .action(
       runHandler<DoctorOptions>(async (_opts, ctx) => {
@@ -271,6 +296,7 @@ export function register(program: Command): void {
           profile: ctx.profile,
           profileLocation,
           devBootstrapToken: ctx.devBootstrapToken,
+          defaults: ctx.defaults,
         });
 
         emitSuccess(result);
@@ -284,7 +310,7 @@ export function register(program: Command): void {
 
   withMeta(cmd, {
     summary:
-      "Run diagnostic checks: profile, token, gateway, auth, dev-token, gitignore",
+      "Run diagnostic checks: profile, token, gateway, auth, dev-token, gitignore, defaults",
     examples: [
       "commune-cli doctor",
       "commune-cli doctor --json",

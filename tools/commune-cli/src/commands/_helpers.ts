@@ -114,3 +114,86 @@ export function splitCsv(value: string | undefined): string[] {
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
 }
+
+/**
+ * Resolution precedence for `--server-id` / `--channel-id`:
+ *   1. Explicit flag value
+ *   2. Environment variable (COMMUNE_SERVER_ID / COMMUNE_CHANNEL_ID)
+ *   3. Profile-scoped default (ctx.defaults.serverId / channelId)
+ *   4. Throw E_USAGE with an actionable hint
+ *
+ * The resolver returns a plain string so handlers can assign it straight into
+ * their wire body without re-checking for undefined.
+ */
+function resolveIdOrThrow(args: {
+  flagValue: string | undefined;
+  envValue: string | undefined;
+  defaultValue: string | undefined;
+  flagName: string;
+  envName: string;
+  configField: "server-id" | "channel-id";
+}): string {
+  const resolved =
+    (args.flagValue && args.flagValue.length > 0
+      ? args.flagValue
+      : undefined) ??
+    (args.envValue && args.envValue.length > 0 ? args.envValue : undefined) ??
+    (args.defaultValue && args.defaultValue.length > 0
+      ? args.defaultValue
+      : undefined);
+  if (resolved) return resolved;
+  throw new CliError({
+    code: "E_USAGE",
+    message: `${args.flagName} is required`,
+    hint: `Pass ${args.flagName}, set ${args.envName}, or run \`commune-cli config defaults set --${args.configField} <id>\`.`,
+  });
+}
+
+export function resolveServerId(
+  flagValue: string | undefined,
+  ctx: CommandContext,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  return resolveIdOrThrow({
+    flagValue,
+    envValue: env.COMMUNE_SERVER_ID,
+    defaultValue: ctx.defaults.serverId,
+    flagName: "--server-id",
+    envName: "COMMUNE_SERVER_ID",
+    configField: "server-id",
+  });
+}
+
+export function resolveChannelId(
+  flagValue: string | undefined,
+  ctx: CommandContext,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  return resolveIdOrThrow({
+    flagValue,
+    envValue: env.COMMUNE_CHANNEL_ID,
+    defaultValue: ctx.defaults.channelId,
+    flagName: "--channel-id",
+    envName: "COMMUNE_CHANNEL_ID",
+    configField: "channel-id",
+  });
+}
+
+/**
+ * Soft variant — returns undefined instead of throwing. Used by `events tail`
+ * where `--channel-id` is optional: the default is consulted only if the user
+ * omitted the flag; if neither is set, tailing all channels remains valid.
+ */
+export function resolveChannelIdOptional(
+  flagValue: string | undefined,
+  ctx: CommandContext,
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  if (flagValue && flagValue.length > 0) return flagValue;
+  const envValue = env.COMMUNE_CHANNEL_ID;
+  if (envValue && envValue.length > 0) return envValue;
+  if (ctx.defaults.channelId && ctx.defaults.channelId.length > 0) {
+    return ctx.defaults.channelId;
+  }
+  return undefined;
+}
