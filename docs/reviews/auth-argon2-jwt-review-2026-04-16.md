@@ -7,11 +7,11 @@
 
 ## Library Health
 
-| Library                                  | Installed | Latest | CVEs | Deprecated APIs    | Bun Compatible |
-| ---------------------------------------- | --------- | ------ | ---- | ------------------ | -------------- |
-| argon2                                   | 0.44.0    | 0.44.0 | None | None               | Yes (N-API)    |
-| jose                                     | 6.2.2     | 6.2.2  | None | None               | Yes (official) |
-| jose (transitive via livekit-server-sdk) | 5.10.0    | 6.2.2  | None | **EOL 2026-04-30** | Yes            |
+| Library                                  | Installed | Latest | CVEs | Deprecated APIs | Bun Compatible |
+| ---------------------------------------- | --------- | ------ | ---- | --------------- | -------------- |
+| argon2                                   | 0.44.0    | 0.44.0 | None | None            | Yes (N-API)    |
+| jose                                     | 6.2.2     | 6.2.2  | None | None            | Yes (official) |
+| jose (transitive via livekit-server-sdk) | 6.2.2     | 6.2.2  | None | None            | Yes            |
 
 ## Overall Assessment
 
@@ -280,9 +280,9 @@ but admin-gateway, test-utils, and shell scripts all have independent copies.
 
 - [x] Check for livekit-server-sdk update with jose v6 dependency
 - [x] Research upstream status: PR #426 open since 2025-02-22, zero code changes needed, all CI passes
-- [ ] Apply pnpm override `livekit-server-sdk>jose: ^6.0.0` before 2026-04-30 EOL (optional, low risk)
+- [x] Apply pnpm override `livekit-server-sdk>jose: ^6.0.0` before 2026-04-30 EOL
 
-**Researched**: 2026-04-16 — livekit-server-sdk@2.15.1 (latest) still depends on `jose ^5.1.2`. PR #426 exists but is unmerged. Risk is LOW: livekit uses only SignJWT + jwtVerify with HMAC-SHA256, fully compatible with jose v6. pnpm override is viable if needed.
+**Completed**: 2026-04-16 — pnpm override applied. `pnpm list jose -r` confirms only jose@6.2.2 across all workspaces. All tests pass (12/12 task groups).
 
 ---
 
@@ -359,13 +359,13 @@ pnpm test       — PASS (12/12 task groups)
 
 ### Deferred Items (resolved 2026-04-16)
 
-| Finding                           | Status        | Notes                                                                                      |
-| --------------------------------- | ------------- | ------------------------------------------------------------------------------------------ |
-| M6: Cookie prefixes               | ✅ Done       | Fresh deploy — no transition period. Conditional constants.                                |
-| L4: Remove isGlobalAdmin from JWT | ✅ Done       | Fresh deploy — removed param, simplified dead branch in middleware                         |
-| Legacy userId JWT claim           | ✅ Done       | Fresh deploy — payload now uses `sub` only                                                 |
-| M11: livekit-server-sdk jose v5   | ✅ Researched | PR #426 exists, risk LOW, pnpm override viable before EOL 2026-04-30                       |
-| Shell script password sync        | ✅ Partial    | `create-test-user.sh` fixed; `create-admin.sh` runs in Docker (no shared module available) |
+| Finding                           | Status     | Notes                                                                                      |
+| --------------------------------- | ---------- | ------------------------------------------------------------------------------------------ |
+| M6: Cookie prefixes               | ✅ Done    | Fresh deploy — no transition period. Conditional constants.                                |
+| L4: Remove isGlobalAdmin from JWT | ✅ Done    | Fresh deploy — removed param, simplified dead branch in middleware                         |
+| Legacy userId JWT claim           | ✅ Done    | Fresh deploy — payload now uses `sub` only                                                 |
+| M11: livekit-server-sdk jose v5   | ✅ Done    | pnpm override applied — jose v5 eliminated from dependency tree                            |
+| Shell script password sync        | ✅ Partial | `create-test-user.sh` fixed; `create-admin.sh` runs in Docker (no shared module available) |
 
 ### Wave 2 Verification Results
 
