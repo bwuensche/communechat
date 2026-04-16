@@ -51,6 +51,39 @@ describe("createDM", () => {
       createDM(client, { userId: "u_missing" }),
     ).rejects.toMatchObject({ code: "E_NOT_FOUND", exitCode: 5 });
   });
+
+  it("maps HTTP 401 → E_AUTH (exit 4)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(401, { message: "Unauthorized" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(createDM(client, { userId: "u_x" })).rejects.toMatchObject({
+      code: "E_AUTH",
+      exitCode: 4,
+    });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(createDM(client, { userId: "u_x" })).rejects.toMatchObject({
+      code: "E_NETWORK",
+      exitCode: 8,
+    });
+  });
+
+  it("maps HTTP 500 → E_SERVER (exit 9)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, { message: "Internal Server Error" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(createDM(client, { userId: "u_x" })).rejects.toMatchObject({
+      code: "E_SERVER",
+      exitCode: 9,
+    });
+  });
 });
 
 // ===========================================================================
@@ -107,6 +140,30 @@ describe("createGroupDM", () => {
       }),
     ).rejects.toMatchObject({ code: "E_VALIDATION", exitCode: 3 });
   });
+
+  it.each([
+    [401, "E_AUTH", 4],
+    [404, "E_NOT_FOUND", 5],
+    [500, "E_SERVER", 9],
+  ] as const)("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      createGroupDM(client, { participantIds: ["u_a", "u_b"] }),
+    ).rejects.toMatchObject({ code, exitCode });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      createGroupDM(client, { participantIds: ["u_a"] }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
+  });
 });
 
 // ===========================================================================
@@ -142,6 +199,36 @@ describe("listConversations", () => {
     const client = makeClient(fetchMock as unknown as typeof fetch);
     await listConversations(client, { limit: 50, before: "conv_xyz" });
     expect(capturedUrl).toContain("before=conv_xyz");
+  });
+
+  it("maps HTTP 401 → E_AUTH (exit 4)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(401, { message: "Unauthorized" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listConversations(client, { limit: 50 }),
+    ).rejects.toMatchObject({ code: "E_AUTH", exitCode: 4 });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listConversations(client, { limit: 50 }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
+  });
+
+  it("maps HTTP 500 → E_SERVER (exit 9)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, { message: "Internal Server Error" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listConversations(client, { limit: 50 }),
+    ).rejects.toMatchObject({ code: "E_SERVER", exitCode: 9 });
   });
 });
 
@@ -221,6 +308,36 @@ describe("sendDMMessage", () => {
       }),
     ).rejects.toMatchObject({ code: "E_AUTH", exitCode: 4 });
   });
+
+  it("maps HTTP 400 → E_VALIDATION (exit 3)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(400, { message: "Bad request" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      sendDMMessage(client, { conversationId: "conv_1", content: "" }),
+    ).rejects.toMatchObject({ code: "E_VALIDATION", exitCode: 3 });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      sendDMMessage(client, { conversationId: "conv_1", content: "hi" }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
+  });
+
+  it("maps HTTP 500 → E_SERVER (exit 9)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, { message: "Internal Server Error" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      sendDMMessage(client, { conversationId: "conv_1", content: "hi" }),
+    ).rejects.toMatchObject({ code: "E_SERVER", exitCode: 9 });
+  });
 });
 
 // ===========================================================================
@@ -260,5 +377,35 @@ describe("listDMMessages", () => {
     await expect(
       listDMMessages(client, { conversationId: "conv_x", limit: 50 }),
     ).rejects.toMatchObject({ code: "E_NOT_FOUND", exitCode: 5 });
+  });
+
+  it("maps HTTP 401 → E_AUTH (exit 4)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(401, { message: "Unauthorized" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listDMMessages(client, { conversationId: "conv_1", limit: 50 }),
+    ).rejects.toMatchObject({ code: "E_AUTH", exitCode: 4 });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listDMMessages(client, { conversationId: "conv_1", limit: 50 }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
+  });
+
+  it("maps HTTP 500 → E_SERVER (exit 9)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, { message: "Internal Server Error" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listDMMessages(client, { conversationId: "conv_1", limit: 50 }),
+    ).rejects.toMatchObject({ code: "E_SERVER", exitCode: 9 });
   });
 });

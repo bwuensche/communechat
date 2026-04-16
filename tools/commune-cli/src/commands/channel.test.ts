@@ -88,4 +88,35 @@ describe("createChannel", () => {
       }),
     ).rejects.toMatchObject({ code: "E_NOT_FOUND", exitCode: 5 });
   });
+
+  it.each([
+    [400, "E_VALIDATION", 3],
+    [500, "E_SERVER", 9],
+  ])("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      createChannel(client, {
+        serverId: "srv_abc",
+        name: "test",
+        type: "text",
+      }),
+    ).rejects.toMatchObject({ code, exitCode });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      createChannel(client, {
+        serverId: "srv_abc",
+        name: "test",
+        type: "text",
+      }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
+  });
 });

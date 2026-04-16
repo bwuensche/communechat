@@ -9,12 +9,81 @@ import type { Command } from "commander";
 import { emitSuccess, runHandler, withMeta } from "./_helpers";
 import { CliError } from "../lib/errors";
 import { writeStream } from "../lib/output";
+import type { CliClient, WithRequestId } from "../lib/client";
 
 interface TokenCreateOptions {
   name?: string;
   scopes?: string;
   expiresDays?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Handlers (exported for unit tests; register() wires them to commander)
+// ---------------------------------------------------------------------------
+
+export async function createToken(
+  client: CliClient,
+  opts: { name: string; scopes: string; expiresDays?: string },
+): Promise<WithRequestId<unknown>> {
+  const scopeList = (opts.scopes ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (scopeList.length === 0) {
+    throw new CliError({
+      code: "E_USAGE",
+      message: "--scopes must contain at least one scope",
+    });
+  }
+  const body: Record<string, unknown> = {
+    name: opts.name,
+    scopes: scopeList,
+  };
+  if (opts.expiresDays) {
+    const days = Number.parseInt(opts.expiresDays, 10);
+    if (!Number.isFinite(days) || days <= 0) {
+      throw new CliError({
+        code: "E_USAGE",
+        message: "--expires-days must be a positive integer",
+      });
+    }
+    body.expiresInDays = days;
+  }
+  const res = await client.raw<unknown>("/api/v1/tokens", {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: { "content-type": "application/json" },
+  });
+  return { data: res.data, requestId: res.requestId };
+}
+
+export async function listTokens(
+  client: CliClient,
+): Promise<WithRequestId<{ items: unknown[] }>> {
+  const res = await client.raw<unknown>("/api/v1/tokens");
+  const payload = res.data as { value?: unknown };
+  const items = Array.isArray(payload?.value)
+    ? (payload.value as unknown[])
+    : Array.isArray(res.data)
+      ? (res.data as unknown[])
+      : [];
+  return { data: { items }, requestId: res.requestId };
+}
+
+export async function revokeToken(
+  client: CliClient,
+  tokenId: string,
+): Promise<WithRequestId<unknown>> {
+  const res = await client.raw<unknown>(
+    `/api/v1/tokens/${encodeURIComponent(tokenId)}`,
+    { method: "DELETE" },
+  );
+  return { data: res.data, requestId: res.requestId };
+}
+
+// ---------------------------------------------------------------------------
+// Commander wiring
+// ---------------------------------------------------------------------------
 
 export function register(program: Command): void {
   const token = program
@@ -35,36 +104,12 @@ export function register(program: Command): void {
     )
     .action(
       runHandler<TokenCreateOptions>(async (opts, ctx) => {
-        const scopes = (opts.scopes ?? "")
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean);
-        if (scopes.length === 0) {
-          throw new CliError({
-            code: "E_USAGE",
-            message: "--scopes must contain at least one scope",
-          });
-        }
-        const body: Record<string, unknown> = {
-          name: opts.name,
-          scopes,
-        };
-        if (opts.expiresDays) {
-          const days = Number.parseInt(opts.expiresDays, 10);
-          if (!Number.isFinite(days) || days <= 0) {
-            throw new CliError({
-              code: "E_USAGE",
-              message: "--expires-days must be a positive integer",
-            });
-          }
-          body.expiresInDays = days;
-        }
-        const res = await ctx.client.raw<unknown>("/api/v1/tokens", {
-          method: "POST",
-          body: JSON.stringify(body),
-          headers: { "content-type": "application/json" },
+        const result = await createToken(ctx.client, {
+          name: opts.name!,
+          scopes: opts.scopes ?? "",
+          expiresDays: opts.expiresDays,
         });
-        emitSuccess(res.data, { requestId: res.requestId });
+        emitSuccess(result.data, { requestId: result.requestId });
       }),
     );
 
@@ -82,16 +127,8 @@ export function register(program: Command): void {
     .description("List all active API tokens for the authenticated user")
     .action(
       runHandler(async (_opts, ctx) => {
-        const res = await ctx.client.raw<unknown>("/api/v1/tokens");
-        // The gateway returns `{ ok: true, value: ApiToken[] }` — unwrap it
-        // for the stream renderer.
-        const payload = res.data as { value?: unknown };
-        const items = Array.isArray(payload?.value)
-          ? (payload.value as unknown[])
-          : Array.isArray(res.data)
-            ? (res.data as unknown[])
-            : [];
-        writeStream(items, { requestId: res.requestId });
+        const result = await listTokens(ctx.client);
+        writeStream(result.data.items, { requestId: result.requestId });
       }),
     );
 
@@ -114,11 +151,8 @@ export function register(program: Command): void {
             message: "Token ID is required",
           });
         }
-        const res = await ctx.client.raw<unknown>(
-          `/api/v1/tokens/${encodeURIComponent(tokenId)}`,
-          { method: "DELETE" },
-        );
-        emitSuccess(res.data, { requestId: res.requestId });
+        const result = await revokeToken(ctx.client, tokenId);
+        emitSuccess(result.data, { requestId: result.requestId });
       }),
     );
 

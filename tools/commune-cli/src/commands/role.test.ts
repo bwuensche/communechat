@@ -75,6 +75,28 @@ describe("listRoles", () => {
       exitCode: 5,
     });
   });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(listRoles(client, "srv_abc")).rejects.toMatchObject({
+      code: "E_NETWORK",
+      exitCode: 8,
+    });
+  });
+
+  it("maps HTTP 500 → E_SERVER (exit 9)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, { message: "Internal Server Error" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(listRoles(client, "srv_abc")).rejects.toMatchObject({
+      code: "E_SERVER",
+      exitCode: 9,
+    });
+  });
 });
 
 // ===========================================================================
@@ -153,6 +175,30 @@ describe("createRole", () => {
     await expect(
       createRole(client, { serverId: "srv_abc", name: "existing" }),
     ).rejects.toMatchObject({ code: "E_VALIDATION", exitCode: 3 });
+  });
+
+  it.each([
+    [404, "E_NOT_FOUND", 5],
+    [409, "E_CONFLICT", 6],
+    [500, "E_SERVER", 9],
+  ] as const)("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      createRole(client, { serverId: "srv_abc", name: "viewers" }),
+    ).rejects.toMatchObject({ code, exitCode });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      createRole(client, { serverId: "srv_abc", name: "viewers" }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
   });
 });
 
@@ -245,6 +291,31 @@ describe("patchRole", () => {
     expect(methods).not.toContain("PATCH");
   });
 
+  it.each([
+    [400, "E_VALIDATION", 3],
+    [401, "E_AUTH", 4],
+    [404, "E_NOT_FOUND", 5],
+    [500, "E_SERVER", 9],
+  ] as const)("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      patchRole(client, { roleId: "r_abc", name: "new-name" }),
+    ).rejects.toMatchObject({ code, exitCode });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      patchRole(client, { roleId: "r_abc", name: "new-name" }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
+  });
+
   it("--remove strips bits from the current mask via bitwise AND-NOT", async () => {
     const { PERMISSION_CATALOG_BY_KEY } = await import("@commune/permissions");
     const currentBits =
@@ -325,6 +396,38 @@ describe("assignRoles (SET semantics)", () => {
         roleIds: ["r_a"],
       }),
     ).rejects.toMatchObject({ code: "E_AUTH", exitCode: 4 });
+  });
+
+  it.each([
+    [400, "E_VALIDATION", 3],
+    [404, "E_NOT_FOUND", 5],
+    [500, "E_SERVER", 9],
+  ] as const)("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      assignRoles(client, {
+        serverId: "srv_abc",
+        userId: "u_x",
+        roleIds: ["r_a"],
+      }),
+    ).rejects.toMatchObject({ code, exitCode });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      assignRoles(client, {
+        serverId: "srv_abc",
+        userId: "u_x",
+        roleIds: ["r_a"],
+      }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
   });
 });
 
@@ -420,6 +523,54 @@ describe("addRoleToMember", () => {
         roleId: "r_x",
       }),
     ).rejects.toMatchObject({ code: "E_NOT_FOUND", exitCode: 5 });
+  });
+
+  it.each([
+    [400, "E_VALIDATION", 3],
+    [401, "E_AUTH", 4],
+  ] as const)(
+    "maps HTTP %d on the GET step → %s (exit %d)",
+    async (status, code, exitCode) => {
+      const fetchMock = vi.fn(async () =>
+        makeJsonResponse(status, { message: "err" }),
+      );
+      const client = makeClient(fetchMock as unknown as typeof fetch);
+      await expect(
+        addRoleToMember(client, {
+          serverId: "srv_abc",
+          userId: "u_x",
+          roleId: "r_new",
+        }),
+      ).rejects.toMatchObject({ code, exitCode });
+    },
+  );
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      addRoleToMember(client, {
+        serverId: "srv_abc",
+        userId: "u_x",
+        roleId: "r_new",
+      }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
+  });
+
+  it("maps HTTP 500 on the GET step → E_SERVER (exit 9)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, { message: "Internal Server Error" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      addRoleToMember(client, {
+        serverId: "srv_abc",
+        userId: "u_x",
+        roleId: "r_new",
+      }),
+    ).rejects.toMatchObject({ code: "E_SERVER", exitCode: 9 });
   });
 });
 

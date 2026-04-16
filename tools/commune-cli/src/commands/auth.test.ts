@@ -1,9 +1,21 @@
-// Unit tests for auth command helpers and CSRF token handling.
+// Unit tests for auth command helpers, CSRF token handling, and handler
+// functions (login, whoami).
+//
+// Declared exit codes per subcommand:
+//   auth login  [0, 2, 3, 4, 7, 8, 9]
+//   auth logout [0, 1]
+//   auth whoami [0, 4, 8]
+//
+// E_USAGE (2) for login is enforced by the commander --requiredOption guard
+// and the inline check in register(); it is not reachable from the exported
+// login() function. auth logout is trivial (profile write only) and tested
+// via the profile persistence section below.
 
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { promises as fs } from "fs";
 
-import { extractSetCookies, extractCookie } from "./auth";
+import { extractSetCookies, extractCookie, login, whoami } from "./auth";
+import { makeJsonResponse, makeClient } from "./_test-helpers";
 import {
   createTempProfileLocation,
   saveProfile,
@@ -121,5 +133,184 @@ describe("profile csrfToken", () => {
     const file = await readProfileFile(loc);
     expect(file.profiles.dev?.csrfToken).toBeUndefined();
     expect(file.profiles.dev?.token).toBe("cmc_old");
+  });
+});
+
+/** Patch getSetCookie on a Response to simulate node/undici Set-Cookie support. */
+function withSetCookies(response: Response, cookies: string[]): Response {
+  (
+    response.headers as Headers & { getSetCookie?: () => string[] }
+  ).getSetCookie = () => cookies;
+  return response;
+}
+
+describe("login", () => {
+  it("extracts access_token and csrf_token from Set-Cookie on success (exit 0)", async () => {
+    const fetchMock = vi.fn(async () =>
+      withSetCookies(
+        makeJsonResponse(
+          200,
+          { user: { id: "u_1", email: "test@test.com" } },
+          { "x-request-id": "req_login" },
+        ),
+        [
+          "access_token=jwt_test_token; Path=/; HttpOnly",
+          "csrf_token=a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2; Path=/; SameSite=Lax",
+        ],
+      ),
+    );
+
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const result = await login(client, {
+      email: "test@test.com",
+      password: "testpassword123",
+    });
+
+    expect(result.accessToken).toBe("jwt_test_token");
+    expect(result.csrfToken).toBe(
+      "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
+    );
+    expect(result.user).toEqual({ id: "u_1", email: "test@test.com" });
+    expect(result.requestId).toBe("req_login");
+  });
+
+  it("throws E_GENERIC (exit 1) when 200 but no access_token cookie", async () => {
+    const fetchMock = vi.fn(async () =>
+      withSetCookies(
+        makeJsonResponse(
+          200,
+          { user: { id: "u_1" } },
+          { "x-request-id": "req_no_cookie" },
+        ),
+        ["csrf_token=abcdef; Path=/"],
+      ),
+    );
+
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      login(client, { email: "test@test.com", password: "pass" }),
+    ).rejects.toMatchObject({
+      code: "E_GENERIC",
+      exitCode: 1,
+    });
+  });
+
+  it.each([
+    [400, "E_VALIDATION", 3],
+    [401, "E_AUTH", 4],
+    [429, "E_RATE_LIMITED", 7],
+    [500, "E_SERVER", 9],
+  ] as const)(
+    "maps HTTP %d to %s (exit %d)",
+    async (status, expectedCode, expectedExitCode) => {
+      const fetchMock = vi.fn(async () =>
+        withSetCookies(
+          makeJsonResponse(
+            status,
+            { message: `error ${status}` },
+            { "x-request-id": `req_${status}` },
+          ),
+          [],
+        ),
+      );
+
+      const client = makeClient(fetchMock as unknown as typeof fetch);
+      await expect(
+        login(client, { email: "test@test.com", password: "pass" }),
+      ).rejects.toMatchObject({
+        code: expectedCode,
+        exitCode: expectedExitCode,
+      });
+    },
+  );
+
+  it("throws E_NETWORK (exit 8) when fetch throws", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      login(client, { email: "test@test.com", password: "pass" }),
+    ).rejects.toMatchObject({
+      code: "E_NETWORK",
+      exitCode: 8,
+    });
+  });
+});
+
+describe("whoami", () => {
+  it("returns user data on success (exit 0)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(
+        200,
+        { data: { id: "u_1", email: "me@test.local", username: "me" } },
+        { "x-request-id": "req_whoami" },
+      ),
+    );
+
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const result = await whoami(client, "cmc_valid_token");
+
+    expect(result.data).toEqual({
+      id: "u_1",
+      email: "me@test.local",
+      username: "me",
+    });
+    expect(result.requestId).toBe("req_whoami");
+  });
+
+  it("unwraps nested { data: ... } response shape", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(
+        200,
+        { data: { id: "u_2", email: "nested@test.local" } },
+        { "x-request-id": "req_nested" },
+      ),
+    );
+
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const result = await whoami(client, "cmc_tok");
+    expect(result.data).toEqual({ id: "u_2", email: "nested@test.local" });
+  });
+
+  it("throws E_AUTH (exit 4) when token is undefined", async () => {
+    const fetchMock = vi.fn();
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+
+    await expect(whoami(client, undefined)).rejects.toMatchObject({
+      code: "E_AUTH",
+      exitCode: 4,
+    });
+    // fetch should never be called — we bail early
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("throws E_NETWORK (exit 8) when fetch throws", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(whoami(client, "cmc_valid")).rejects.toMatchObject({
+      code: "E_NETWORK",
+      exitCode: 8,
+    });
+  });
+
+  it("maps HTTP 401 to E_AUTH (exit 4)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(
+        401,
+        { message: "token expired" },
+        { "x-request-id": "req_expired" },
+      ),
+    );
+
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(whoami(client, "cmc_expired")).rejects.toMatchObject({
+      code: "E_AUTH",
+      exitCode: 4,
+    });
   });
 });

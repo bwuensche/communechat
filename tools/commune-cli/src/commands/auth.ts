@@ -29,6 +29,7 @@ import { getClientPasswordHash } from "@commune/utils/password";
 import { emitSuccess, runHandler, withMeta } from "./_helpers";
 import { saveProfile } from "../lib/profile";
 import { CliError } from "../lib/errors";
+import type { CliClient } from "../lib/client";
 import {
   cliErrorFromResponse,
   parseResponseBody,
@@ -44,6 +45,85 @@ interface LoginOptions {
 interface LogoutOptions {
   profile?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Handlers (exported for unit tests; register() wires them to commander)
+// ---------------------------------------------------------------------------
+
+export interface LoginResult {
+  user: { id?: string; email?: string } | undefined;
+  accessToken: string;
+  csrfToken?: string;
+  requestId: string;
+}
+
+/**
+ * Authenticate via email/password and extract tokens from the response.
+ * Does NOT save to profile — the register() wrapper handles persistence.
+ */
+export async function login(
+  client: CliClient,
+  opts: { email: string; password: string },
+): Promise<LoginResult> {
+  const hashed = getClientPasswordHash(opts.password);
+  const response = await client.rawResponse("/api/v1/auth/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: opts.email, password: hashed }),
+  });
+
+  const setCookies = extractSetCookies(response);
+  const requestId = requestIdFromResponse(response);
+  const body = (await parseResponseBody(response)) as Record<
+    string,
+    unknown
+  > | null;
+
+  if (!response.ok) {
+    throw cliErrorFromResponse(response.status, body, requestId);
+  }
+
+  const accessToken = extractCookie(setCookies, "access_token");
+  if (!accessToken) {
+    throw new CliError({
+      code: "E_GENERIC",
+      message:
+        "Login succeeded but gateway did not return an access_token cookie",
+      hint: "Check gateway configuration — the CLI relies on access_token being set.",
+    });
+  }
+
+  const csrfToken = extractCookie(setCookies, "csrf_token");
+  const user =
+    (body as { user?: { id?: string; email?: string } } | null)?.user ??
+    undefined;
+
+  return { user, accessToken, csrfToken, requestId };
+}
+
+export async function whoami(
+  client: CliClient,
+  token: string | undefined,
+): Promise<{ data: unknown; requestId: string }> {
+  if (!token) {
+    throw new CliError({
+      code: "E_AUTH",
+      message: "No token in the active profile",
+    });
+  }
+  const res = await client.raw<{ data?: unknown } | unknown>(
+    "/api/v1/users/@me",
+  );
+  const payload =
+    res.data && typeof res.data === "object" && "data" in res.data
+      ? (res.data as { data: unknown }).data
+      : res.data;
+  return { data: payload, requestId: res.requestId };
+}
+
+// ---------------------------------------------------------------------------
+// Commander wiring
+// ---------------------------------------------------------------------------
 
 export function register(program: Command): void {
   const auth = program
@@ -72,55 +152,28 @@ export function register(program: Command): void {
             message: "--email and --password are required",
           });
         }
-        const hashed = getClientPasswordHash(opts.password);
-        const response = await ctx.client.rawResponse("/api/v1/auth/login", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ email: opts.email, password: hashed }),
+        const result = await login(ctx.client, {
+          email: opts.email,
+          password: opts.password,
         });
 
-        const setCookies = extractSetCookies(response);
-        const requestId = requestIdFromResponse(response);
-        const body = (await parseResponseBody(response)) as Record<
-          string,
-          unknown
-        > | null;
-
-        if (!response.ok) {
-          throw cliErrorFromResponse(response.status, body, requestId);
-        }
-
-        const accessToken = extractCookie(setCookies, "access_token");
-        if (!accessToken) {
-          throw new CliError({
-            code: "E_GENERIC",
-            message:
-              "Login succeeded but gateway did not return an access_token cookie",
-            hint: "Check gateway configuration — the CLI relies on access_token being set.",
-          });
-        }
-
-        const csrfToken = extractCookie(setCookies, "csrf_token");
-
         const profileName = opts.profile ?? ctx.profile.name ?? "dev";
-        const user = (body as { user?: { id?: string; email?: string } } | null)
-          ?.user;
         await saveProfile(profileName, {
           apiUrl: ctx.profile.apiUrl,
-          token: accessToken,
-          ...(csrfToken ? { csrfToken } : {}),
-          ...(user?.id ? { userId: user.id } : {}),
-          ...(user?.email ? { email: user.email } : {}),
+          token: result.accessToken,
+          ...(result.csrfToken ? { csrfToken: result.csrfToken } : {}),
+          ...(result.user?.id ? { userId: result.user.id } : {}),
+          ...(result.user?.email ? { email: result.user.email } : {}),
         });
 
         emitSuccess(
           {
             profile: profileName,
-            user,
+            user: result.user,
             tokenStored: true,
             note: "Access token (JWT) stored. For long-lived CLI use, run `commune-cli token create`.",
           },
-          { requestId },
+          { requestId: result.requestId },
         );
       }),
     );
@@ -131,7 +184,7 @@ export function register(program: Command): void {
       "commune-cli auth login --email e2e-agent@test.local --password E2eTestPassword123!",
       "commune-cli auth login --email me@example.com --password hunter2 --profile dev",
     ],
-    exitCodes: [0, 2, 3, 4, 7, 8, 9],
+    exitCodes: [0, 1, 2, 3, 4, 7, 8, 9],
   });
 
   const logoutCmd = auth
@@ -164,22 +217,8 @@ export function register(program: Command): void {
     .description("Show the current authenticated user (from GET /users/@me)")
     .action(
       runHandler(async (_opts, ctx) => {
-        if (!ctx.profile.token) {
-          throw new CliError({
-            code: "E_AUTH",
-            message: "No token in the active profile",
-          });
-        }
-        const res = await ctx.client.raw<{ data?: unknown } | unknown>(
-          "/api/v1/users/@me",
-        );
-        // Gateway wraps the user payload in `{ data: ... }`. Unwrap so agents
-        // see `envelope.data.email` instead of `envelope.data.data.email`.
-        const payload =
-          res.data && typeof res.data === "object" && "data" in res.data
-            ? (res.data as { data: unknown }).data
-            : res.data;
-        emitSuccess(payload, { requestId: res.requestId });
+        const result = await whoami(ctx.client, ctx.profile.token);
+        emitSuccess(result.data, { requestId: result.requestId });
       }),
     );
 

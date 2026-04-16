@@ -39,14 +39,19 @@ tools/commune-cli/
 │   │   ├── ws-client.ts   # reconnecting WebSocket wrapper (ws package, Bearer auth at upgrade)
 │   │   ├── csrf.test.ts   # CSRF double-submit header injection tests
 │   │   ├── debug.test.ts  # --debug/--trace HTTP diagnostics + header redaction tests
+│   │   ├── exit-code-coverage.test.ts  # meta-test: walks schema, validates every
+│   │   │                               # declared exit code has a test (drift gate)
 │   │   └── version.ts     # CLI_VERSION string
 │   ├── commands/
 │   │   ├── _helpers.ts    # runHandler(), emitSuccess(), withMeta()
+│   │   ├── _test-helpers.ts  # makeJsonResponse(), makeClient(), makeAdminClient()
 │   │   ├── auth.ts        # login (extracts csrf_token), logout (clears it), whoami
-│   │   ├── auth.test.ts   # cookie extraction + profile csrfToken persistence tests
+│   │   ├── auth.test.ts   # login/whoami handler tests + cookie extraction + profile persistence
 │   │   ├── token.ts
+│   │   ├── token.test.ts  # createToken/listTokens/revokeToken handler tests
 │   │   ├── user.ts
 │   │   ├── server.ts
+│   │   ├── server.test.ts # createServer handler tests
 │   │   ├── channel.ts
 │   │   ├── message.ts
 │   │   ├── file.ts
@@ -55,6 +60,7 @@ tools/commune-cli/
 │   │   ├── webhook.ts
 │   │   ├── events.ts
 │   │   ├── dev.ts
+│   │   ├── dev.test.ts    # runResetState handler tests
 │   │   ├── status.ts
 │   │   └── schema.ts
 │   └── lib/**/*.test.ts   # unit tests (co-located)

@@ -509,11 +509,26 @@ Lower priority than surface expansion. Ship when someone has a concrete reason.
 - [ ] ⬜️ Schema dump must complete in < 100 ms cold (no tsx warmup counted)
 - [ ] ⬜️ CI check that fails if regression > 50 ms
 
-### 5.3 Error code coverage sweep
+### 5.3 Error code coverage sweep ✅
 
-- [ ] ⬜️ For each command, assert via unit test that at least one case hits
-      every exit code in its `withMeta({exitCodes})` list — catches "I claimed
-      E_CONFLICT but never return it" drift
+- [x] ✅ Handler extraction: `token.ts`, `server.ts`, `auth.ts` handlers
+      exported as pure functions for unit testing; `dev.ts` `runResetState`
+      exported
+- [x] ✅ Exit code gap analysis: inventoried all 45 commands × declared exit
+      codes (268 total slots), identified 131 missing coverage slots
+- [x] ✅ 212 new unit tests across 15 test files (231 → 443 total). Every
+      leaf command's declared exit codes now have at least one test exercising
+      each code path (HTTP error mocks, E_NETWORK fetch failures, handler-
+      level E_USAGE validation, E_GENERIC edge cases)
+- [x] ✅ New test files: `token.test.ts`, `server.test.ts`, `dev.test.ts`,
+      `lib/exit-code-coverage.test.ts`
+- [x] ✅ Meta-test (`lib/exit-code-coverage.test.ts`): walks the commander
+      tree, collects declared exitCodes per command, validates a coverage
+      registry. Adding a new exit code to withMeta without a test + registry
+      entry fails CI. Also checks for stale registry entries.
+- [x] ✅ Bug fix: `auth login` withMeta now declares exit code 1 (E_GENERIC
+      for missing access_token cookie) — previously undeclared but reachable
+- [x] ✅ Schema walker: 45 commands unchanged. Typecheck + lint clean.
 
 ### 5.4 `commune-cli doctor`
 

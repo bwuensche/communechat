@@ -77,6 +77,30 @@ describe("sendMessage", () => {
       sendMessage(client, { channelId: "ch_abc", content: "x" }),
     ).rejects.toMatchObject({ code: "E_AUTH", exitCode: 4 });
   });
+
+  it.each([
+    [404, "E_NOT_FOUND", 5],
+    [429, "E_RATE_LIMITED", 7],
+    [500, "E_SERVER", 9],
+  ])("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      sendMessage(client, { channelId: "ch_abc", content: "x" }),
+    ).rejects.toMatchObject({ code, exitCode });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      sendMessage(client, { channelId: "ch_abc", content: "x" }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
+  });
 });
 
 // ===========================================================================
@@ -134,5 +158,28 @@ describe("listMessages", () => {
     await expect(
       listMessages(client, { channelId: "ch_missing", limit: 10 }),
     ).rejects.toMatchObject({ code: "E_NOT_FOUND", exitCode: 5 });
+  });
+
+  it.each([
+    [401, "E_AUTH", 4],
+    [500, "E_SERVER", 9],
+  ])("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listMessages(client, { channelId: "ch_abc", limit: 10 }),
+    ).rejects.toMatchObject({ code, exitCode });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listMessages(client, { channelId: "ch_abc", limit: 10 }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
   });
 });

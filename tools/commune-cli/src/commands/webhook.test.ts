@@ -102,6 +102,38 @@ describe("createWebhook", () => {
       }),
     ).rejects.toMatchObject({ code: "E_NOT_FOUND", exitCode: 5 });
   });
+
+  it.each([
+    [400, "E_VALIDATION", 3],
+    [429, "E_RATE_LIMITED", 7],
+    [500, "E_SERVER", 9],
+  ] as const)("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      createWebhook(client, {
+        serverId: "srv_abc",
+        channelId: "ch_1",
+        name: "x",
+      }),
+    ).rejects.toMatchObject({ code, exitCode });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      createWebhook(client, {
+        serverId: "srv_abc",
+        channelId: "ch_1",
+        name: "x",
+      }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
+  });
 });
 
 // ===========================================================================
@@ -132,6 +164,26 @@ describe("listWebhooks", () => {
     await expect(
       listWebhooks(client, { serverId: "srv_abc" }),
     ).rejects.toMatchObject({ code: "E_AUTH", exitCode: 4 });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listWebhooks(client, { serverId: "srv_abc" }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
+  });
+
+  it("maps HTTP 500 → E_SERVER (exit 9)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, { message: "Internal Server Error" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listWebhooks(client, { serverId: "srv_abc" }),
+    ).rejects.toMatchObject({ code: "E_SERVER", exitCode: 9 });
   });
 });
 
@@ -167,6 +219,36 @@ describe("rotateWebhook", () => {
       rotateWebhook(client, { serverId: "srv_abc", webhookId: "wh_missing" }),
     ).rejects.toMatchObject({ code: "E_NOT_FOUND", exitCode: 5 });
   });
+
+  it("maps HTTP 403 → E_AUTH (exit 4)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(403, { message: "Forbidden" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      rotateWebhook(client, { serverId: "srv_abc", webhookId: "wh_1" }),
+    ).rejects.toMatchObject({ code: "E_AUTH", exitCode: 4 });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      rotateWebhook(client, { serverId: "srv_abc", webhookId: "wh_1" }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
+  });
+
+  it("maps HTTP 500 → E_SERVER (exit 9)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, { message: "Internal Server Error" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      rotateWebhook(client, { serverId: "srv_abc", webhookId: "wh_1" }),
+    ).rejects.toMatchObject({ code: "E_SERVER", exitCode: 9 });
+  });
 });
 
 // ===========================================================================
@@ -184,6 +266,30 @@ describe("testWebhook", () => {
       webhookId: "wh_1",
     });
     expect(result.data.messageId).toBe("msg_test_1");
+  });
+
+  it.each([
+    [403, "E_AUTH", 4],
+    [404, "E_NOT_FOUND", 5],
+    [500, "E_SERVER", 9],
+  ] as const)("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      testWebhook(client, { serverId: "srv_abc", webhookId: "wh_1" }),
+    ).rejects.toMatchObject({ code, exitCode });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      testWebhook(client, { serverId: "srv_abc", webhookId: "wh_1" }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
   });
 });
 
@@ -226,5 +332,47 @@ describe("listDeliveries", () => {
         limit: 50,
       }),
     ).rejects.toMatchObject({ code: "E_NOT_FOUND", exitCode: 5 });
+  });
+
+  it("maps HTTP 403 → E_AUTH (exit 4)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(403, { message: "Forbidden" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listDeliveries(client, {
+        serverId: "srv_abc",
+        webhookId: "wh_1",
+        limit: 50,
+      }),
+    ).rejects.toMatchObject({ code: "E_AUTH", exitCode: 4 });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listDeliveries(client, {
+        serverId: "srv_abc",
+        webhookId: "wh_1",
+        limit: 50,
+      }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
+  });
+
+  it("maps HTTP 500 → E_SERVER (exit 9)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, { message: "Internal Server Error" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listDeliveries(client, {
+        serverId: "srv_abc",
+        webhookId: "wh_1",
+        limit: 50,
+      }),
+    ).rejects.toMatchObject({ code: "E_SERVER", exitCode: 9 });
   });
 });

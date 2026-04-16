@@ -147,7 +147,7 @@ export function register(program: Command): void {
  * bootstrap token(s), clear the profile. Any single failure is swallowed so
  * partial state (e.g. server already gone) still drains cleanly.
  */
-async function runResetState(
+export async function runResetState(
   client: CliClient,
   profileName: string,
 ): Promise<{

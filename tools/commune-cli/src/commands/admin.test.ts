@@ -89,6 +89,36 @@ describe("listUsers", () => {
       listUsers(client, { limit: 20, offset: 0 }),
     ).rejects.toMatchObject({ code: "E_AUTH", exitCode: 4 });
   });
+
+  it("maps HTTP 429 → E_RATE_LIMITED (exit 7)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(429, { message: "Too many requests" }),
+    );
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listUsers(client, { limit: 20, offset: 0 }),
+    ).rejects.toMatchObject({ code: "E_RATE_LIMITED", exitCode: 7 });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listUsers(client, { limit: 20, offset: 0 }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
+  });
+
+  it("maps HTTP 500 → E_SERVER (exit 9)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, { message: "Internal Server Error" }),
+    );
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listUsers(client, { limit: 20, offset: 0 }),
+    ).rejects.toMatchObject({ code: "E_SERVER", exitCode: 9 });
+  });
 });
 
 describe("getUser", () => {
@@ -120,6 +150,32 @@ describe("getUser", () => {
     await expect(getUser(client, { id: "u_missing" })).rejects.toMatchObject({
       code: "E_NOT_FOUND",
       exitCode: 5,
+    });
+  });
+
+  it.each([
+    [401, "E_AUTH", 4],
+    [429, "E_RATE_LIMITED", 7],
+    [500, "E_SERVER", 9],
+  ] as const)("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(getUser(client, { id: "u_1" })).rejects.toMatchObject({
+      code,
+      exitCode,
+    });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(getUser(client, { id: "u_1" })).rejects.toMatchObject({
+      code: "E_NETWORK",
+      exitCode: 8,
     });
   });
 });
@@ -180,6 +236,31 @@ describe("suspendUser", () => {
       suspendUser(client, { id: "u_missing", reason: "test" }),
     ).rejects.toMatchObject({ code: "E_NOT_FOUND", exitCode: 5 });
   });
+
+  it.each([
+    [400, "E_VALIDATION", 3],
+    [401, "E_AUTH", 4],
+    [429, "E_RATE_LIMITED", 7],
+    [500, "E_SERVER", 9],
+  ] as const)("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      suspendUser(client, { id: "u_abc", reason: "test" }),
+    ).rejects.toMatchObject({ code, exitCode });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      suspendUser(client, { id: "u_abc", reason: "test" }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
+  });
 });
 
 describe("unsuspendUser", () => {
@@ -210,6 +291,32 @@ describe("unsuspendUser", () => {
       unsuspendUser(client, { id: "u_missing" }),
     ).rejects.toMatchObject({ code: "E_NOT_FOUND", exitCode: 5 });
   });
+
+  it.each([
+    [401, "E_AUTH", 4],
+    [429, "E_RATE_LIMITED", 7],
+    [500, "E_SERVER", 9],
+  ] as const)("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(unsuspendUser(client, { id: "u_abc" })).rejects.toMatchObject({
+      code,
+      exitCode,
+    });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(unsuspendUser(client, { id: "u_abc" })).rejects.toMatchObject({
+      code: "E_NETWORK",
+      exitCode: 8,
+    });
+  });
 });
 
 describe("deleteUser", () => {
@@ -237,6 +344,32 @@ describe("deleteUser", () => {
     await expect(deleteUser(client, { id: "u_missing" })).rejects.toMatchObject(
       { code: "E_NOT_FOUND", exitCode: 5 },
     );
+  });
+
+  it.each([
+    [401, "E_AUTH", 4],
+    [429, "E_RATE_LIMITED", 7],
+    [500, "E_SERVER", 9],
+  ] as const)("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(deleteUser(client, { id: "u_abc" })).rejects.toMatchObject({
+      code,
+      exitCode,
+    });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(deleteUser(client, { id: "u_abc" })).rejects.toMatchObject({
+      code: "E_NETWORK",
+      exitCode: 8,
+    });
   });
 });
 
@@ -272,6 +405,30 @@ describe("listServers", () => {
     const client = makeAdminClient(fetchMock as unknown as typeof fetch);
     await listServers(client, { limit: 20, offset: 0, search: "gaming" });
     expect(capturedUrl).toContain("search=gaming");
+  });
+
+  it.each([
+    [401, "E_AUTH", 4],
+    [429, "E_RATE_LIMITED", 7],
+    [500, "E_SERVER", 9],
+  ] as const)("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listServers(client, { limit: 20, offset: 0 }),
+    ).rejects.toMatchObject({ code, exitCode });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listServers(client, { limit: 20, offset: 0 }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
   });
 });
 
@@ -311,6 +468,31 @@ describe("listAuditLogs", () => {
       listAuditLogs(client, { serverId: "s_missing", limit: 50 }),
     ).rejects.toMatchObject({ code: "E_NOT_FOUND", exitCode: 5 });
   });
+
+  it.each([
+    [400, "E_VALIDATION", 3],
+    [401, "E_AUTH", 4],
+    [429, "E_RATE_LIMITED", 7],
+    [500, "E_SERVER", 9],
+  ] as const)("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listAuditLogs(client, { serverId: "s_abc", limit: 50 }),
+    ).rejects.toMatchObject({ code, exitCode });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      listAuditLogs(client, { serverId: "s_abc", limit: 50 }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
+  });
 });
 
 describe("getSettings", () => {
@@ -345,6 +527,39 @@ describe("getSettings", () => {
     await expect(getSettings(client)).rejects.toMatchObject({
       code: "E_AUTH",
       exitCode: 4,
+    });
+  });
+
+  it("maps HTTP 429 → E_RATE_LIMITED (exit 7)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(429, { message: "Too many requests" }),
+    );
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(getSettings(client)).rejects.toMatchObject({
+      code: "E_RATE_LIMITED",
+      exitCode: 7,
+    });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(getSettings(client)).rejects.toMatchObject({
+      code: "E_NETWORK",
+      exitCode: 8,
+    });
+  });
+
+  it("maps HTTP 500 → E_SERVER (exit 9)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, { message: "Internal Server Error" }),
+    );
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(getSettings(client)).rejects.toMatchObject({
+      code: "E_SERVER",
+      exitCode: 9,
     });
   });
 });
@@ -395,5 +610,29 @@ describe("updateSettings", () => {
     await expect(
       updateSettings(client, { maxScreenShareQuality: "invalid" }),
     ).rejects.toMatchObject({ code: "E_VALIDATION", exitCode: 3 });
+  });
+
+  it.each([
+    [401, "E_AUTH", 4],
+    [429, "E_RATE_LIMITED", 7],
+    [500, "E_SERVER", 9],
+  ] as const)("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      updateSettings(client, { registrationEnabled: false }),
+    ).rejects.toMatchObject({ code, exitCode });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeAdminClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      updateSettings(client, { registrationEnabled: false }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
   });
 });

@@ -9,6 +9,7 @@
 import type { Command } from "commander";
 import { emitSuccess, runHandler, withMeta } from "./_helpers";
 import { CliError } from "../lib/errors";
+import type { CliClient, WithRequestId } from "../lib/client";
 import {
   cliErrorFromResponse,
   parseResponseBody,
@@ -19,6 +20,35 @@ interface ServerCreateOptions {
   name?: string;
   description?: string;
 }
+
+// ---------------------------------------------------------------------------
+// Handler (exported for unit tests; register() wires it to commander)
+// ---------------------------------------------------------------------------
+
+export async function createServer(
+  client: CliClient,
+  opts: { name: string; description?: string },
+): Promise<WithRequestId<unknown>> {
+  const form = new FormData();
+  form.set("name", opts.name);
+  if (opts.description) form.set("description", opts.description);
+
+  const response = await client.rawResponse("/api/v1/servers", {
+    method: "POST",
+    body: form,
+  });
+
+  const requestId = requestIdFromResponse(response);
+  const body = await parseResponseBody(response);
+  if (!response.ok) {
+    throw cliErrorFromResponse(response.status, body, requestId);
+  }
+  return { data: body, requestId };
+}
+
+// ---------------------------------------------------------------------------
+// Commander wiring
+// ---------------------------------------------------------------------------
 
 export function register(program: Command): void {
   const server = program
@@ -38,22 +68,11 @@ export function register(program: Command): void {
             message: "--name is required",
           });
         }
-        const form = new FormData();
-        form.set("name", opts.name);
-        if (opts.description) form.set("description", opts.description);
-
-        const response = await ctx.client.rawResponse("/api/v1/servers", {
-          method: "POST",
-          body: form,
-          headers: {},
+        const result = await createServer(ctx.client, {
+          name: opts.name,
+          description: opts.description,
         });
-
-        const requestId = requestIdFromResponse(response);
-        const body = await parseResponseBody(response);
-        if (!response.ok) {
-          throw cliErrorFromResponse(response.status, body, requestId);
-        }
-        emitSuccess(body, { requestId });
+        emitSuccess(result.data, { requestId: result.requestId });
       }),
     );
 

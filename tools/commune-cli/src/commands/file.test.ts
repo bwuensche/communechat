@@ -195,6 +195,34 @@ describe("uploadFile", () => {
       uploadFile(client, { channelId: "ch_abc", path: fixture }),
     ).rejects.toMatchObject({ code: "E_AUTH", exitCode: 4 });
   });
+
+  it.each([
+    [404, "E_NOT_FOUND", 5],
+    [429, "E_RATE_LIMITED", 7],
+    [500, "E_SERVER", 9],
+  ])("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fixture = path.join(tmpDir, `upload-err-${status}.txt`);
+    await fs.writeFile(fixture, "x");
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      uploadFile(client, { channelId: "ch_abc", path: fixture }),
+    ).rejects.toMatchObject({ code, exitCode });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fixture = path.join(tmpDir, "upload-net.txt");
+    await fs.writeFile(fixture, "x");
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      uploadFile(client, { channelId: "ch_abc", path: fixture }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
+  });
 });
 
 // ===========================================================================
@@ -233,6 +261,32 @@ describe("getFileMetadata", () => {
     await expect(getFileMetadata(client, "f_missing")).rejects.toMatchObject({
       code: "E_NOT_FOUND",
       exitCode: 5,
+    });
+  });
+
+  it.each([
+    [400, "E_VALIDATION", 3],
+    [401, "E_AUTH", 4],
+    [500, "E_SERVER", 9],
+  ])("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(getFileMetadata(client, "f_abc")).rejects.toMatchObject({
+      code,
+      exitCode,
+    });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(getFileMetadata(client, "f_abc")).rejects.toMatchObject({
+      code: "E_NETWORK",
+      exitCode: 8,
     });
   });
 });
@@ -281,6 +335,34 @@ describe("downloadFile", () => {
     });
     await expect(fs.access(out)).rejects.toBeTruthy();
   });
+
+  it.each([
+    [400, "E_VALIDATION", 3],
+    [401, "E_AUTH", 4],
+    [500, "E_SERVER", 9],
+  ])("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const out = path.join(tmpDir, `dl-err-${status}.bin`);
+    await expect(downloadFile(client, "f_abc", out)).rejects.toMatchObject({
+      code,
+      exitCode,
+    });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const out = path.join(tmpDir, "dl-net.bin");
+    await expect(downloadFile(client, "f_abc", out)).rejects.toMatchObject({
+      code: "E_NETWORK",
+      exitCode: 8,
+    });
+  });
 });
 
 // ===========================================================================
@@ -318,6 +400,32 @@ describe("deleteFile", () => {
     await expect(deleteFile(client, "f_missing")).rejects.toMatchObject({
       code: "E_NOT_FOUND",
       exitCode: 5,
+    });
+  });
+
+  it.each([
+    [400, "E_VALIDATION", 3],
+    [401, "E_AUTH", 4],
+    [500, "E_SERVER", 9],
+  ])("maps HTTP %d → %s (exit %d)", async (status, code, exitCode) => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(status, { message: "err" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(deleteFile(client, "f_abc")).rejects.toMatchObject({
+      code,
+      exitCode,
+    });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(deleteFile(client, "f_abc")).rejects.toMatchObject({
+      code: "E_NETWORK",
+      exitCode: 8,
     });
   });
 });
