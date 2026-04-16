@@ -36,10 +36,8 @@ export function VoiceControls() {
     })),
   );
 
-  const { user } = useAuthStore(useShallow((s) => ({ user: s.user })));
-  const { currentServer } = useServerStore(
-    useShallow((s) => ({ currentServer: s.currentServer })),
-  );
+  const user = useAuthStore((s) => s.user);
+  const currentServer = useServerStore((s) => s.currentServer);
   const [showScreenShareModal, setShowScreenShareModal] = useState(false);
   const [serverMaxQuality, setServerMaxQuality] = useState<
     ScreenShareQuality | undefined

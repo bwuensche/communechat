@@ -52,25 +52,7 @@ export default tseslint.config(
       "react-hooks/gating": "warn",
     },
   },
-  // No console.log in backend production code — use structured logging via @commune/utils/logger
-  {
-    files: [
-      "apps/gateway/src/**/*.ts",
-      "apps/admin-gateway/src/**/*.ts",
-      "packages/*/src/**/*.ts",
-    ],
-    ignores: [
-      "**/__tests__/**",
-      "**/__integration__/**",
-      "**/*.test.ts",
-      "**/scripts/**",
-      "**/test-utils/**",
-    ],
-    rules: {
-      "no-console": "error",
-    },
-  },
-  // Security hardening — prevent code injection patterns in backend
+  // Backend production code — structured logging + security hardening
   {
     files: [
       "apps/gateway/src/**/*.ts",
@@ -82,8 +64,11 @@ export default tseslint.config(
       "**/__integration__/**",
       "**/*.test.ts",
       "**/*.test.tsx",
+      "**/scripts/**",
+      "**/test-utils/**",
     ],
     rules: {
+      "no-console": "error",
       "no-eval": "error",
       "no-implied-eval": "error",
       "no-new-func": "error",

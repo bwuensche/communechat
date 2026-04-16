@@ -38,7 +38,7 @@ export function VoiceChannel({
       fetchChannelState: s.fetchChannelState,
     })),
   );
-  const { user } = useAuthStore(useShallow((s) => ({ user: s.user })));
+  const user = useAuthStore((s) => s.user);
 
   useEffect(() => {
     fetchChannelState(channel.id);

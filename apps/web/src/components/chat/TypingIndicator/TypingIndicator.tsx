@@ -37,9 +37,7 @@ export function TypingIndicator(props: TypingIndicatorProps) {
   const { typingUsers, messages } = useMessagesStore(
     useShallow((s) => ({ typingUsers: s.typingUsers, messages: s.messages })),
   );
-  const { agentStatuses } = useAgentStatusStore(
-    useShallow((s) => ({ agentStatuses: s.agentStatuses })),
-  );
+  const agentStatuses = useAgentStatusStore((s) => s.agentStatuses);
 
   let users: Array<{ username: string }>;
   let activeAgentStatuses: AgentStatusEntry[] = [];

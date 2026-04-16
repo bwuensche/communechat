@@ -40,9 +40,7 @@ export function ChannelList({
       })),
     );
   const closeConversation = useDMStore((state) => state.closeConversation);
-  const { unreadCounts } = useUnreadStore(
-    useShallow((s) => ({ unreadCounts: s.unreadCounts })),
-  );
+  const unreadCounts = useUnreadStore((s) => s.unreadCounts);
 
   const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(
     new Set(),

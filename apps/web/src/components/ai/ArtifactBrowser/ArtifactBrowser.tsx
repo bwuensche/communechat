@@ -65,10 +65,8 @@ export function ArtifactBrowser({
   );
   const { getAgents, fetchAgents } = useAgentStore();
   const agents = getAgents(serverId);
-  const { user } = useAuthStore(useShallow((s) => ({ user: s.user })));
-  const { currentServer } = useServerStore(
-    useShallow((s) => ({ currentServer: s.currentServer })),
-  );
+  const user = useAuthStore((s) => s.user);
+  const currentServer = useServerStore((s) => s.currentServer);
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState<string | undefined>();
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);

@@ -30,9 +30,7 @@ export function DMComposer({
       currentConversation: s.currentConversation,
     })),
   );
-  const { user: currentUser } = useAuthStore(
-    useShallow((s) => ({ user: s.user })),
-  );
+  const currentUser = useAuthStore((s) => s.user);
   const [content, setContent] = useState("");
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);

@@ -36,9 +36,7 @@ export function AgentDetailPanel({
   onClose,
   onViewArtifact,
 }: AgentDetailPanelProps) {
-  const { userPresence } = usePresenceStore(
-    useShallow((s) => ({ userPresence: s.userPresence })),
-  );
+  const userPresence = usePresenceStore((s) => s.userPresence);
   const { artifacts, fetchArtifacts } = useArtifactStore(
     useShallow((s) => ({
       artifacts: s.artifacts,

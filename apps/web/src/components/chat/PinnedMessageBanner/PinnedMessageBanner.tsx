@@ -1,7 +1,6 @@
 // Pinned Message Banner component (F016)
 // Shows the most recently pinned message at the top of the chat area
 
-import { useShallow } from "zustand/react/shallow";
 import { usePinStore } from "../../../stores/pins";
 import { useMessagesStore } from "../../../stores/messages";
 import styles from "./PinnedMessageBanner.module.css";
@@ -11,9 +10,7 @@ interface PinnedMessageBannerProps {
 }
 
 export function PinnedMessageBanner({ channelId }: PinnedMessageBannerProps) {
-  const { pinnedMessages } = usePinStore(
-    useShallow((s) => ({ pinnedMessages: s.pinnedMessages })),
-  );
+  const pinnedMessages = usePinStore((s) => s.pinnedMessages);
   const { jumpToMessage, togglePinnedPanel } = useMessagesStore();
 
   const pins = pinnedMessages.get(channelId) || [];

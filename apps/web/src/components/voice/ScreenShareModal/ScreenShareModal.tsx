@@ -31,9 +31,7 @@ export function ScreenShareModal({
   onClose,
   maxQuality,
 }: ScreenShareModalProps) {
-  const { settings } = useSettingsStore(
-    useShallow((s) => ({ settings: s.settings })),
-  );
+  const settings = useSettingsStore((s) => s.settings);
   const { startScreenShare, screenShareError } = useVoiceStore(
     useShallow((s) => ({
       startScreenShare: s.startScreenShare,
