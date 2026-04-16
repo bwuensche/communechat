@@ -40,7 +40,7 @@ Checklist of pending major version bumps. Each section explains the key advantag
 - [x] Search `vite.config.*` files for `build.rollupOptions` — rename to `build.rolldownOptions` where used
 - [x] Remove any Babel-related config from `vite.config.*` (no longer needed with plugin-react 6)
 - [x] Run `pnpm build` for `apps/web` and `apps/admin` — verify output is correct
-- [ ] Run `pnpm dev` and confirm HMR works as expected
+- [x] Run `pnpm dev` and confirm HMR works as expected
 
 ---
 
