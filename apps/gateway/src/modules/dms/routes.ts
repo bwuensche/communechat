@@ -23,8 +23,12 @@ import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
 // RL-001: cap DM writes (send/edit/delete/create/rename/participant ops) per
 // authenticated user. Reads are deliberately exempt — pagination has its own
 // budget (messageHistory, RL-002) and conversation listing is low-cost.
+// HEAD/OPTIONS are exempt too: OPTIONS is CORS preflight and HEAD should
+// mirror GET semantically; neither should consume the mutation budget.
+const RATE_LIMIT_EXEMPT_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
 async function dmMutationRateLimiter(c: Context, next: Next) {
-  if (c.req.method === "GET") return next();
+  if (RATE_LIMIT_EXEMPT_METHODS.has(c.req.method)) return next();
   const userId = c.get("userId");
   const rl = await checkRateLimitGeneric(
     userId,

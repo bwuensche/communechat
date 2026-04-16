@@ -103,9 +103,10 @@ describe("scripts/create-admin (AUTH-001/CRYPTO-004)", () => {
     });
   });
 
-  it("module imports without ERR_MODULE_NOT_FOUND (broken lib/password path is fixed)", async () => {
+  it("module imports without ERR_MODULE_NOT_FOUND and exports createAdminUser", async () => {
     // RED before fix: import throws "Cannot find module '../apps/gateway/src/lib/password'"
-    await expect(import(SCRIPT_PATH)).resolves.toBeDefined();
+    const mod = (await import(SCRIPT_PATH)) as Partial<CreateAdminModule>;
+    expect(typeof mod.createAdminUser).toBe("function");
   });
 
   it("creating a new admin inserts actors before user_credentials, then grants global admin", async () => {
