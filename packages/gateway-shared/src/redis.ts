@@ -127,15 +127,16 @@ export interface RateLimitConfig {
   windowSeconds: number;
 }
 
-// Atomic Lua script for rate limiting — INCR + EXPIRE in a single round-trip
-// to eliminate the race condition where EXPIRE could be lost if the process
-// crashes between INCR and EXPIRE.
+// Atomic Lua script for rate limiting — INCR + EXPIRE + TTL in a single
+// round-trip. Eliminates the race condition where EXPIRE could be lost if the
+// process crashes between INCR and EXPIRE, and avoids a separate TTL call.
 const RATE_LIMIT_SCRIPT = `
 local count = redis.call('INCR', KEYS[1])
 if count == 1 then
   redis.call('EXPIRE', KEYS[1], ARGV[1])
 end
-return count
+local ttl = redis.call('TTL', KEYS[1])
+return {count, ttl}
 `;
 
 // Generic rate limiting function
@@ -147,14 +148,14 @@ export async function checkRateLimitGeneric(
   const redis = getRedis();
   const key = `ratelimit:${identifier}:${action}`;
 
-  const count = (await redis.eval(
+  const result = (await redis.eval(
     RATE_LIMIT_SCRIPT,
     1,
     key,
     config.windowSeconds,
-  )) as number;
+  )) as [number, number];
 
-  const ttl = await redis.ttl(key);
+  const [count, ttl] = result;
 
   const allowed = count <= config.maxAttempts;
   if (!allowed) {
@@ -176,22 +177,6 @@ export async function checkRateLimit(ip: string): Promise<RateLimitResult> {
   });
 }
 
-export async function resetRateLimit(ip: string): Promise<void> {
-  const redis = getRedis();
-  const key = `ratelimit:${ip}:login`;
-  await redis.del(key);
-}
-
-// Generic rate limit reset
-export async function resetRateLimitGeneric(
-  identifier: string,
-  action: string,
-): Promise<void> {
-  const redis = getRedis();
-  const key = `ratelimit:${identifier}:${action}`;
-  await redis.del(key);
-}
-
 // Simple rate limit function for route handlers
 export async function rateLimit(
   key: string,
@@ -199,12 +184,12 @@ export async function rateLimit(
   windowSeconds: number,
 ): Promise<boolean> {
   const redis = getRedis();
-  const count = (await redis.eval(
+  const result = (await redis.eval(
     RATE_LIMIT_SCRIPT,
     1,
     key,
     windowSeconds,
-  )) as number;
+  )) as [number, number];
 
-  return count > maxAttempts;
+  return result[0] > maxAttempts;
 }

@@ -10,8 +10,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mockRedis = vi.hoisted(() => ({
-  eval: vi.fn().mockResolvedValue(1),
-  ttl: vi.fn().mockResolvedValue(300),
+  eval: vi.fn().mockResolvedValue([1, 300]),
   del: vi.fn().mockResolvedValue(1),
 }));
 
@@ -39,8 +38,7 @@ describe("rate limit", () => {
 
   describe("checkRateLimitGeneric", () => {
     it("uses atomic Lua script via eval, not separate INCR/EXPIRE", async () => {
-      mockRedis.eval.mockResolvedValue(1);
-      mockRedis.ttl.mockResolvedValue(300);
+      mockRedis.eval.mockResolvedValue([1, 300]);
 
       await checkRateLimitGeneric("192.168.1.1", "login", {
         maxAttempts: 10,
@@ -55,14 +53,10 @@ describe("rate limit", () => {
         "ratelimit:192.168.1.1:login",
         300,
       );
-
-      // Should also call ttl to get remaining time
-      expect(mockRedis.ttl).toHaveBeenCalledWith("ratelimit:192.168.1.1:login");
     });
 
     it("increments counter when rate limit exceeded", async () => {
-      mockRedis.eval.mockResolvedValue(11);
-      mockRedis.ttl.mockResolvedValue(60);
+      mockRedis.eval.mockResolvedValue([11, 60]);
 
       const result = await checkRateLimitGeneric("192.168.1.1", "login", {
         maxAttempts: 10,
@@ -76,8 +70,7 @@ describe("rate limit", () => {
     });
 
     it("does not increment counter when request is allowed", async () => {
-      mockRedis.eval.mockResolvedValue(3);
-      mockRedis.ttl.mockResolvedValue(250);
+      mockRedis.eval.mockResolvedValue([3, 250]);
 
       const result = await checkRateLimitGeneric("192.168.1.1", "login", {
         maxAttempts: 10,
@@ -90,8 +83,7 @@ describe("rate limit", () => {
     });
 
     it("passes action name as type label", async () => {
-      mockRedis.eval.mockResolvedValue(6);
-      mockRedis.ttl.mockResolvedValue(120);
+      mockRedis.eval.mockResolvedValue([6, 120]);
 
       await checkRateLimitGeneric("user-42", "message_send", {
         maxAttempts: 5,
@@ -103,8 +95,7 @@ describe("rate limit", () => {
 
     it("does not throw when no counter is set", async () => {
       setRateLimitMetricsCounter(null as any);
-      mockRedis.eval.mockResolvedValue(100);
-      mockRedis.ttl.mockResolvedValue(30);
+      mockRedis.eval.mockResolvedValue([100, 30]);
 
       const result = await checkRateLimitGeneric("ip", "login", {
         maxAttempts: 5,
@@ -116,8 +107,7 @@ describe("rate limit", () => {
     });
 
     it("returns resetIn from ttl when positive", async () => {
-      mockRedis.eval.mockResolvedValue(1);
-      mockRedis.ttl.mockResolvedValue(250);
+      mockRedis.eval.mockResolvedValue([1, 250]);
 
       const result = await checkRateLimitGeneric("ip", "login", {
         maxAttempts: 5,
@@ -128,8 +118,7 @@ describe("rate limit", () => {
     });
 
     it("falls back to windowSeconds when ttl is non-positive", async () => {
-      mockRedis.eval.mockResolvedValue(1);
-      mockRedis.ttl.mockResolvedValue(-1);
+      mockRedis.eval.mockResolvedValue([1, -1]);
 
       const result = await checkRateLimitGeneric("ip", "login", {
         maxAttempts: 5,
@@ -142,7 +131,7 @@ describe("rate limit", () => {
 
   describe("rateLimit (simple function)", () => {
     it("uses atomic Lua script via eval", async () => {
-      mockRedis.eval.mockResolvedValue(3);
+      mockRedis.eval.mockResolvedValue([3, 57]);
 
       const exceeded = await rateLimit("my-key", 5, 60);
 
@@ -157,7 +146,7 @@ describe("rate limit", () => {
     });
 
     it("returns true when limit is exceeded", async () => {
-      mockRedis.eval.mockResolvedValue(6);
+      mockRedis.eval.mockResolvedValue([6, 55]);
 
       const exceeded = await rateLimit("my-key", 5, 60);
 
@@ -165,7 +154,7 @@ describe("rate limit", () => {
     });
 
     it("returns false when at the limit boundary", async () => {
-      mockRedis.eval.mockResolvedValue(5);
+      mockRedis.eval.mockResolvedValue([5, 30]);
 
       const exceeded = await rateLimit("my-key", 5, 60);
 

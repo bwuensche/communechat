@@ -10,8 +10,6 @@ export {
   invalidateAllUserSessions,
   checkRateLimitGeneric,
   checkRateLimit,
-  resetRateLimit,
-  resetRateLimitGeneric,
   rateLimit,
 } from "@commune/gateway-shared";
 

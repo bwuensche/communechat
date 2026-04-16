@@ -414,12 +414,12 @@ export async function refreshTokens(
   const sessionAge =
     (Date.now() - new Date(session.createdAt).getTime()) / 1000;
   if (sessionAge > ABSOLUTE_SESSION_TTL) {
-    await deleteSession(refreshToken);
+    await deleteSession(refreshToken, session.userId);
     return err("TOKEN_EXPIRED", "Session expired. Please log in again.");
   }
 
   // Delete old session (token rotation)
-  await deleteSession(refreshToken);
+  await deleteSession(refreshToken, session.userId);
 
   // Generate new tokens
   const tokens = await generateTokenPair(session.userId);

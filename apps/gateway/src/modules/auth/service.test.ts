@@ -125,7 +125,10 @@ describe("auth-service", () => {
       const result = await refreshTokens("valid-refresh-token");
 
       expect(result.ok).toBe(true);
-      expect(deleteSession).toHaveBeenCalledWith("valid-refresh-token");
+      expect(deleteSession).toHaveBeenCalledWith(
+        "valid-refresh-token",
+        "user-id",
+      );
       expect(generateTokenPair).toHaveBeenCalledWith("user-id");
       expect(storeSession).toHaveBeenCalled();
     });
@@ -155,8 +158,11 @@ describe("auth-service", () => {
         expect(result.value.refreshToken).toBe("new-refresh-token");
       }
 
-      // Should delete old session
-      expect(deleteSession).toHaveBeenCalledWith("old-refresh-token");
+      // Should delete old session (passing userId to skip redundant Redis GET)
+      expect(deleteSession).toHaveBeenCalledWith(
+        "old-refresh-token",
+        "user-id",
+      );
 
       // Should store new session with new refresh token
       expect(storeSession).toHaveBeenCalledWith(

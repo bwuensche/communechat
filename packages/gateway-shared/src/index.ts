@@ -70,8 +70,6 @@ export {
   invalidateAllUserSessions,
   checkRateLimitGeneric,
   checkRateLimit,
-  resetRateLimit,
-  resetRateLimitGeneric,
   rateLimit,
   setRateLimitMetricsCounter,
 } from "./redis";

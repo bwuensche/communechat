@@ -351,7 +351,7 @@ const authRoutes = new Hono()
     const sessionAge =
       (Date.now() - new Date(session.createdAt).getTime()) / 1000;
     if (sessionAge > ABSOLUTE_SESSION_TTL) {
-      await deleteSession(refreshToken);
+      await deleteSession(refreshToken, session.userId);
       clearAuthCookies(c);
       return c.json(
         {
@@ -363,7 +363,7 @@ const authRoutes = new Hono()
     }
 
     // Delete old session (token rotation)
-    await deleteSession(refreshToken);
+    await deleteSession(refreshToken, session.userId);
 
     // Verify user is still a global admin
     const admin = await isGlobalAdmin(session.userId);
