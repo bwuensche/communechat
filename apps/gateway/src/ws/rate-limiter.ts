@@ -1,25 +1,29 @@
 /**
- * Per-connection WebSocket rate limiter (F061 Task 7).
+ * Per-user WebSocket rate limiter (F061 Task 7, hardened for WS-002).
  *
  * Defends against runaway agents / buggy clients that flood the WS with
  * messages. Two sliding-window buckets:
  *
  *   - **Soft** (ephemeral: `typing:*`, `presence:*`): 20/s. On breach the
- *     message is dropped silently and a debug log is emitted. The user-visible
- *     experience is that extra typing frames simply don't go out.
+ *     message is dropped silently and a debug log is emitted.
  *
  *   - **Hard** (everything else: message/reaction/pin/thread/voice/dm writes):
  *     10/s. On breach, an error frame is sent back to the client and the
  *     connection's violation counter is incremented. After 5 violations
  *     within 30 seconds the connection is closed with code 1008.
  *
- * State is held in a WeakMap keyed on the `ServerWebSocket` instance, so it
- * does not require changes to `WSData` and is garbage-collected automatically
- * when the connection closes.
+ * State is keyed on **userId** (not the socket). This means the budget
+ * survives reconnects — an attacker can't reset their counters by closing
+ * and re-opening — and would aggregate across multiple sockets if the
+ * single-connection-per-user policy in connection-manager is ever relaxed.
  *
- * Thresholds live as exported constants near the top of this file so they can
- * be tuned without hunting. Per-connection (not per-user) aggregation is
- * intentional for now — revisit if we see multi-tab bypass in testing.
+ * Closed-socket tracking is separate: a `WeakSet<ServerWebSocket>` records
+ * which specific socket(s) have had `markConnectionClosed` called, so any
+ * messages buffered before the TCP FIN landed are dropped silently without
+ * polluting the user's per-userId counters. The WeakSet auto-GCs when the
+ * socket is collected.
+ *
+ * Thresholds live as exported constants near the top of this file.
  */
 
 import type { ServerWebSocket } from "bun";
@@ -27,10 +31,10 @@ import { wsLog } from "../platform/logger";
 
 // ─── Tunable thresholds ──────────────────────────────────────────────────
 
-/** Soft bucket: ephemeral messages (typing/presence). Per connection. */
+/** Soft bucket: ephemeral messages (typing/presence). Per user. */
 export const SOFT_LIMIT_PER_SEC = 20;
 
-/** Hard bucket: writes (message/reaction/pin/thread/voice/dm). Per connection. */
+/** Hard bucket: writes (message/reaction/pin/thread/voice/dm). Per user. */
 export const HARD_LIMIT_PER_SEC = 10;
 
 /** Rolling window size in milliseconds. */
@@ -45,36 +49,53 @@ export const VIOLATION_WINDOW_MS = 30_000;
 /** WebSocket close code for policy violation (IANA reserved — 1008). */
 export const POLICY_VIOLATION_CODE = 1008;
 
-// ─── Per-connection state ────────────────────────────────────────────────
+/**
+ * Idle TTL: per-user state is evicted if no events have arrived in this window.
+ * Ensures the Map doesn't grow unbounded — at any moment it holds at most
+ * `active users + recently-active users` entries.
+ */
+export const IDLE_TTL_MS = 5 * 60_000;
+
+/** Sweep cadence for evicting idle state. */
+export const SWEEP_INTERVAL_MS = 60_000;
+
+// ─── Per-user state ──────────────────────────────────────────────────────
 
 interface RateLimiterState {
   softTimestamps: number[];
   hardTimestamps: number[];
   violationTimestamps: number[];
-  /** Set to true in the close handler so buffered messages don't re-enter checks. */
-  closed?: boolean;
+  /** Last time any event was observed for this userId; drives idle eviction. */
+  lastEventAt: number;
 }
 
-// WeakMap so state is GC'd automatically when the connection closes.
-const state = new WeakMap<ServerWebSocket<unknown>, RateLimiterState>();
+const state = new Map<string, RateLimiterState>();
 
-function getState(ws: ServerWebSocket<unknown>, now: number): RateLimiterState {
-  let s = state.get(ws);
+/**
+ * Sockets that have had `markConnectionClosed` called. Used to silently
+ * drop messages that Bun delivers between `ws.close()` and the actual
+ * socket teardown, without touching the user's persistent counters.
+ *
+ * WeakSet auto-GCs entries when the socket is collected.
+ */
+const closedSockets = new WeakSet<ServerWebSocket<unknown>>();
+
+function getState(userId: string, now: number): RateLimiterState {
+  let s = state.get(userId);
   if (!s) {
     s = {
       softTimestamps: [],
       hardTimestamps: [],
       violationTimestamps: [],
+      lastEventAt: now,
     };
-    state.set(ws, s);
+    state.set(userId, s);
   }
+  s.lastEventAt = now;
   // Opportunistic cleanup of entries outside their respective windows.
-  const softCutoff = now - WINDOW_MS;
-  const hardCutoff = now - WINDOW_MS;
-  const violationCutoff = now - VIOLATION_WINDOW_MS;
-  pruneBefore(s.softTimestamps, softCutoff);
-  pruneBefore(s.hardTimestamps, hardCutoff);
-  pruneBefore(s.violationTimestamps, violationCutoff);
+  pruneBefore(s.softTimestamps, now - WINDOW_MS);
+  pruneBefore(s.hardTimestamps, now - WINDOW_MS);
+  pruneBefore(s.violationTimestamps, now - VIOLATION_WINDOW_MS);
   return s;
 }
 
@@ -126,26 +147,26 @@ export type RateLimitDecision =
  * Run the rate-limit check for an incoming WebSocket message. Does NOT send
  * anything on the socket — returns a decision the caller must act on.
  *
- * @param ws   The Bun WebSocket instance (used as a WeakMap key for per-connection state)
- * @param type The validated `type` field of the incoming message
- * @param now  Current timestamp (ms). Defaults to `Date.now()`. Parameter exists for test determinism.
+ * @param ws     The Bun WebSocket instance (only consulted for closed-socket bookkeeping)
+ * @param userId The authenticated user's id — primary state key, persists across reconnects
+ * @param type   The validated `type` field of the incoming message
+ * @param now    Current timestamp (ms). Defaults to `Date.now()`. Parameter exists for test determinism.
  */
 export function checkRateLimit(
   ws: ServerWebSocket<unknown>,
+  userId: string,
   type: string,
   now: number = Date.now(),
 ): RateLimitDecision {
-  const s = getState(ws, now);
-  if (s.closed) {
+  if (closedSockets.has(ws)) {
     return { kind: "drop-silent", reason: "connection already closed" };
   }
 
+  const s = getState(userId, now);
+
   if (isEphemeralMessageType(type)) {
     if (s.softTimestamps.length >= SOFT_LIMIT_PER_SEC) {
-      return {
-        kind: "drop-silent",
-        reason: `soft bucket saturated: ${s.softTimestamps.length}/${SOFT_LIMIT_PER_SEC} in ${WINDOW_MS}ms`,
-      };
+      return { kind: "drop-silent", reason: "soft" };
     }
     s.softTimestamps.push(now);
     return { kind: "allow" };
@@ -181,22 +202,18 @@ export function checkRateLimit(
  */
 export function applyRateLimit(
   ws: ServerWebSocket<unknown>,
-  type: string,
   userId: string,
+  type: string,
   now: number = Date.now(),
 ): boolean {
-  const decision = checkRateLimit(ws, type, now);
+  const decision = checkRateLimit(ws, userId, type, now);
 
   switch (decision.kind) {
     case "allow":
       return true;
 
     case "drop-silent":
-      wsLog.debug("Soft-bucket drop", {
-        userId,
-        type,
-        reason: decision.reason,
-      });
+      wsLog.debug("Soft-bucket drop", { userId, type });
       return false;
 
     case "reject-with-error":
@@ -228,22 +245,71 @@ export function applyRateLimit(
 
 /**
  * Mark a connection as closed so any buffered messages that arrive after
- * `ws.close()` is called are silently dropped without growing the violation
- * counter. Call this from the WebSocket `close` lifecycle handler.
+ * `ws.close()` is called are silently dropped. Tracked separately from the
+ * per-userId counters so a reconnect can resume cleanly while the old
+ * socket's tail-end traffic is ignored.
  *
- * Creates state if it doesn't exist yet (handles the race where close fires
- * before any message was processed on this connection).
+ * Call this from the WebSocket `close` lifecycle handler.
  */
 export function markConnectionClosed(ws: ServerWebSocket<unknown>): void {
-  const s = state.get(ws);
-  if (s) s.closed = true;
+  closedSockets.add(ws);
+}
+
+// ─── Idle-state eviction ─────────────────────────────────────────────────
+
+/**
+ * Sweep the state map and drop entries whose last event is older than
+ * IDLE_TTL_MS. Bounded work — iterates at most `state.size` entries.
+ *
+ * Exported for tests; the production sweep runs on a setInterval started by
+ * `startRateLimiterSweep()`.
+ */
+export function sweepIdleRateLimiterState(now: number = Date.now()): number {
+  const cutoff = now - IDLE_TTL_MS;
+  let evicted = 0;
+  for (const [userId, s] of state) {
+    if (s.lastEventAt < cutoff) {
+      state.delete(userId);
+      evicted++;
+    }
+  }
+  return evicted;
+}
+
+let sweepTimer: ReturnType<typeof setInterval> | null = null;
+
+/**
+ * Start the periodic sweep that evicts idle per-user state. Idempotent:
+ * safe to call multiple times. Returns the timer for explicit lifecycle
+ * management (e.g., gateway shutdown).
+ */
+export function startRateLimiterSweep(): ReturnType<typeof setInterval> {
+  if (sweepTimer) return sweepTimer;
+  sweepTimer = setInterval(() => {
+    const evicted = sweepIdleRateLimiterState();
+    if (evicted > 0) {
+      wsLog.debug("Rate-limiter idle sweep evicted entries", { evicted });
+    }
+  }, SWEEP_INTERVAL_MS);
+  // Don't keep the event loop alive just for this sweep.
+  if (typeof sweepTimer.unref === "function") sweepTimer.unref();
+  return sweepTimer;
 }
 
 /**
- * Test-only hook to reset the internal WeakMap. Not exported from index;
- * import directly in tests.
+ * Stop the periodic sweep. Used by tests and graceful shutdown.
+ */
+export function stopRateLimiterSweep(): void {
+  if (sweepTimer) {
+    clearInterval(sweepTimer);
+    sweepTimer = null;
+  }
+}
+
+/**
+ * Test-only hook to reset all rate-limiter state between cases.
  */
 export function _resetRateLimiterStateForTests(): void {
-  // WeakMap cannot be cleared; we rely on GC. Tests should use fresh mock
-  // ws objects instead. This function exists as a documentation anchor.
+  state.clear();
+  stopRateLimiterSweep();
 }

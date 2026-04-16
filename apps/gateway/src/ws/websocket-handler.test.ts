@@ -122,6 +122,7 @@ import { handleMessagePin, handleMessageUnpin } from "./pin-handlers";
 import { handleThreadCreate, handleThreadReply } from "./thread-handlers";
 import { handleDMSend } from "./dm-handlers";
 import { handlePresenceUpdate } from "./presence-handlers";
+import { _resetRateLimiterStateForTests } from "./rate-limiter";
 
 // ============ Helpers ============
 
@@ -140,6 +141,11 @@ describe("WebSocket handler - no duplicate event delivery", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // WS-002: rate-limiter state is keyed on userId and survives across tests
+    // (the fake ws is recreated each test, but every test uses userId "user1").
+    // Reset so hard-bucket usage doesn't accumulate and silently drop later
+    // dispatches inside the same describe block.
+    _resetRateLimiterStateForTests();
     ws = createMockWs();
   });
 

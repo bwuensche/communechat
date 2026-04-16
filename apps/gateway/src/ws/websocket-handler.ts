@@ -285,7 +285,7 @@ export const websocketHandler = {
         // typing/presence (and dm:typing) drops silently; hard bucket (10/s)
         // for writes emits an error frame, and 5 hard-bucket violations within
         // 30s close the connection with 1008.
-        if (!applyRateLimit(ws, data.type, userId)) {
+        if (!applyRateLimit(ws, userId, data.type)) {
           return;
         }
 

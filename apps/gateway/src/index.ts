@@ -47,6 +47,8 @@ import { livekitWebhookRoutes } from "./modules/voice/webhook-routes";
 import { webhookManagementRoutes } from "./modules/webhooks/routes"; // F057: Inbound Webhooks
 import { webhookIngestRoutes } from "./modules/webhooks/ingest-routes"; // F057: Webhook ingest
 import { devRoutes } from "./modules/dev/routes"; // Phase 0 commune-cli: env-gated bootstrap endpoint
+import { createMetaRoutes } from "./modules/meta/routes";
+import { computeRouteHash } from "./meta/route-hash";
 import { resolveDevBootstrapSecret } from "./platform/dev-secret";
 import { cleanupOldDeliveries } from "./modules/webhooks/ingest-service"; // F057: Delivery cleanup
 import { cleanupDeletedServers } from "./jobs/cleanup-deleted-servers";
@@ -59,6 +61,7 @@ import {
   setWsMetricsCounter,
 } from "./ws/websocket-handler";
 import { getStats as getWsStats } from "./ws/connection-manager";
+import { startRateLimiterSweep } from "./ws/rate-limiter";
 import { setPubsubMetricsCounter } from "./platform/pubsub";
 import { setAuthMetricsCounter } from "./modules/auth/service";
 import { setMessagesMetrics } from "./modules/messages/service";
@@ -286,6 +289,12 @@ const app = new Hono()
   // Webhook ingest routes (F057) - Public endpoint for external services
   .route("/api/v1/webhooks", webhookIngestRoutes);
 
+// Route-drift handshake endpoint. The hash is computed from the current
+// app.routes set and captured in the handler closure; compiled commune-cli
+// binaries refuse to talk to a gateway whose hash does not match their
+// embedded BUILD_ROUTE_HASH. See apps/gateway/src/meta/route-hash.ts.
+app.route("/api/v1/meta", createMetaRoutes(computeRouteHash(app)));
+
 // Export the app type for hono/client RPC (type-only, never bundled into frontend)
 export type AppType = typeof app;
 
@@ -445,6 +454,11 @@ cleanupOldMessageNonces(DEFAULT_NONCE_RETENTION_DAYS)
 
 // Start projection freshness monitor (F047)
 startPermissionProjectionMonitor();
+
+// WS-002: start the per-user rate-limiter idle-state sweep so the in-memory
+// Map evicts entries for users who have stopped sending messages. Runs every
+// 60s; entries idle for >5 min are dropped.
+startRateLimiterSweep();
 
 // Start embedding worker for vector search (F051)
 import("./modules/embeddings/embedding-worker")
