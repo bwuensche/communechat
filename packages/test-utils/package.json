@@ -21,7 +21,7 @@
     "@commune/db": "workspace:*",
     "@commune/types": "workspace:*",
     "@commune/utils": "workspace:*",
-    "argon2": "^0.31.2",
+    "argon2": "^0.44.0",
     "drizzle-orm": "^0.45.2",
     "ioredis": "^5.10.1",
     "postgres": "^3.4.9"

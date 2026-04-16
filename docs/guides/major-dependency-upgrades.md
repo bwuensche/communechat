@@ -134,10 +134,10 @@ Checklist of pending major version bumps. Each section explains the key advantag
 
 **Tasks:**
 
-- [ ] Bump `argon2` to `^0.44.0` in `apps/gateway/package.json` and `apps/admin-gateway/package.json`
-- [ ] Rebuild Docker images locally: `docker build -f apps/gateway/Dockerfile .`
-- [ ] Confirm argon2 hashing works in the running container (login / password change endpoints)
-- [ ] Update LEARNINGS.md if the Bun/Node argon2 build issue is resolved by this upgrade
+- [x] Bump `argon2` to `^0.44.0` in `apps/gateway/package.json` and `apps/admin-gateway/package.json`
+- [x] Rebuild Docker images locally: `docker build -f apps/gateway/Dockerfile .`
+- [x] Confirm argon2 hashing works in the running container (login / password change endpoints)
+- [x] Update LEARNINGS.md if the Bun/Node argon2 build issue is resolved by this upgrade
 
 ---
 
