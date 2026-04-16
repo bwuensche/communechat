@@ -17,3 +17,10 @@ export interface MetaVersionResponse {
   routeHash: string;
   gitCommit?: string;
 }
+
+/**
+ * Canonical path for the gateway's route-drift handshake endpoint. Exported
+ * so the gateway mount and the CLI client reference the same string and a
+ * rename cannot silently diverge.
+ */
+export const META_VERSION_PATH = "/api/v1/meta/version";

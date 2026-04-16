@@ -20,8 +20,8 @@
 //     are not part of the public surface and their presence depends on
 //     middleware composition, which we don't want to track.
 
-import { createHash } from "crypto";
 import type { Hono } from "hono";
+import { sha256Hex } from "@commune/gateway-shared";
 
 const MIDDLEWARE_PATHS = new Set(["*", "/*"]);
 
@@ -53,8 +53,5 @@ export function computeRouteHash(app: Hono | RouteSource): string {
     sigs.push(sig);
   }
   sigs.sort();
-  return createHash("sha256")
-    .update(sigs.join("\n"))
-    .digest("hex")
-    .slice(0, 16);
+  return sha256Hex(sigs.join("\n")).slice(0, 16);
 }

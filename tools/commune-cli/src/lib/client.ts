@@ -31,7 +31,7 @@
 
 import { hc } from "hono/client";
 import type { AppType } from "@commune/gateway";
-import type { MetaVersionResponse } from "@commune/types";
+import { META_VERSION_PATH, type MetaVersionResponse } from "@commune/types";
 import { customAlphabet } from "nanoid";
 
 import { DEV_BOOTSTRAP_TOKEN_HINT } from "./dev-secret";
@@ -44,7 +44,6 @@ import {
 } from "./version";
 
 const REQUEST_TIMEOUT_MS = 15_000;
-const META_VERSION_PATH = "/api/v1/meta/version";
 const DRIFT_HINT =
   "Install a matching commune-cli or pass --allow-version-drift / set COMMUNE_ALLOW_VERSION_DRIFT=1.";
 
