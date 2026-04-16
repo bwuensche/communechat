@@ -1,5 +1,6 @@
 // Channel Header component with pin, soundboard, effects, artifacts, and members buttons (F016, F027, F028, F051, F008)
 
+import { useShallow } from "zustand/react/shallow";
 import { usePinStore } from "../../../stores/pins";
 import { useMessagesStore } from "../../../stores/messages";
 import styles from "./ChannelHeader.module.css";
@@ -37,7 +38,9 @@ export function ChannelHeader({
   membersOpen,
   onlineMemberCount,
 }: ChannelHeaderProps) {
-  const { pinnedMessages } = usePinStore();
+  const { pinnedMessages } = usePinStore(
+    useShallow((s) => ({ pinnedMessages: s.pinnedMessages })),
+  );
   const { togglePinnedPanel } = useMessagesStore();
 
   const pins = pinnedMessages.get(channel.id) || [];

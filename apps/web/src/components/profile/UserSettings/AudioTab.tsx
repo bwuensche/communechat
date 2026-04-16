@@ -1,6 +1,7 @@
 // Audio settings tab (F018)
 
 import { useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useAudioStore, getSoundsByCategory } from "../../../stores/audio";
 import { SOUND_CATEGORIES, type SoundEvent } from "@commune/types";
 import styles from "./AudioTab.module.css";
@@ -15,7 +16,18 @@ export function AudioTab() {
     setSoundVolume,
     previewSound,
     resetToDefaults,
-  } = useAudioStore();
+  } = useAudioStore(
+    useShallow((s) => ({
+      preferences: s.preferences,
+      setMasterEnabled: s.setMasterEnabled,
+      setMasterVolume: s.setMasterVolume,
+      setRespectDnd: s.setRespectDnd,
+      setSoundEnabled: s.setSoundEnabled,
+      setSoundVolume: s.setSoundVolume,
+      previewSound: s.previewSound,
+      resetToDefaults: s.resetToDefaults,
+    })),
+  );
 
   const [expandedCategories, setExpandedCategories] = useState<
     Record<string, boolean>

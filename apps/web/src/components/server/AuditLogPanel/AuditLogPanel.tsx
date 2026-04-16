@@ -1,6 +1,7 @@
 // Audit Log Panel component (F017)
 
 import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   useAuditStore,
   type AuditLogEntry,
@@ -14,8 +15,15 @@ interface AuditLogPanelProps {
 }
 
 export function AuditLogPanel({ serverId, onClose }: AuditLogPanelProps) {
-  const { entries, loading, hasMore, fetchAuditLogs, loadMore } =
-    useAuditStore();
+  const { entries, loading, hasMore, fetchAuditLogs, loadMore } = useAuditStore(
+    useShallow((s) => ({
+      entries: s.entries,
+      loading: s.loading,
+      hasMore: s.hasMore,
+      fetchAuditLogs: s.fetchAuditLogs,
+      loadMore: s.loadMore,
+    })),
+  );
   const [selectedActionType, setSelectedActionType] = useState<string>("");
 
   const logs = entries.get(serverId) || [];

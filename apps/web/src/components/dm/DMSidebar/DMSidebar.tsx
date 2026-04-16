@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useDMStore } from "../../../stores/dms";
 import { DMConversationItem } from "../DMConversationItem";
 import styles from "./DMSidebar.module.css";
@@ -16,7 +17,16 @@ export function DMSidebar({ currentUserId, onClose }: DMSidebarProps) {
     fetchConversations,
     openConversation,
     openCreateModal,
-  } = useDMStore();
+  } = useDMStore(
+    useShallow((s) => ({
+      conversations: s.conversations,
+      conversationsLoading: s.conversationsLoading,
+      currentConversationId: s.currentConversationId,
+      fetchConversations: s.fetchConversations,
+      openConversation: s.openConversation,
+      openCreateModal: s.openCreateModal,
+    })),
+  );
 
   const [filterQuery, setFilterQuery] = useState("");
 

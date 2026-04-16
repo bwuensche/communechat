@@ -1,6 +1,7 @@
 // Members tab for server settings (F005, F008)
 
 import { useState, useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   useRolesStore,
   type MemberWithUser,
@@ -23,10 +24,26 @@ export function MembersTab({ serverId }: MembersTabProps) {
     updateMemberRoles,
     loading,
     error,
-  } = useRolesStore();
+  } = useRolesStore(
+    useShallow((s) => ({
+      roles: s.roles,
+      members: s.members,
+      fetchRoles: s.fetchRoles,
+      fetchMembers: s.fetchMembers,
+      updateMemberRoles: s.updateMemberRoles,
+      loading: s.loading,
+      error: s.error,
+    })),
+  );
 
   const { userPresence, fetchUsersPresence, getUserPresence } =
-    usePresenceStore();
+    usePresenceStore(
+      useShallow((s) => ({
+        userPresence: s.userPresence,
+        fetchUsersPresence: s.fetchUsersPresence,
+        getUserPresence: s.getUserPresence,
+      })),
+    );
 
   const [selectedMember, setSelectedMember] = useState<MemberWithUser | null>(
     null,

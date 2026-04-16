@@ -1,6 +1,7 @@
 import { useState, useEffect, useActionState } from "react";
 import { useNavigate } from "react-router-dom";
 import { loginSchema, z } from "@commune/utils";
+import { useShallow } from "zustand/react/shallow";
 import { useAuthStore } from "../../../stores/auth";
 import { PasswordInput } from "../PasswordInput/PasswordInput";
 import styles from "./LoginForm.module.css";
@@ -15,7 +16,16 @@ export function LoginForm() {
     clearIntendedRoute,
     registrationEnabled,
     checkRegistrationStatus,
-  } = useAuthStore();
+  } = useAuthStore(
+    useShallow((s) => ({
+      login: s.login,
+      clearError: s.clearError,
+      intendedRoute: s.intendedRoute,
+      clearIntendedRoute: s.clearIntendedRoute,
+      registrationEnabled: s.registrationEnabled,
+      checkRegistrationStatus: s.checkRegistrationStatus,
+    })),
+  );
   const navigate = useNavigate();
 
   useEffect(() => {

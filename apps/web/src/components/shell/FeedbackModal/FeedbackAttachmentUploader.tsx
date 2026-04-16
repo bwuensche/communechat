@@ -2,6 +2,7 @@
 // Drag-drop file uploader for feedback attachments
 
 import { useRef, useState, useCallback } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useFeedbackStore } from "../../../stores/feedback";
 import {
   MAX_ATTACHMENTS_PER_REPORT,
@@ -29,7 +30,15 @@ export function FeedbackAttachmentUploader() {
     uploadingFiles,
     addStagedFiles,
     removeStagedFile,
-  } = useFeedbackStore();
+  } = useFeedbackStore(
+    useShallow((s) => ({
+      stagedFiles: s.stagedFiles,
+      uploadErrors: s.uploadErrors,
+      uploadingFiles: s.uploadingFiles,
+      addStagedFiles: s.addStagedFiles,
+      removeStagedFile: s.removeStagedFile,
+    })),
+  );
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);

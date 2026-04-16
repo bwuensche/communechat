@@ -1,6 +1,7 @@
 // Role editor modal component (F005)
 
 import { useState, useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   useRolesStore,
   parsePermissions,
@@ -47,7 +48,16 @@ export function RoleEditor({
   onSave,
 }: RoleEditorProps) {
   const { createRole, updateRole, deleteRole, loading, error, clearError } =
-    useRolesStore();
+    useRolesStore(
+      useShallow((s) => ({
+        createRole: s.createRole,
+        updateRole: s.updateRole,
+        deleteRole: s.deleteRole,
+        loading: s.loading,
+        error: s.error,
+        clearError: s.clearError,
+      })),
+    );
 
   const [name, setName] = useState("");
   const [color, setColor] = useState<string | null>(null);

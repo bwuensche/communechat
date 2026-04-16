@@ -2,6 +2,7 @@
 // Panel for selecting and triggering visual effects
 
 import { useCallback } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useVisualEffectsStore } from "../../../stores/visualEffects";
 import { EffectButton } from "./EffectButton";
 import type { VisualEffectType } from "@commune/types";
@@ -101,7 +102,17 @@ export function VisualEffectsPanel({
     setSoundEnabled,
     effectsEnabled,
     setEffectsEnabled,
-  } = useVisualEffectsStore();
+  } = useVisualEffectsStore(
+    useShallow((s) => ({
+      triggerEffect: s.triggerEffect,
+      effectVolume: s.effectVolume,
+      setEffectVolume: s.setEffectVolume,
+      soundEnabled: s.soundEnabled,
+      setSoundEnabled: s.setSoundEnabled,
+      effectsEnabled: s.effectsEnabled,
+      setEffectsEnabled: s.setEffectsEnabled,
+    })),
+  );
 
   const handleTriggerEffect = useCallback(
     (type: VisualEffectType) => {

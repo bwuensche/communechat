@@ -1,6 +1,7 @@
 // Create category modal component
 
 import { useState, useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useChannelStore } from "../../../stores/channels";
 import styles from "./CreateCategoryModal.module.css";
 
@@ -16,7 +17,14 @@ export function CreateCategoryModal({
   onClose,
 }: CreateCategoryModalProps) {
   const [name, setName] = useState("");
-  const { createCategory, loading, error, clearError } = useChannelStore();
+  const { createCategory, loading, error, clearError } = useChannelStore(
+    useShallow((s) => ({
+      createCategory: s.createCategory,
+      loading: s.loading,
+      error: s.error,
+      clearError: s.clearError,
+    })),
+  );
 
   // Handle Escape key
   useEffect(() => {

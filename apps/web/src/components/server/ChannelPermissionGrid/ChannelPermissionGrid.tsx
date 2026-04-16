@@ -2,6 +2,7 @@
 // Supports Inherit / Allow / Deny for each permission
 
 import { useCallback, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   getPermissionBit,
   getPermissionGroupsByScope,
@@ -54,7 +55,12 @@ export function ChannelPermissionGrid({
   onChange,
   readOnly = false,
 }: ChannelPermissionGridProps) {
-  const { permissionCatalog, permissionCatalogLoaded } = useRolesStore();
+  const { permissionCatalog, permissionCatalogLoaded } = useRolesStore(
+    useShallow((s) => ({
+      permissionCatalog: s.permissionCatalog,
+      permissionCatalogLoaded: s.permissionCatalogLoaded,
+    })),
+  );
 
   const groups = useMemo(
     () => getPermissionGroupsByScope(permissionCatalog, "channel"),

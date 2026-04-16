@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useShallow } from "zustand/react/shallow";
 import { useServerStore } from "../../../stores/servers";
 import { useDMStore } from "../../../stores/dms";
 import { useAuthStore } from "../../../stores/auth";
@@ -22,7 +23,14 @@ export function ServerList({
   onServerSelect,
   dmActive,
 }: ServerListProps) {
-  const { servers, currentServer, fetchServers, loading } = useServerStore();
+  const { servers, currentServer, fetchServers, loading } = useServerStore(
+    useShallow((s) => ({
+      servers: s.servers,
+      currentServer: s.currentServer,
+      fetchServers: s.fetchServers,
+      loading: s.loading,
+    })),
+  );
   const { getTotalUnreadCount } = useDMStore();
   const { logout } = useAuthStore();
   const navigate = useNavigate();

@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useDMStore, type UserSearchResult } from "../../../stores/dms";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import styles from "./CreateDMModal.module.css";
@@ -22,7 +23,17 @@ export function CreateDMModal({
     clearSearch,
     findOrCreateDM,
     createGroupDM,
-  } = useDMStore();
+  } = useDMStore(
+    useShallow((s) => ({
+      searchQuery: s.searchQuery,
+      searchResults: s.searchResults,
+      searchLoading: s.searchLoading,
+      searchUsers: s.searchUsers,
+      clearSearch: s.clearSearch,
+      findOrCreateDM: s.findOrCreateDM,
+      createGroupDM: s.createGroupDM,
+    })),
+  );
 
   const [selectedUsers, setSelectedUsers] = useState<UserSearchResult[]>([]);
   const [groupName, setGroupName] = useState("");

@@ -3,6 +3,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import type { PresenceStatus } from "@commune/types";
+import { useShallow } from "zustand/react/shallow";
 import { usePresenceStore } from "../../../stores/presence";
 import { PresenceIndicator } from "../PresenceIndicator/PresenceIndicator";
 import styles from "./StatusPicker.module.css";
@@ -42,7 +43,17 @@ export function StatusPicker({ onClose }: StatusPickerProps) {
     loading,
     error,
     clearError,
-  } = usePresenceStore();
+  } = usePresenceStore(
+    useShallow((s) => ({
+      myStatus: s.myStatus,
+      myCustomStatus: s.myCustomStatus,
+      setStatus: s.setStatus,
+      setCustomStatus: s.setCustomStatus,
+      loading: s.loading,
+      error: s.error,
+      clearError: s.clearError,
+    })),
+  );
   const [customStatusInput, setCustomStatusInput] = useState(
     myCustomStatus || "",
   );

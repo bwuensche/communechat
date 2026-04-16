@@ -1,4 +1,5 @@
 import { useEffect, useRef, useCallback } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useDMStore } from "../../../stores/dms";
 import { DMMessageItem } from "../DMMessageItem";
 import styles from "./DMMessageList.module.css";
@@ -13,7 +14,14 @@ export function DMMessageList({
   currentUserId,
 }: DMMessageListProps) {
   const { messages, messagesLoading, messagesHasMore, fetchMessages } =
-    useDMStore();
+    useDMStore(
+      useShallow((s) => ({
+        messages: s.messages,
+        messagesLoading: s.messagesLoading,
+        messagesHasMore: s.messagesHasMore,
+        fetchMessages: s.fetchMessages,
+      })),
+    );
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);

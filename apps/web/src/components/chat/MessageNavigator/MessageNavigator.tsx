@@ -1,6 +1,7 @@
 // Message Navigator component (F046)
 
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useNavigatorStore } from "../../../stores/navigator";
 import { useNavigatorSearch } from "../../../hooks/useNavigatorSearch";
 import { useMentionSearch } from "../../../hooks/useMentionSearch";
@@ -40,7 +41,21 @@ export function MessageNavigator({
     addAuthorFilter,
     addChannelFilter,
     removeFilter,
-  } = useNavigatorStore();
+  } = useNavigatorStore(
+    useShallow((s) => ({
+      filters: s.filters,
+      results: s.results,
+      selectedIndex: s.selectedIndex,
+      isLoading: s.isLoading,
+      hasMore: s.hasMore,
+      isOpen: s.isOpen,
+      moveSelection: s.moveSelection,
+      setSelectedIndex: s.setSelectedIndex,
+      addAuthorFilter: s.addAuthorFilter,
+      addChannelFilter: s.addChannelFilter,
+      removeFilter: s.removeFilter,
+    })),
+  );
 
   // Detect inline @ or # in input
   const autocompleteMode = useMemo<AutocompleteMode>(() => {
@@ -63,7 +78,12 @@ export function MessageNavigator({
   });
 
   // Channel autocomplete from channel store
-  const { categories, uncategorized } = useChannelStore();
+  const { categories, uncategorized } = useChannelStore(
+    useShallow((s) => ({
+      categories: s.categories,
+      uncategorized: s.uncategorized,
+    })),
+  );
   const channelResults = useMemo(() => {
     if (autocompleteMode !== "channel") return [];
     const allChannels = [

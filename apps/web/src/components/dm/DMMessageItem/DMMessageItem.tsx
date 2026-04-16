@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import type { DMMessageWithAuthor } from "@commune/types";
+import { useShallow } from "zustand/react/shallow";
 import { useDMStore } from "../../../stores/dms";
 import { ChatMarkdown } from "../../chat/ChatMarkdown";
 import { ReactionBar } from "../../chat/ReactionBar";
@@ -30,7 +31,16 @@ export function DMMessageItem({
     editingMessageId,
     addReaction,
     removeReaction,
-  } = useDMStore();
+  } = useDMStore(
+    useShallow((s) => ({
+      editMessage: s.editMessage,
+      deleteMessage: s.deleteMessage,
+      setEditingMessage: s.setEditingMessage,
+      editingMessageId: s.editingMessageId,
+      addReaction: s.addReaction,
+      removeReaction: s.removeReaction,
+    })),
+  );
   const [editContent, setEditContent] = useState(message.content);
   const isEditing = editingMessageId === message.id;
   const isDeleted =

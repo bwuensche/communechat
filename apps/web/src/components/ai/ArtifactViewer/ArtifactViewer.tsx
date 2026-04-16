@@ -10,6 +10,7 @@ import type {
   ArtifactVersionWithContent,
 } from "@commune/types";
 import { Permissions } from "@commune/types";
+import { useShallow } from "zustand/react/shallow";
 import { ConfirmationModal } from "../../ui/ConfirmationModal/ConfirmationModal";
 import { ChatMarkdown } from "../../chat/ChatMarkdown/ChatMarkdown";
 import { ArtifactEditor } from "../ArtifactEditor/ArtifactEditor";
@@ -73,7 +74,15 @@ export function ArtifactViewer({
     saveArtifactEdit,
     editLocks,
     getArtifact,
-  } = useArtifactStore();
+  } = useArtifactStore(
+    useShallow((s) => ({
+      acquireEditLock: s.acquireEditLock,
+      releaseEditLock: s.releaseEditLock,
+      saveArtifactEdit: s.saveArtifactEdit,
+      editLocks: s.editLocks,
+      getArtifact: s.getArtifact,
+    })),
+  );
 
   // Live-refreshed artifact — starts with prop, updates via WS
   const [artifact, setArtifact] = useState<Artifact>(initialArtifact);

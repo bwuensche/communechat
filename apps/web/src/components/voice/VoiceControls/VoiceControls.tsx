@@ -1,6 +1,7 @@
 // Voice controls component (F006 + F007 + F053)
 
 import { useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useVoiceStore } from "../../../stores/voice";
 import { useAuthStore } from "../../../stores/auth";
 import { useServerStore } from "../../../stores/servers";
@@ -20,10 +21,25 @@ export function VoiceControls() {
     toggleDeafen,
     leaveChannel,
     stopScreenShare,
-  } = useVoiceStore();
+  } = useVoiceStore(
+    useShallow((s) => ({
+      connected: s.connected,
+      currentChannelId: s.currentChannelId,
+      localMuted: s.localMuted,
+      localDeafened: s.localDeafened,
+      isScreenSharing: s.isScreenSharing,
+      currentScreenSharer: s.currentScreenSharer,
+      toggleMute: s.toggleMute,
+      toggleDeafen: s.toggleDeafen,
+      leaveChannel: s.leaveChannel,
+      stopScreenShare: s.stopScreenShare,
+    })),
+  );
 
-  const { user } = useAuthStore();
-  const { currentServer } = useServerStore();
+  const { user } = useAuthStore(useShallow((s) => ({ user: s.user })));
+  const { currentServer } = useServerStore(
+    useShallow((s) => ({ currentServer: s.currentServer })),
+  );
   const [showScreenShareModal, setShowScreenShareModal] = useState(false);
   const [serverMaxQuality, setServerMaxQuality] = useState<
     ScreenShareQuality | undefined

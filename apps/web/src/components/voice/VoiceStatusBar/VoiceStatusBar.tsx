@@ -2,6 +2,7 @@
 // Shows current voice connection status at bottom of sidebar
 
 import { useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useVoiceStore } from "../../../stores/voice";
 import { useChannelStore } from "../../../stores/channels";
 import { VoiceControls } from "../VoiceControls";
@@ -9,8 +10,21 @@ import styles from "./VoiceStatusBar.module.css";
 
 export function VoiceStatusBar() {
   const { connected, connecting, currentChannelId, error, clearError } =
-    useVoiceStore();
-  const { categories, uncategorized } = useChannelStore();
+    useVoiceStore(
+      useShallow((s) => ({
+        connected: s.connected,
+        connecting: s.connecting,
+        currentChannelId: s.currentChannelId,
+        error: s.error,
+        clearError: s.clearError,
+      })),
+    );
+  const { categories, uncategorized } = useChannelStore(
+    useShallow((s) => ({
+      categories: s.categories,
+      uncategorized: s.uncategorized,
+    })),
+  );
 
   // Find the current channel name in categories or uncategorized
   const currentChannel = useMemo(() => {

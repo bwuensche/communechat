@@ -4,6 +4,7 @@
 import { useEffect } from "react";
 import type { AgentProfile, Artifact, SubagentInfo } from "@commune/types";
 import type { PresenceData } from "@commune/types";
+import { useShallow } from "zustand/react/shallow";
 import { usePresenceStore } from "../../../stores/presence";
 import { useArtifactStore } from "../../../stores/artifacts";
 import { useAgentStore } from "../../../stores/agents";
@@ -35,8 +36,15 @@ export function AgentDetailPanel({
   onClose,
   onViewArtifact,
 }: AgentDetailPanelProps) {
-  const { userPresence } = usePresenceStore();
-  const { artifacts, fetchArtifacts } = useArtifactStore();
+  const { userPresence } = usePresenceStore(
+    useShallow((s) => ({ userPresence: s.userPresence })),
+  );
+  const { artifacts, fetchArtifacts } = useArtifactStore(
+    useShallow((s) => ({
+      artifacts: s.artifacts,
+      fetchArtifacts: s.fetchArtifacts,
+    })),
+  );
   const { getSubagents } = useAgentStore();
 
   const presence: PresenceData | undefined = userPresence.get(agent.id);

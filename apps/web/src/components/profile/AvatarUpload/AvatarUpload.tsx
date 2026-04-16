@@ -2,6 +2,7 @@
 // Allows users to upload, preview, and remove their profile picture
 
 import { useState, useRef, useCallback } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { UserAvatar } from "../UserAvatar/UserAvatar";
 import { useAuthStore } from "../../../stores/auth";
 import styles from "./AvatarUpload.module.css";
@@ -25,7 +26,15 @@ export function AvatarUpload({ userId, name, avatarUrl }: AvatarUploadProps) {
     avatarUploadLoading,
     avatarUploadError,
     clearAvatarUploadError,
-  } = useAuthStore();
+  } = useAuthStore(
+    useShallow((s) => ({
+      uploadAvatar: s.uploadAvatar,
+      removeAvatar: s.removeAvatar,
+      avatarUploadLoading: s.avatarUploadLoading,
+      avatarUploadError: s.avatarUploadError,
+      clearAvatarUploadError: s.clearAvatarUploadError,
+    })),
+  );
 
   const [preview, setPreview] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);

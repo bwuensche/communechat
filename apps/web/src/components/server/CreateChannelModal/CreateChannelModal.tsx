@@ -1,6 +1,7 @@
 // Create channel modal component
 
 import { useState, useEffect, useActionState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useChannelStore } from "../../../stores/channels";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import styles from "./CreateChannelModal.module.css";
@@ -25,7 +26,12 @@ export function CreateChannelModal({
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [topic, setTopic] = useState("");
 
-  const { categories, createChannel } = useChannelStore();
+  const { categories, createChannel } = useChannelStore(
+    useShallow((s) => ({
+      categories: s.categories,
+      createChannel: s.createChannel,
+    })),
+  );
 
   const [formState, submitAction, isPending] = useActionState(
     async (_prev: FormState, formData: FormData): Promise<FormState> => {

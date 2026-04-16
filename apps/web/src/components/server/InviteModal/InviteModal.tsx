@@ -1,6 +1,7 @@
 // Invite modal component for generating and sharing invite links
 
 import { useState, useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useServerStore } from "../../../stores/servers";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import styles from "./InviteModal.module.css";
@@ -23,7 +24,14 @@ export function InviteModal({
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const { createInvite, loading, error, clearError } = useServerStore();
+  const { createInvite, loading, error, clearError } = useServerStore(
+    useShallow((s) => ({
+      createInvite: s.createInvite,
+      loading: s.loading,
+      error: s.error,
+      clearError: s.clearError,
+    })),
+  );
 
   // Focus trap for accessibility
   const focusTrapRef = useFocusTrap<HTMLDivElement>({

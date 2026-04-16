@@ -2,6 +2,7 @@
 // F035: Added unread separator support
 
 import { useEffect, useRef, useCallback } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useMessagesStore } from "../../../stores/messages";
 import { usePinStore } from "../../../stores/pins";
 import { useThreadsStore } from "../../../stores/threads";
@@ -59,7 +60,18 @@ export function MessageList({
     firstUnreadMessageId,
     markChannelAsRead,
     clearFirstUnreadMessage,
-  } = useMessagesStore();
+  } = useMessagesStore(
+    useShallow((s) => ({
+      messages: s.messages,
+      fetchMessages: s.fetchMessages,
+      hasMore: s.hasMore,
+      loading: s.loading,
+      editingMessageId: s.editingMessageId,
+      firstUnreadMessageId: s.firstUnreadMessageId,
+      markChannelAsRead: s.markChannelAsRead,
+      clearFirstUnreadMessage: s.clearFirstUnreadMessage,
+    })),
+  );
 
   const { fetchPinnedMessages } = usePinStore();
 

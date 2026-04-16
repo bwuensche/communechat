@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Channel, Category } from "@commune/types";
+import { useShallow } from "zustand/react/shallow";
 import { useChannelStore } from "../../../stores/channels";
 import { useDMStore } from "../../../stores/dms";
 import { useUnreadStore } from "../../../stores/unread";
@@ -30,9 +31,18 @@ export function ChannelList({
   onEditCategory,
 }: ChannelListProps) {
   const { categories, uncategorized, currentChannel, selectChannel } =
-    useChannelStore();
+    useChannelStore(
+      useShallow((s) => ({
+        categories: s.categories,
+        uncategorized: s.uncategorized,
+        currentChannel: s.currentChannel,
+        selectChannel: s.selectChannel,
+      })),
+    );
   const closeConversation = useDMStore((state) => state.closeConversation);
-  const { unreadCounts } = useUnreadStore();
+  const { unreadCounts } = useUnreadStore(
+    useShallow((s) => ({ unreadCounts: s.unreadCounts })),
+  );
 
   const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(
     new Set(),

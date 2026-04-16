@@ -1,6 +1,7 @@
 // Soundboard Panel component (F027)
 
 import { useEffect, useState, useCallback, useId, useRef } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   useSoundboardStore,
   filterSounds,
@@ -42,7 +43,27 @@ export function SoundboardPanel({
     uploadSound,
     deleteSound,
     clearError,
-  } = useSoundboardStore();
+  } = useSoundboardStore(
+    useShallow((s) => ({
+      fetchSounds: s.fetchSounds,
+      fetchFavorites: s.fetchFavorites,
+      getSoundsForServer: s.getSoundsForServer,
+      getFavoritesForServer: s.getFavoritesForServer,
+      isLoading: s.isLoading,
+      uploading: s.uploading,
+      error: s.error,
+      searchQuery: s.searchQuery,
+      setSearchQuery: s.setSearchQuery,
+      previewVolume: s.previewVolume,
+      setPreviewVolume: s.setPreviewVolume,
+      playSound: s.playSound,
+      playingId: s.playingId,
+      toggleFavorite: s.toggleFavorite,
+      uploadSound: s.uploadSound,
+      deleteSound: s.deleteSound,
+      clearError: s.clearError,
+    })),
+  );
 
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);

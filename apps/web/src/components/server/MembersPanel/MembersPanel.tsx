@@ -2,6 +2,7 @@
 // Slide-out panel showing server members with presence status
 
 import { useEffect, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useRolesStore, type MemberWithUser } from "../../../stores/roles";
 import { usePresenceStore } from "../../../stores/presence";
 import { PresenceIndicator } from "../../profile";
@@ -21,8 +22,19 @@ interface GroupedMembers {
 }
 
 export function MembersPanel({ serverId, onClose }: MembersPanelProps) {
-  const { members, fetchMembers, loading } = useRolesStore();
-  const { userPresence, fetchUsersPresence } = usePresenceStore();
+  const { members, fetchMembers, loading } = useRolesStore(
+    useShallow((s) => ({
+      members: s.members,
+      fetchMembers: s.fetchMembers,
+      loading: s.loading,
+    })),
+  );
+  const { userPresence, fetchUsersPresence } = usePresenceStore(
+    useShallow((s) => ({
+      userPresence: s.userPresence,
+      fetchUsersPresence: s.fetchUsersPresence,
+    })),
+  );
 
   // Fetch members when panel opens
   useEffect(() => {

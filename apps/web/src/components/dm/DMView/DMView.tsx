@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useDMStore } from "../../../stores/dms";
 import { DMHeader } from "../DMHeader";
 import { DMMessageList } from "../DMMessageList";
@@ -16,7 +17,14 @@ export function DMView({ currentUserId }: DMViewProps) {
     currentConversation,
     typingUsers,
     closeConversation,
-  } = useDMStore();
+  } = useDMStore(
+    useShallow((s) => ({
+      currentConversationId: s.currentConversationId,
+      currentConversation: s.currentConversation,
+      typingUsers: s.typingUsers,
+      closeConversation: s.closeConversation,
+    })),
+  );
 
   const conversationTypingUsers = useMemo(() => {
     if (!currentConversationId) return [];

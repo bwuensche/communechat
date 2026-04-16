@@ -1,6 +1,7 @@
 // Channel permissions component for managing role overrides (F005)
 
 import { useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   useChannelStore,
   type ChannelOverride,
@@ -29,9 +30,27 @@ export function ChannelPermissions({
     deleteChannelOverride,
     getOverridesForChannel,
     error: channelError,
-  } = useChannelStore();
+  } = useChannelStore(
+    useShallow((s) => ({
+      fetchChannelOverrides: s.fetchChannelOverrides,
+      setChannelOverride: s.setChannelOverride,
+      deleteChannelOverride: s.deleteChannelOverride,
+      getOverridesForChannel: s.getOverridesForChannel,
+      error: s.error,
+    })),
+  );
 
-  const { roles, fetchRoles, error: rolesError } = useRolesStore();
+  const {
+    roles,
+    fetchRoles,
+    error: rolesError,
+  } = useRolesStore(
+    useShallow((s) => ({
+      roles: s.roles,
+      fetchRoles: s.fetchRoles,
+      error: s.error,
+    })),
+  );
 
   const overrides = getOverridesForChannel(channelId);
 

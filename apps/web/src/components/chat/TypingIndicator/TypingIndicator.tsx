@@ -1,5 +1,6 @@
 // TypingIndicator component (F004c)
 
+import { useShallow } from "zustand/react/shallow";
 import { useMessagesStore } from "../../../stores/messages";
 import { useAgentStatusStore } from "../../../stores/agentStatus";
 import type { AgentStatusEntry } from "../../../stores/agentStatus";
@@ -33,8 +34,12 @@ export type TypingIndicatorProps =
   | UsersTypingIndicatorProps;
 
 export function TypingIndicator(props: TypingIndicatorProps) {
-  const { typingUsers, messages } = useMessagesStore();
-  const { agentStatuses } = useAgentStatusStore();
+  const { typingUsers, messages } = useMessagesStore(
+    useShallow((s) => ({ typingUsers: s.typingUsers, messages: s.messages })),
+  );
+  const { agentStatuses } = useAgentStatusStore(
+    useShallow((s) => ({ agentStatuses: s.agentStatuses })),
+  );
 
   let users: Array<{ username: string }>;
   let activeAgentStatuses: AgentStatusEntry[] = [];

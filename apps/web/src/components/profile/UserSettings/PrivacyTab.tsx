@@ -1,6 +1,7 @@
 // Privacy settings tab (F019)
 
 import { useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useSettingsStore } from "../../../stores/settings";
 import { useAuthStore } from "../../../stores/auth";
 import type { VisibilityOption } from "@commune/types";
@@ -32,7 +33,15 @@ export function PrivacyTab() {
     setShowTypingIndicator,
     setAllowDirectMessages,
     resetPrivacy,
-  } = useSettingsStore();
+  } = useSettingsStore(
+    useShallow((s) => ({
+      settings: s.settings,
+      setShowActivityStatus: s.setShowActivityStatus,
+      setShowTypingIndicator: s.setShowTypingIndicator,
+      setAllowDirectMessages: s.setAllowDirectMessages,
+      resetPrivacy: s.resetPrivacy,
+    })),
+  );
   const userVisibility = useAuthStore(
     (state) => state.user?.showActivityStatus,
   );

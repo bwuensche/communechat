@@ -1,6 +1,7 @@
 // Screen share viewer component (F007)
 
 import { useRef, useEffect, useState, useCallback } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useVoiceStore } from "../../../stores/voice";
 import { livekitService } from "../../../services/livekit";
 import styles from "./ScreenShareViewer.module.css";
@@ -13,7 +14,13 @@ export function ScreenShareViewer({ onClose }: ScreenShareViewerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isStreamReady, setIsStreamReady] = useState(false);
   const { currentScreenSharer, getChannelParticipants, currentChannelId } =
-    useVoiceStore();
+    useVoiceStore(
+      useShallow((s) => ({
+        currentScreenSharer: s.currentScreenSharer,
+        getChannelParticipants: s.getChannelParticipants,
+        currentChannelId: s.currentChannelId,
+      })),
+    );
 
   // Get screen sharer's info
   const participants = currentChannelId

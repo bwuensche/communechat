@@ -1,6 +1,7 @@
 // Account settings tab - profile and password change functionality
 
 import { useState, FormEvent, useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useAuthStore } from "../../../stores/auth";
 import { PasswordInput } from "../../auth/PasswordInput/PasswordInput";
 import { AvatarUpload } from "../AvatarUpload";
@@ -17,7 +18,19 @@ export function AccountTab() {
     profileUpdateLoading,
     profileUpdateError,
     clearProfileUpdateError,
-  } = useAuthStore();
+  } = useAuthStore(
+    useShallow((s) => ({
+      user: s.user,
+      changePassword: s.changePassword,
+      passwordChangeLoading: s.passwordChangeLoading,
+      passwordChangeError: s.passwordChangeError,
+      clearPasswordChangeError: s.clearPasswordChangeError,
+      updateProfile: s.updateProfile,
+      profileUpdateLoading: s.profileUpdateLoading,
+      profileUpdateError: s.profileUpdateError,
+      clearProfileUpdateError: s.clearProfileUpdateError,
+    })),
+  );
 
   // Profile form state
   const [displayName, setDisplayName] = useState(user?.displayName || "");

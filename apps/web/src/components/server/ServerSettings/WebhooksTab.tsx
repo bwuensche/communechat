@@ -2,6 +2,7 @@
 // Create and manage inbound webhooks for a server
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useWebhookStore } from "../../../stores/webhooks";
 import { useChannelStore } from "../../../stores/channels";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
@@ -71,9 +72,29 @@ export function WebhooksTab({ serverId }: WebhooksTabProps) {
     loading,
     error,
     clearError,
-  } = useWebhookStore();
+  } = useWebhookStore(
+    useShallow((s) => ({
+      fetchWebhooks: s.fetchWebhooks,
+      createWebhook: s.createWebhook,
+      updateWebhook: s.updateWebhook,
+      deleteWebhook: s.deleteWebhook,
+      regenerateToken: s.regenerateToken,
+      testWebhook: s.testWebhook,
+      fetchDeliveries: s.fetchDeliveries,
+      webhooks: s.webhooks,
+      deliveries: s.deliveries,
+      loading: s.loading,
+      error: s.error,
+      clearError: s.clearError,
+    })),
+  );
 
-  const { categories, uncategorized } = useChannelStore();
+  const { categories, uncategorized } = useChannelStore(
+    useShallow((s) => ({
+      categories: s.categories,
+      uncategorized: s.uncategorized,
+    })),
+  );
 
   // Flatten channels for selector
   const allChannels = useMemo(

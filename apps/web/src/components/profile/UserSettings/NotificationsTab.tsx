@@ -1,6 +1,7 @@
 // Notification settings tab (F019)
 
 import { useState, useEffect, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useSettingsStore, isInQuietHours } from "../../../stores/settings";
 import { notificationService } from "../../../services/notifications";
 import type { NotificationPermission } from "../../../services/notifications";
@@ -47,7 +48,17 @@ export function NotificationsTab() {
     setQuietHoursStart,
     setQuietHoursEnd,
     resetNotifications,
-  } = useSettingsStore();
+  } = useSettingsStore(
+    useShallow((s) => ({
+      settings: s.settings,
+      setDesktopNotificationsEnabled: s.setDesktopNotificationsEnabled,
+      setNotificationType: s.setNotificationType,
+      setQuietHoursEnabled: s.setQuietHoursEnabled,
+      setQuietHoursStart: s.setQuietHoursStart,
+      setQuietHoursEnd: s.setQuietHoursEnd,
+      resetNotifications: s.resetNotifications,
+    })),
+  );
 
   const [permission, setPermission] =
     useState<NotificationPermission>("default");

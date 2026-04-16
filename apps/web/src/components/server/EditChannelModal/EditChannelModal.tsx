@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import type { Channel } from "@commune/types";
+import { useShallow } from "zustand/react/shallow";
 import { useChannelStore } from "../../../stores/channels";
 import { ChannelPermissions } from "../ChannelPermissions";
 import styles from "./EditChannelModal.module.css";
@@ -34,7 +35,16 @@ export function EditChannelModal({
     loading,
     error,
     clearError,
-  } = useChannelStore();
+  } = useChannelStore(
+    useShallow((s) => ({
+      categories: s.categories,
+      updateChannel: s.updateChannel,
+      deleteChannel: s.deleteChannel,
+      loading: s.loading,
+      error: s.error,
+      clearError: s.clearError,
+    })),
+  );
 
   useEffect(() => {
     if (channel) {

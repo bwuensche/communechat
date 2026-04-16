@@ -2,6 +2,7 @@
 // Renders full-screen canvas for particle effects
 
 import { useEffect, useRef, useCallback } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useVisualEffectsStore } from "../../../stores/visualEffects";
 import { ParticleSystem, getEffectDefinition } from "./effects";
 import type { VisualEffect } from "@commune/types";
@@ -12,8 +13,13 @@ export function VisualEffectsOverlay() {
   const particleSystemRef = useRef<ParticleSystem | null>(null);
   const currentEffectRef = useRef<string | null>(null);
 
-  const { activeEffects, removeEffect, effectsEnabled } =
-    useVisualEffectsStore();
+  const { activeEffects, removeEffect, effectsEnabled } = useVisualEffectsStore(
+    useShallow((s) => ({
+      activeEffects: s.activeEffects,
+      removeEffect: s.removeEffect,
+      effectsEnabled: s.effectsEnabled,
+    })),
+  );
 
   // Initialize particle system
   useEffect(() => {

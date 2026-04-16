@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useAgentStore } from "../../../stores/agents";
 import { useAuthStore } from "../../../stores/auth";
 import { useServerPermissions, has } from "../../../hooks/useServerPermissions";
@@ -30,7 +31,20 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
     loading,
     error,
     clearError,
-  } = useAgentStore();
+  } = useAgentStore(
+    useShallow((s) => ({
+      fetchAgents: s.fetchAgents,
+      getAgents: s.getAgents,
+      fetchAgentSettings: s.fetchAgentSettings,
+      getSettings: s.getSettings,
+      updateAgentSettings: s.updateAgentSettings,
+      createAgent: s.createAgent,
+      deleteAgent: s.deleteAgent,
+      loading: s.loading,
+      error: s.error,
+      clearError: s.clearError,
+    })),
+  );
 
   const userId = useAuthStore((s) => s.user?.id);
 

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useId } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useBindingStore } from "../../../stores/bindings";
 import { useAgentStore } from "../../../stores/agents";
 import { useChannelStore } from "../../../stores/channels";
@@ -56,10 +57,26 @@ export function BindingsSection({ serverId }: BindingsSectionProps) {
     loading,
     error,
     clearError,
-  } = useBindingStore();
+  } = useBindingStore(
+    useShallow((s) => ({
+      fetchBindings: s.fetchBindings,
+      getBindings: s.getBindings,
+      createBinding: s.createBinding,
+      updateBinding: s.updateBinding,
+      deleteBinding: s.deleteBinding,
+      loading: s.loading,
+      error: s.error,
+      clearError: s.clearError,
+    })),
+  );
 
   const { getAgents } = useAgentStore();
-  const { categories, uncategorized } = useChannelStore();
+  const { categories, uncategorized } = useChannelStore(
+    useShallow((s) => ({
+      categories: s.categories,
+      uncategorized: s.uncategorized,
+    })),
+  );
 
   const bindings = getBindings(serverId);
   const agents = getAgents(serverId);

@@ -1,6 +1,7 @@
 // Permission grid component for role editing (F005)
 
 import { useCallback, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   PERMISSIONS,
   getPermissionBit,
@@ -24,7 +25,12 @@ export function PermissionGrid({
   disabledPermissions = 0n,
   readOnly = false,
 }: PermissionGridProps) {
-  const { permissionCatalog, permissionCatalogLoaded } = useRolesStore();
+  const { permissionCatalog, permissionCatalogLoaded } = useRolesStore(
+    useShallow((s) => ({
+      permissionCatalog: s.permissionCatalog,
+      permissionCatalogLoaded: s.permissionCatalogLoaded,
+    })),
+  );
 
   const groups = useMemo(
     () => getPermissionGroupsByScope(permissionCatalog, "server"),

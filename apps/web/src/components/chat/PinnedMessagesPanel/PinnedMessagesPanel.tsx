@@ -1,6 +1,7 @@
 // Pinned Messages Panel component (F016)
 
 import { useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   usePinStore,
   type PinnedMessageWithAuthor,
@@ -21,7 +22,13 @@ export function PinnedMessagesPanel({
   onClose,
 }: PinnedMessagesPanelProps) {
   const { pinnedMessages, pinnedMessagesLoading, fetchPinnedMessages } =
-    usePinStore();
+    usePinStore(
+      useShallow((s) => ({
+        pinnedMessages: s.pinnedMessages,
+        pinnedMessagesLoading: s.pinnedMessagesLoading,
+        fetchPinnedMessages: s.fetchPinnedMessages,
+      })),
+    );
   const { unpinMessage, jumpToMessage } = useMessagesStore();
 
   const pins = pinnedMessages.get(channelId) || [];

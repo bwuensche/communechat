@@ -1,11 +1,14 @@
 // F031: Feedback Trigger Component
 // Floating button to open the feedback modal
 
+import { useShallow } from "zustand/react/shallow";
 import { useFeedbackStore } from "../../../stores/feedback";
 import styles from "./FeedbackTrigger.module.css";
 
 export function FeedbackTrigger() {
-  const { openModal, isModalOpen } = useFeedbackStore();
+  const { openModal, isModalOpen } = useFeedbackStore(
+    useShallow((s) => ({ openModal: s.openModal, isModalOpen: s.isModalOpen })),
+  );
 
   // Don't show trigger when modal is open
   if (isModalOpen) return null;

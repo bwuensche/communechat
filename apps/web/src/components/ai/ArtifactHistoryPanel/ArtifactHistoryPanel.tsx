@@ -10,6 +10,7 @@ import type {
   ArtifactVersion,
   ArtifactVersionWithContent,
 } from "@commune/types";
+import { useShallow } from "zustand/react/shallow";
 import { useArtifactStore } from "../../../stores/artifacts";
 import styles from "./ArtifactHistoryPanel.module.css";
 
@@ -59,7 +60,15 @@ export function ArtifactHistoryPanel({
     restoreArtifactVersion,
     versions,
     retentionCaps,
-  } = useArtifactStore();
+  } = useArtifactStore(
+    useShallow((s) => ({
+      loadArtifactVersions: s.loadArtifactVersions,
+      getArtifactVersionContent: s.getArtifactVersionContent,
+      restoreArtifactVersion: s.restoreArtifactVersion,
+      versions: s.versions,
+      retentionCaps: s.retentionCaps,
+    })),
+  );
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

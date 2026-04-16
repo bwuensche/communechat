@@ -1,6 +1,7 @@
 // Device settings tab (F019)
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useSettingsStore } from "../../../stores/settings";
 import {
   useMediaDevices,
@@ -12,7 +13,14 @@ import styles from "./DevicesTab.module.css";
 
 export function DevicesTab() {
   const { settings, setAudioInput, setAudioOutput, setVideoInput } =
-    useSettingsStore();
+    useSettingsStore(
+      useShallow((s) => ({
+        settings: s.settings,
+        setAudioInput: s.setAudioInput,
+        setAudioOutput: s.setAudioOutput,
+        setVideoInput: s.setVideoInput,
+      })),
+    );
   const { devices, isLoading, error, hasPermission, requestPermission } =
     useMediaDevices();
 

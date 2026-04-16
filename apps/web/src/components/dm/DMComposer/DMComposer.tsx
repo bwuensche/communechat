@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useDMStore } from "../../../stores/dms";
 import { useAuthStore } from "../../../stores/auth";
 import { EmojiPicker } from "../../chat/EmojiPicker";
@@ -22,8 +23,16 @@ export function DMComposer({
   placeholder,
   disabled,
 }: DMComposerProps) {
-  const { sendMessage, startTyping, currentConversation } = useDMStore();
-  const { user: currentUser } = useAuthStore();
+  const { sendMessage, startTyping, currentConversation } = useDMStore(
+    useShallow((s) => ({
+      sendMessage: s.sendMessage,
+      startTyping: s.startTyping,
+      currentConversation: s.currentConversation,
+    })),
+  );
+  const { user: currentUser } = useAuthStore(
+    useShallow((s) => ({ user: s.user })),
+  );
   const [content, setContent] = useState("");
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);

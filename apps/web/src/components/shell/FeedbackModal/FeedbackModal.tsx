@@ -2,6 +2,7 @@
 // Modal for submitting bug reports and feature requests
 
 import { useState, useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useFeedbackStore } from "../../../stores/feedback";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
 import { FeedbackAttachmentUploader } from "./FeedbackAttachmentUploader";
@@ -20,7 +21,20 @@ export function FeedbackModal() {
     submitBugReport,
     submitFeatureRequest,
     clearSubmitState,
-  } = useFeedbackStore();
+  } = useFeedbackStore(
+    useShallow((s) => ({
+      isModalOpen: s.isModalOpen,
+      modalType: s.modalType,
+      submitting: s.submitting,
+      submitError: s.submitError,
+      submitSuccess: s.submitSuccess,
+      closeModal: s.closeModal,
+      setModalType: s.setModalType,
+      submitBugReport: s.submitBugReport,
+      submitFeatureRequest: s.submitFeatureRequest,
+      clearSubmitState: s.clearSubmitState,
+    })),
+  );
 
   // Bug report fields
   const [title, setTitle] = useState("");

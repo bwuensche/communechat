@@ -1,6 +1,7 @@
 // Roles tab for server settings (F005)
 
 import { useState, useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useRolesStore, type SerializedRole } from "../../../stores/roles";
 import { RoleEditor } from "../RoleEditor";
 import styles from "./RolesTab.module.css";
@@ -10,7 +11,15 @@ interface RolesTabProps {
 }
 
 export function RolesTab({ serverId }: RolesTabProps) {
-  const { roles, fetchRoles, reorderRoles, loading, error } = useRolesStore();
+  const { roles, fetchRoles, reorderRoles, loading, error } = useRolesStore(
+    useShallow((s) => ({
+      roles: s.roles,
+      fetchRoles: s.fetchRoles,
+      reorderRoles: s.reorderRoles,
+      loading: s.loading,
+      error: s.error,
+    })),
+  );
   const [editingRole, setEditingRole] = useState<SerializedRole | undefined>(
     undefined,
   );

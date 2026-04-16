@@ -1,6 +1,7 @@
 // Server settings component with tabs (F021g)
 
 import { useState, useRef, useEffect, useId, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useAuthStore } from "../../../stores/auth";
 import { useServerStore } from "../../../stores/servers";
 import { PERMISSIONS, parsePermissions } from "../../../stores/roles";
@@ -35,7 +36,18 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
     loading,
     error,
     clearError,
-  } = useServerStore();
+  } = useServerStore(
+    useShallow((s) => ({
+      currentServer: s.currentServer,
+      currentServerDetails: s.currentServerDetails,
+      updateServer: s.updateServer,
+      deleteServer: s.deleteServer,
+      leaveServer: s.leaveServer,
+      loading: s.loading,
+      error: s.error,
+      clearError: s.clearError,
+    })),
+  );
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");

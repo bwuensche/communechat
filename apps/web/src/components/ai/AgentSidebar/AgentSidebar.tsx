@@ -2,6 +2,7 @@
 // Shows agents in the server with live presence status
 
 import { useEffect, useMemo } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useAgentStore } from "../../../stores/agents";
 import { usePresenceStore } from "../../../stores/presence";
 import type { AgentProfile, SubagentInfo } from "@commune/types";
@@ -19,8 +20,20 @@ export function AgentSidebar({
   onClose,
   onSelectAgent,
 }: AgentSidebarProps) {
-  const { fetchAgents, getAgents, getSubagents, loading } = useAgentStore();
-  const { userPresence, fetchUsersPresence } = usePresenceStore();
+  const { fetchAgents, getAgents, getSubagents, loading } = useAgentStore(
+    useShallow((s) => ({
+      fetchAgents: s.fetchAgents,
+      getAgents: s.getAgents,
+      getSubagents: s.getSubagents,
+      loading: s.loading,
+    })),
+  );
+  const { userPresence, fetchUsersPresence } = usePresenceStore(
+    useShallow((s) => ({
+      userPresence: s.userPresence,
+      fetchUsersPresence: s.fetchUsersPresence,
+    })),
+  );
 
   useEffect(() => {
     fetchAgents(serverId);

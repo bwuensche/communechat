@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useActionState } from "react";
 import type { Category } from "@commune/types";
+import { useShallow } from "zustand/react/shallow";
 import { useChannelStore } from "../../../stores/channels";
 import styles from "./EditCategoryModal.module.css";
 
@@ -21,7 +22,14 @@ export function EditCategoryModal({
   const [name, setName] = useState("");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
-  const { updateCategory, deleteCategory, loading, error } = useChannelStore();
+  const { updateCategory, deleteCategory, loading, error } = useChannelStore(
+    useShallow((s) => ({
+      updateCategory: s.updateCategory,
+      deleteCategory: s.deleteCategory,
+      loading: s.loading,
+      error: s.error,
+    })),
+  );
 
   const [formState, submitAction, isPending] = useActionState(
     async (_prev: FormState, formData: FormData): Promise<FormState> => {

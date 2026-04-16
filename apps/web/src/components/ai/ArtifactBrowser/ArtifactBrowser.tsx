@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { Artifact, ArtifactType } from "@commune/types";
+import { useShallow } from "zustand/react/shallow";
 import { useArtifactStore, canDeleteArtifact } from "../../../stores/artifacts";
 import { useAgentStore } from "../../../stores/agents";
 import { useAuthStore } from "../../../stores/auth";
@@ -50,11 +51,24 @@ export function ArtifactBrowser({
     fetchArtifacts,
     setFilters,
     deleteArtifact,
-  } = useArtifactStore();
+  } = useArtifactStore(
+    useShallow((s) => ({
+      artifacts: s.artifacts,
+      hasMore: s.hasMore,
+      loading: s.loading,
+      filterType: s.filterType,
+      filterAuthorId: s.filterAuthorId,
+      fetchArtifacts: s.fetchArtifacts,
+      setFilters: s.setFilters,
+      deleteArtifact: s.deleteArtifact,
+    })),
+  );
   const { getAgents, fetchAgents } = useAgentStore();
   const agents = getAgents(serverId);
-  const { user } = useAuthStore();
-  const { currentServer } = useServerStore();
+  const { user } = useAuthStore(useShallow((s) => ({ user: s.user })));
+  const { currentServer } = useServerStore(
+    useShallow((s) => ({ currentServer: s.currentServer })),
+  );
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState<string | undefined>();
   const debounceRef = useRef<ReturnType<typeof setTimeout>>(undefined);

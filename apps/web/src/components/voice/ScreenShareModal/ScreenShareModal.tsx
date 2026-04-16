@@ -1,6 +1,7 @@
 // Screen Share modal component for quality selection (F007, F053)
 
 import { useState, useEffect, useId } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useVoiceStore, type ScreenShareQuality } from "../../../stores/voice";
 import { useSettingsStore } from "../../../stores/settings";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
@@ -30,8 +31,15 @@ export function ScreenShareModal({
   onClose,
   maxQuality,
 }: ScreenShareModalProps) {
-  const { settings } = useSettingsStore();
-  const { startScreenShare, screenShareError } = useVoiceStore();
+  const { settings } = useSettingsStore(
+    useShallow((s) => ({ settings: s.settings })),
+  );
+  const { startScreenShare, screenShareError } = useVoiceStore(
+    useShallow((s) => ({
+      startScreenShare: s.startScreenShare,
+      screenShareError: s.screenShareError,
+    })),
+  );
 
   // Filter quality options to those at or below maxQuality
   const qualityOptions = maxQuality

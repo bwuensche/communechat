@@ -1,6 +1,7 @@
 // Voice and video settings tab (F019)
 
 import { useState, useEffect, useCallback } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useSettingsStore } from "../../../stores/settings";
 import type { ScreenShareQuality } from "@commune/types";
 import { SCREEN_SHARE_QUALITY_LABELS } from "@commune/types";
@@ -28,7 +29,19 @@ export function VoiceVideoTab() {
     setDefaultScreenShareQuality,
     setNoiseGateEnabled,
     resetVoice,
-  } = useSettingsStore();
+  } = useSettingsStore(
+    useShallow((s) => ({
+      settings: s.settings,
+      setEchoCancellation: s.setEchoCancellation,
+      setNoiseSuppression: s.setNoiseSuppression,
+      setAutoGainControl: s.setAutoGainControl,
+      setVoiceSensitivity: s.setVoiceSensitivity,
+      setPushToTalkKey: s.setPushToTalkKey,
+      setDefaultScreenShareQuality: s.setDefaultScreenShareQuality,
+      setNoiseGateEnabled: s.setNoiseGateEnabled,
+      resetVoice: s.resetVoice,
+    })),
+  );
 
   const [isCapturingKey, setIsCapturingKey] = useState(false);
 

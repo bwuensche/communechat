@@ -1,6 +1,7 @@
 // Search modal component for message search (F010)
 
 import { useEffect, useRef, useCallback, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useSearchStore, type SearchResult } from "../../../stores/search";
 import { useChannelStore } from "../../../stores/channels";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
@@ -31,9 +32,30 @@ export function SearchModal({ onNavigateToMessage }: SearchModalProps) {
     clearFilters,
     search,
     loadMore,
-  } = useSearchStore();
+  } = useSearchStore(
+    useShallow((s) => ({
+      isOpen: s.isOpen,
+      query: s.query,
+      results: s.results,
+      total: s.total,
+      loading: s.loading,
+      error: s.error,
+      filters: s.filters,
+      close: s.close,
+      setQuery: s.setQuery,
+      setFilters: s.setFilters,
+      clearFilters: s.clearFilters,
+      search: s.search,
+      loadMore: s.loadMore,
+    })),
+  );
 
-  const { categories, uncategorized } = useChannelStore();
+  const { categories, uncategorized } = useChannelStore(
+    useShallow((s) => ({
+      categories: s.categories,
+      uncategorized: s.uncategorized,
+    })),
+  );
 
   // Flatten all channels for the filter dropdown
   const allChannels = [

@@ -2,6 +2,7 @@
 // Slide-out panel showing thread conversation
 
 import { useRef, useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useThreadsStore, type ThreadMessage } from "../../../stores/threads";
 import { ChatMarkdown } from "../ChatMarkdown";
 import styles from "./ThreadPanel.module.css";
@@ -19,7 +20,17 @@ export function ThreadPanel({ onClose }: ThreadPanelProps) {
     threadHasMore,
     replyToThread,
     fetchThreadMessages,
-  } = useThreadsStore();
+  } = useThreadsStore(
+    useShallow((s) => ({
+      activeThreadId: s.activeThreadId,
+      activeThread: s.activeThread,
+      threadMessages: s.threadMessages,
+      threadLoading: s.threadLoading,
+      threadHasMore: s.threadHasMore,
+      replyToThread: s.replyToThread,
+      fetchThreadMessages: s.fetchThreadMessages,
+    })),
+  );
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const parentContentRef = useRef<HTMLDivElement>(null);

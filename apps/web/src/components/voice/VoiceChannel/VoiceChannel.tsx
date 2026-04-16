@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import type { Channel } from "@commune/types";
+import { useShallow } from "zustand/react/shallow";
 import { useVoiceStore } from "../../../stores/voice";
 import { useAuthStore } from "../../../stores/auth";
 import { VoiceParticipant } from "../VoiceParticipant";
@@ -28,8 +29,16 @@ export function VoiceChannel({
     joinChannel,
     getChannelParticipants,
     fetchChannelState,
-  } = useVoiceStore();
-  const { user } = useAuthStore();
+  } = useVoiceStore(
+    useShallow((s) => ({
+      currentChannelId: s.currentChannelId,
+      connecting: s.connecting,
+      joinChannel: s.joinChannel,
+      getChannelParticipants: s.getChannelParticipants,
+      fetchChannelState: s.fetchChannelState,
+    })),
+  );
+  const { user } = useAuthStore(useShallow((s) => ({ user: s.user })));
 
   useEffect(() => {
     fetchChannelState(channel.id);
