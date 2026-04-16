@@ -4,7 +4,52 @@
 // helpers were previously copy-pasted across 7 test files — now they live
 // here and are imported by each.
 
+import { Command } from "commander";
 import { CliClient } from "../lib/client";
+
+import * as authCmd from "./auth";
+import * as tokenCmd from "./token";
+import * as userCmd from "./user";
+import * as serverCmd from "./server";
+import * as channelCmd from "./channel";
+import * as messageCmd from "./message";
+import * as fileCmd from "./file";
+import * as roleCmd from "./role";
+import * as dmCmd from "./dm";
+import * as webhookCmd from "./webhook";
+import * as eventsCmd from "./events";
+import * as adminCmd from "./admin";
+import * as devCmd from "./dev";
+import * as schemaCmd from "./schema";
+import * as statusCmd from "./status";
+
+/**
+ * Build the full CLI program tree (mirrors cli.ts but without the runtime
+ * wiring — exitOverride, output preferences, etc.). Used by meta-tests
+ * that need to walk or measure the complete command tree.
+ */
+export function buildFullProgram(): Command {
+  const program = new Command("commune-cli");
+  program.description("commune-cli");
+
+  authCmd.register(program);
+  tokenCmd.register(program);
+  userCmd.register(program);
+  serverCmd.register(program);
+  channelCmd.register(program);
+  messageCmd.register(program);
+  fileCmd.register(program);
+  roleCmd.register(program);
+  dmCmd.register(program);
+  webhookCmd.register(program);
+  eventsCmd.register(program);
+  adminCmd.register(program);
+  devCmd.register(program);
+  statusCmd.register(program);
+  schemaCmd.register(program);
+
+  return program;
+}
 
 export function makeJsonResponse(
   status: number,

@@ -504,10 +504,18 @@ Lower priority than surface expansion. Ship when someone has a concrete reason.
 - [x] ✅ 18 new unit tests (12 debug/trace + 3 security redaction + 3 format).
       Baseline 213 → 231. Schema walker: 45 commands unchanged.
 
-### 5.2 Performance budget for `commune-cli schema`
+### 5.2 Performance budget for `commune-cli schema` ✅
 
-- [ ] ⬜️ Schema dump must complete in < 100 ms cold (no tsx warmup counted)
-- [ ] ⬜️ CI check that fails if regression > 50 ms
+- [x] ✅ In-process `buildSchema()` budget: < 50ms (median of 3 runs).
+      Measured cold-start end-to-end at ~520ms (dominated by tsx startup);
+      in-process walker time is < 2ms on the current 45-command tree.
+- [x] ✅ CI check: `lib/schema-perf.test.ts` — builds the full commander
+      tree, measures `buildSchema()` wall-clock time, asserts median of 3
+      iterations completes in < 50ms. Fails CI if a slow import or
+      blocking call regresses the walker.
+- [x] ✅ Also validates walker still reports 45 leaf commands (structural
+      guard alongside the performance gate).
+- [x] ✅ DESIGN.md updated with performance budget note (section 6).
 
 ### 5.3 Error code coverage sweep ✅
 

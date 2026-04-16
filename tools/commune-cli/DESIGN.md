@@ -301,6 +301,14 @@ If any of those answers is uncomfortable, the command isn't ready.
 Testing pyramid: unit (fast, many) → integration (slow, one per flow) → live
 probe (sanity, before shipping).
 
+- **Performance budget** — `lib/schema-perf.test.ts` asserts that
+  `buildSchema()` on the full 45-command tree completes in < 50ms (median of
+  3 runs). This catches slow imports or blocking calls introduced during
+  command registration. The budget covers the in-process walker only — tsx
+  startup (~500ms) is runtime overhead we don't control. Current baseline is
+  < 2ms, so the 50ms budget is generous enough to avoid flakiness while still
+  catching real regressions.
+
 ---
 
 ## 7. Non-goals (deliberately out of scope)

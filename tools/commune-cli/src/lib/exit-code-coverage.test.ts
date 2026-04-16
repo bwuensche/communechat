@@ -12,53 +12,9 @@
 // test's job is to catch the structural drift.
 
 import { describe, it, expect } from "vitest";
-import { Command } from "commander";
 
 import { walkProgram } from "./schema";
-
-// Import every command module exactly as cli.ts does.
-import * as authCmd from "../commands/auth";
-import * as tokenCmd from "../commands/token";
-import * as userCmd from "../commands/user";
-import * as serverCmd from "../commands/server";
-import * as channelCmd from "../commands/channel";
-import * as messageCmd from "../commands/message";
-import * as fileCmd from "../commands/file";
-import * as roleCmd from "../commands/role";
-import * as dmCmd from "../commands/dm";
-import * as webhookCmd from "../commands/webhook";
-import * as eventsCmd from "../commands/events";
-import * as adminCmd from "../commands/admin";
-import * as devCmd from "../commands/dev";
-import * as schemaCmd from "../commands/schema";
-import * as statusCmd from "../commands/status";
-
-/**
- * Build the full CLI program tree (mirrors cli.ts but without the runtime
- * wiring — exitOverride, output preferences, etc.).
- */
-function buildFullProgram(): Command {
-  const program = new Command("commune-cli");
-  program.description("commune-cli");
-
-  authCmd.register(program);
-  tokenCmd.register(program);
-  userCmd.register(program);
-  serverCmd.register(program);
-  channelCmd.register(program);
-  messageCmd.register(program);
-  fileCmd.register(program);
-  roleCmd.register(program);
-  dmCmd.register(program);
-  webhookCmd.register(program);
-  eventsCmd.register(program);
-  adminCmd.register(program);
-  devCmd.register(program);
-  statusCmd.register(program);
-  schemaCmd.register(program);
-
-  return program;
-}
+import { buildFullProgram } from "../commands/_test-helpers";
 
 // ---------------------------------------------------------------------------
 // Coverage registry

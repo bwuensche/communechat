@@ -41,6 +41,7 @@ tools/commune-cli/
 │   │   ├── debug.test.ts  # --debug/--trace HTTP diagnostics + header redaction tests
 │   │   ├── exit-code-coverage.test.ts  # meta-test: walks schema, validates every
 │   │   │                               # declared exit code has a test (drift gate)
+│   │   ├── schema-perf.test.ts  # performance budget: buildSchema() < 50ms (median of 3)
 │   │   └── version.ts     # CLI_VERSION string
 │   ├── commands/
 │   │   ├── _helpers.ts    # runHandler(), emitSuccess(), withMeta()
