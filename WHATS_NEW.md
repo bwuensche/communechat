@@ -12,6 +12,27 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-17: commune-cli Phase 7.0 — Tier 1 gateway surface expansion
+
+Closed the biggest agent-facing gaps between the gateway's ~140 REST routes and commune-cli's coverage. Schema walker grows 50 → 76 leaf commands across 4 new nouns: **`artifact`** (11 commands), **`agent`** (6), **`thread`** (6), **`read-state`** (3).
+
+**What's new for agents**:
+
+- **`artifact *`** — F063 parity at last. Create, list, get, save (with `--base-version` optimistic concurrency + `--save-nonce` F063 retry idempotency), versions, version-get, restore, lock/unlock, delete, render. `render` writes to disk via `--output <path>` or returns metadata via `--metadata-only`; content never hits stdout (I11).
+- **`agent {memory,context,activity}`** — previously entirely absent from the CLI. `agent memory set` takes JSON via `--value` or `--value-file`; `agent context` returns compact channel messages + metadata; `agent activity` returns message count / participants / mentions since a timestamp. All three require an agent-typed bearer (human JWTs → 403 NOT_AN_AGENT, mapped to E_AUTH exit 4).
+- **`thread *`** — create/get/messages/reply/patch-reply/delete-reply. Reply PATCH/DELETE reuse the generic `/messages/:messageId` endpoints (thread replies are regular messages); the `--thread-id` flag is kept for command-level clarity.
+- **`read-state *`** — get current state, mark read (optionally up to a specific message), list per-channel unread + mention counts (NDJSON stream).
+
+**Bug caught + fixed along the way**: `runHandler` was dropping the options object for commands with positional arguments. Commander v14 calls `action(positional, options, command)` — the existing code declared the handler as `(opts)` and ended up binding the positional _string_ to `opts`. So `file delete <id> --yes` always threw "refusing to delete without --yes" regardless of the flag. Fixed centrally in `src/commands/_helpers.ts::runHandler` by always pulling options from `cmd.opts()`; positional args remain accessible via `cmd.args[i]`. This also made `artifact delete --yes`, `artifact unlock --yes`, `agent memory delete --yes`, `thread delete-reply --yes` actually work.
+
+**Grounded verification**: every new noun exercised against a live gateway on `localhost:3000` — full create/read/update/delete round-trips where applicable. `agent memory` correctly hits the gateway and returns NOT_AN_AGENT against a human bootstrap user (expected auth behavior).
+
+**Verified**: 655 CLI tests pass (576 → 655, +79). Typecheck + lint clean. Gateway tests unchanged (998). Regenerated `docs/commune-cli-schema.json` — 76 commands with the new envelope block from Phase 6.0 still at the top.
+
+**Out of scope (Tier 2, deferred)**: server/channel CRUD beyond `create`, message edit/delete + reactions, invites (preview/join), search, presence, voice, soundboard, pins, feedback, avatars, agent profiles/bindings/governance (F060 surface), admin user mutations.
+
+**Files**: new `tools/commune-cli/src/commands/{artifact,agent,thread,read-state}.ts` + co-located `.test.ts`; updates to `cli.ts`, `_helpers.ts`, `_test-helpers.ts`, `exit-code-coverage.test.ts`, `next-actions-coverage.test.ts`; `docs/commune-cli-schema.json` regenerated; `tools/commune-cli/ROADMAP.md` Phase 7.0 section; `.claude/skills/commune-cli/SKILL.md` Recipes 16-19.
+
 ### 2026-04-17: commune-cli Phase 6.0 — structured `error.nextActions` (additive)
 
 Every `CliError` may now carry an optional `error.nextActions: Array<{command, args?, docsRef?}>` on the failure envelope alongside the prose `hint`. Machine-readable retry targets let agents compose retries without parsing strings (DESIGN P1). Pure additive evolution — no version bump, existing consumers untouched. A `schema --json` dump now includes a top-level `envelope` section so agents discover the new field from the catalog rather than re-reading docs.

@@ -621,6 +621,106 @@ available. Don't treat absence as "any retry is safe" — some codes
 (E_VALIDATION, E_NOT_FOUND, E_CONFLICT) deliberately ship no default
 retry because the right action depends on the user's intent.
 
+## Recipe 16 — Artifacts: create, save, render, version, delete
+
+```bash
+# Create a markdown artifact on the active server (from profile defaults).
+pnpm -s commune-cli artifact create \
+  --type markdown \
+  --title "retro notes" \
+  --content "# sprint retro\n- ..."
+
+# List artifacts on the active server (NDJSON stream).
+pnpm -s commune-cli artifact list --limit 10 --type markdown
+
+# Fetch + update (optimistic concurrency — pass the current updatedAt).
+BASE=$(pnpm -s commune-cli artifact get art_abc | jq -r '.data.artifact.updatedAt')
+pnpm -s commune-cli artifact save art_abc \
+  --content-file ./updated.md \
+  --base-version "$BASE" \
+  --save-nonce "$(uuidgen)"   # retry-idempotent
+
+# History + restore.
+pnpm -s commune-cli artifact versions art_abc          # NDJSON stream
+pnpm -s commune-cli artifact version-get art_abc v_xyz # full content
+pnpm -s commune-cli artifact restore art_abc v_xyz
+
+# Render to disk (HTML → text/html body; others → raw content string).
+# The content is NEVER written to stdout (I11).
+pnpm -s commune-cli artifact render art_abc --output ./out.html
+pnpm -s commune-cli artifact render art_abc --metadata-only   # skip content
+
+# Lock (soft, ~5min TTL) + release.
+pnpm -s commune-cli artifact lock art_abc
+pnpm -s commune-cli artifact unlock art_abc --yes
+
+pnpm -s commune-cli artifact delete art_abc --yes
+```
+
+**Gotchas**: `--save-nonce` is per-write, not per-retry — generate once per
+logical edit. `--base-version` must be the exact `updatedAt` returned by the
+previous `get` or `save`; a stale value returns 409 VERSION_CONFLICT
+(exit 6) with the current value in `error.data.currentUpdatedAt`.
+
+## Recipe 17 — Agent memory + context (agent-typed users only)
+
+```bash
+# Store + fetch scratch state (requires an agent-typed bearer).
+pnpm -s commune-cli agent memory set task:current --value '"deploy"'
+pnpm -s commune-cli agent memory set prefs --value-file ./prefs.json
+pnpm -s commune-cli agent memory get task:current
+pnpm -s commune-cli agent memory list --prefix task:
+pnpm -s commune-cli agent memory delete task:current --yes
+
+# Fetch channel context (messages + channel metadata) for an agent task.
+pnpm -s commune-cli agent context --limit 20 --include members,pins
+pnpm -s commune-cli agent activity --since 2026-04-17T00:00:00Z
+```
+
+**Gotchas**: `agent memory` requires an agent-typed bearer — a bootstrap
+user (actorType="human") gets 403 NOT_AN_AGENT mapped to E_AUTH (exit 4).
+`agent context` / `agent activity` only need VIEW_CHANNELS, so they work
+with any member JWT. Memory `set` is rate-limited to 60/min per agent.
+
+## Recipe 18 — Threads: branch a reply off a message
+
+```bash
+# Create a thread rooted at an existing message.
+PARENT=$(pnpm -s commune-cli message list --limit 1 | head -1 | jq -r '.data.id')
+THREAD=$(pnpm -s commune-cli thread create \
+  --message-id "$PARENT" \
+  --content "follow-up here" \
+  --name "bugfix discussion" | jq -r '.data.thread.id')
+
+# Reply + read.
+pnpm -s commune-cli thread reply --thread-id "$THREAD" --content "update"
+pnpm -s commune-cli thread messages --thread-id "$THREAD" --limit 20
+pnpm -s commune-cli thread get --thread-id "$THREAD"
+
+# Edit / delete a reply (hits the generic /messages/:id endpoints —
+# --thread-id is for clarity only).
+pnpm -s commune-cli thread patch-reply \
+  --thread-id "$THREAD" --message-id msg_reply --content "fixed"
+pnpm -s commune-cli thread delete-reply \
+  --thread-id "$THREAD" --message-id msg_reply --yes
+```
+
+## Recipe 19 — Read-state: mark read + fetch unread counts
+
+```bash
+# Mark the active channel as fully read.
+pnpm -s commune-cli read-state mark
+
+# Mark only up to a specific message (anything newer stays unread).
+pnpm -s commune-cli read-state mark --up-to-message-id msg_xyz
+
+# Per-channel unread + mention counts (NDJSON stream, one row per channel).
+pnpm -s commune-cli read-state unread --server-id srv_abc
+
+# Current read state for the active channel.
+pnpm -s commune-cli read-state get
+```
+
 ## Related skills
 
 - `.claude/skills/frontend-test/SKILL.md` — the E2E browser test skill. Phase 2

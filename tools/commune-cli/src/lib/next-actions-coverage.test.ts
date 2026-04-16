@@ -35,6 +35,15 @@ const PER_SITE_COMMANDS: string[] = [
   "commune-cli file get",
   // commands/file.ts — file delete without --yes
   "commune-cli file delete",
+
+  // commands/agent.ts — agent memory delete without --yes
+  "commune-cli agent memory delete",
+  // commands/artifact.ts — render missing mode (x2 options) + unlock/delete --yes
+  "commune-cli artifact render",
+  "commune-cli artifact unlock",
+  "commune-cli artifact delete",
+  // commands/thread.ts — delete-reply without --yes
+  "commune-cli thread delete-reply",
 ];
 
 // ---------------------------------------------------------------------------

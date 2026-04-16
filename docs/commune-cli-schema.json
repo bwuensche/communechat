@@ -1155,6 +1155,766 @@
       ]
     },
     {
+      "name": "agent memory list",
+      "summary": "List agent memory keys",
+      "description": "List stored agent memory keys (optionally filter by prefix)",
+      "args": [],
+      "options": [
+        {
+          "name": "--prefix",
+          "type": "string",
+          "required": false,
+          "description": "Filter keys by this prefix"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 7, 8, 9],
+      "examples": [
+        "commune-cli agent memory list",
+        "commune-cli agent memory list --prefix task:"
+      ]
+    },
+    {
+      "name": "agent memory get",
+      "summary": "Fetch an agent memory value by key",
+      "description": "Fetch an agent memory value by key",
+      "args": [
+        {
+          "name": "key",
+          "required": true,
+          "variadic": false,
+          "description": "Memory key"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": ["commune-cli agent memory get task:current"]
+    },
+    {
+      "name": "agent memory set",
+      "summary": "Upsert an agent memory value",
+      "description": "Upsert an agent memory value (value must be JSON-encoded; rate-limited 60/min)",
+      "args": [
+        {
+          "name": "key",
+          "required": true,
+          "variadic": false,
+          "description": "Memory key"
+        }
+      ],
+      "options": [
+        {
+          "name": "--value",
+          "type": "string",
+          "required": false,
+          "description": "JSON-encoded value (inline)"
+        },
+        {
+          "name": "--value-file",
+          "type": "string",
+          "required": false,
+          "description": "Path to a file containing the JSON-encoded value"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 7, 8, 9],
+      "examples": [
+        "commune-cli agent memory set task:current --value '\"deploy\"'",
+        "commune-cli agent memory set user:prefs --value-file ./prefs.json"
+      ]
+    },
+    {
+      "name": "agent memory delete",
+      "summary": "Delete an agent memory key",
+      "description": "Delete an agent memory key",
+      "args": [
+        {
+          "name": "key",
+          "required": true,
+          "variadic": false,
+          "description": "Memory key"
+        }
+      ],
+      "options": [
+        {
+          "name": "--yes",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm destructive operation"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": ["commune-cli agent memory delete task:current --yes"]
+    },
+    {
+      "name": "agent context",
+      "summary": "Fetch compact channel context for an agent",
+      "description": "Fetch compact channel context (recent messages + channel metadata) for an agent",
+      "args": [],
+      "options": [
+        {
+          "name": "--channel-id",
+          "type": "string",
+          "required": false,
+          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+        },
+        {
+          "name": "--limit",
+          "type": "string",
+          "required": false,
+          "description": "Max messages to return (default: 50)",
+          "default": "50"
+        },
+        {
+          "name": "--since",
+          "type": "string",
+          "required": false,
+          "description": "Only include messages newer than this ISO timestamp"
+        },
+        {
+          "name": "--include",
+          "type": "string",
+          "required": false,
+          "description": "Comma-separated includes: members,pins (etc. — see gateway docs)"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli agent context --limit 20",
+        "commune-cli agent context --channel-id ch_abc --include members,pins"
+      ]
+    },
+    {
+      "name": "agent activity",
+      "summary": "Channel activity summary since a timestamp",
+      "description": "Channel activity summary (message count, participants, mentions) since a timestamp",
+      "args": [],
+      "options": [
+        {
+          "name": "--channel-id",
+          "type": "string",
+          "required": false,
+          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+        },
+        {
+          "name": "--since",
+          "type": "string",
+          "required": true,
+          "description": "ISO timestamp — activity is summarized from this point onward"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli agent activity --since 2026-04-16T00:00:00Z",
+        "commune-cli agent activity --channel-id ch_abc --since 2026-04-17T10:00:00Z"
+      ]
+    },
+    {
+      "name": "artifact create",
+      "summary": "Create a new artifact",
+      "description": "Create a new artifact",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+        },
+        {
+          "name": "--channel-id",
+          "type": "string",
+          "required": false,
+          "description": "Optional channel scope for the artifact"
+        },
+        {
+          "name": "--type",
+          "type": "string",
+          "required": true,
+          "description": "Artifact type: html | markdown | json | image | text"
+        },
+        {
+          "name": "--title",
+          "type": "string",
+          "required": true,
+          "description": "Title (1-255 chars)"
+        },
+        {
+          "name": "--summary",
+          "type": "string",
+          "required": false,
+          "description": "Summary (max 500 chars)"
+        },
+        {
+          "name": "--content",
+          "type": "string",
+          "required": false,
+          "description": "Inline artifact content (max 5 MB)"
+        },
+        {
+          "name": "--content-file",
+          "type": "string",
+          "required": false,
+          "description": "Read content from file (preferred for large payloads)"
+        },
+        {
+          "name": "--metadata",
+          "type": "string",
+          "required": false,
+          "description": "JSON-encoded metadata object (max 10 KB)"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli artifact create --type html --title 'demo' --content-file ./index.html",
+        "commune-cli artifact create --type markdown --title notes --content '# hello'"
+      ]
+    },
+    {
+      "name": "artifact list",
+      "summary": "List artifacts on a server",
+      "description": "List artifacts on a server (NDJSON stream)",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+        },
+        {
+          "name": "--author-id",
+          "type": "string",
+          "required": false,
+          "description": "Filter by author user ID"
+        },
+        {
+          "name": "--channel-id",
+          "type": "string",
+          "required": false,
+          "description": "Filter by channel"
+        },
+        {
+          "name": "--type",
+          "type": "string",
+          "required": false,
+          "description": "Filter by type: html | markdown | json | image | text"
+        },
+        {
+          "name": "--search",
+          "type": "string",
+          "required": false,
+          "description": "Search term (max 200 chars)"
+        },
+        {
+          "name": "--limit",
+          "type": "string",
+          "required": false,
+          "description": "Max artifacts (default: 20, max 100)",
+          "default": "20"
+        },
+        {
+          "name": "--before",
+          "type": "string",
+          "required": false,
+          "description": "Cursor: return artifacts older than this"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 8, 9],
+      "examples": [
+        "commune-cli artifact list",
+        "commune-cli artifact list --type html --limit 10"
+      ]
+    },
+    {
+      "name": "artifact get",
+      "summary": "Fetch an artifact",
+      "description": "Fetch an artifact (metadata + content)",
+      "args": [
+        {
+          "name": "id",
+          "required": true,
+          "variadic": false,
+          "description": "Artifact ID"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": ["commune-cli artifact get art_abc"]
+    },
+    {
+      "name": "artifact save",
+      "summary": "Update an artifact (optimistic concurrency)",
+      "description": "Update an artifact (optimistic concurrency via --base-version; rate-limited)",
+      "args": [
+        {
+          "name": "id",
+          "required": true,
+          "variadic": false,
+          "description": "Artifact ID"
+        }
+      ],
+      "options": [
+        {
+          "name": "--title",
+          "type": "string",
+          "required": false,
+          "description": "New title"
+        },
+        {
+          "name": "--summary",
+          "type": "string",
+          "required": false,
+          "description": "New summary"
+        },
+        {
+          "name": "--content",
+          "type": "string",
+          "required": false,
+          "description": "New content (inline)"
+        },
+        {
+          "name": "--content-file",
+          "type": "string",
+          "required": false,
+          "description": "New content from file"
+        },
+        {
+          "name": "--metadata",
+          "type": "string",
+          "required": false,
+          "description": "New metadata (JSON-encoded)"
+        },
+        {
+          "name": "--pinned",
+          "type": "boolean",
+          "required": false,
+          "description": "Pin the artifact"
+        },
+        {
+          "name": "--no-pinned",
+          "type": "boolean",
+          "required": false,
+          "description": "Unpin the artifact"
+        },
+        {
+          "name": "--save-nonce",
+          "type": "string",
+          "required": false,
+          "description": "Client nonce for retry idempotency"
+        },
+        {
+          "name": "--base-version",
+          "type": "string",
+          "required": false,
+          "description": "Expected current updatedAt (ISO) — mismatch → 409 VERSION_CONFLICT"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 6, 7, 8, 9],
+      "examples": [
+        "commune-cli artifact save art_abc --title 'new title'",
+        "commune-cli artifact save art_abc --content-file ./updated.html --base-version 2026-04-17T10:00:00Z"
+      ]
+    },
+    {
+      "name": "artifact versions",
+      "summary": "List artifact versions",
+      "description": "List artifact versions (metadata only; NDJSON stream)",
+      "args": [
+        {
+          "name": "id",
+          "required": true,
+          "variadic": false,
+          "description": "Artifact ID"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2, 4, 5, 7, 8, 9],
+      "examples": ["commune-cli artifact versions art_abc"]
+    },
+    {
+      "name": "artifact version-get",
+      "summary": "Fetch a single artifact version",
+      "description": "Fetch a single artifact version (including content)",
+      "args": [
+        {
+          "name": "id",
+          "required": true,
+          "variadic": false,
+          "description": "Artifact ID"
+        },
+        {
+          "name": "versionId",
+          "required": true,
+          "variadic": false,
+          "description": "Version ID"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2, 4, 5, 7, 8, 9],
+      "examples": ["commune-cli artifact version-get art_abc v_xyz"]
+    },
+    {
+      "name": "artifact restore",
+      "summary": "Restore an artifact to a previous version",
+      "description": "Restore an artifact to a previous version",
+      "args": [
+        {
+          "name": "id",
+          "required": true,
+          "variadic": false,
+          "description": "Artifact ID"
+        },
+        {
+          "name": "versionId",
+          "required": true,
+          "variadic": false,
+          "description": "Version ID to restore"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2, 3, 4, 5, 6, 7, 8, 9],
+      "examples": ["commune-cli artifact restore art_abc v_xyz"]
+    },
+    {
+      "name": "artifact lock",
+      "summary": "Acquire a soft edit lock on an artifact",
+      "description": "Acquire a soft edit lock on an artifact",
+      "args": [
+        {
+          "name": "id",
+          "required": true,
+          "variadic": false,
+          "description": "Artifact ID"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2, 4, 5, 6, 7, 8, 9],
+      "examples": ["commune-cli artifact lock art_abc"]
+    },
+    {
+      "name": "artifact unlock",
+      "summary": "Release the edit lock on an artifact",
+      "description": "Release the edit lock (caller must be the lock holder)",
+      "args": [
+        {
+          "name": "id",
+          "required": true,
+          "variadic": false,
+          "description": "Artifact ID"
+        }
+      ],
+      "options": [
+        {
+          "name": "--yes",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm destructive operation"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": ["commune-cli artifact unlock art_abc --yes"]
+    },
+    {
+      "name": "artifact delete",
+      "summary": "Delete an artifact",
+      "description": "Delete an artifact (MANAGE_ARTIFACTS or author)",
+      "args": [
+        {
+          "name": "id",
+          "required": true,
+          "variadic": false,
+          "description": "Artifact ID"
+        }
+      ],
+      "options": [
+        {
+          "name": "--yes",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm destructive operation"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": ["commune-cli artifact delete art_abc --yes"]
+    },
+    {
+      "name": "artifact render",
+      "summary": "Render an artifact to disk",
+      "description": "Render an artifact to disk (HTML → text/html body; others → content string). Never writes bytes to stdout (I11).",
+      "args": [
+        {
+          "name": "id",
+          "required": true,
+          "variadic": false,
+          "description": "Artifact ID"
+        }
+      ],
+      "options": [
+        {
+          "name": "--output",
+          "type": "string",
+          "required": false,
+          "description": "Save the rendered content to this path"
+        },
+        {
+          "name": "--metadata-only",
+          "type": "boolean",
+          "required": false,
+          "description": "Fetch the render metadata only; do not save content"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli artifact render art_abc --output ./artifact.html",
+        "commune-cli artifact render art_abc --metadata-only"
+      ]
+    },
+    {
+      "name": "thread create",
+      "summary": "Create a thread from a parent message",
+      "description": "Create a thread from a parent message",
+      "args": [],
+      "options": [
+        {
+          "name": "--message-id",
+          "type": "string",
+          "required": true,
+          "description": "Parent message ID"
+        },
+        {
+          "name": "--content",
+          "type": "string",
+          "required": true,
+          "description": "First reply content (1-2000 chars)"
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": false,
+          "description": "Thread name (max 100 chars)"
+        },
+        {
+          "name": "--file-ids",
+          "type": "string",
+          "required": false,
+          "description": "Comma-separated attachment file IDs (max 10)"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 6, 8, 9],
+      "examples": [
+        "commune-cli thread create --message-id msg_abc --content 'start here' --name 'bugfix discussion'"
+      ]
+    },
+    {
+      "name": "thread get",
+      "summary": "Fetch thread metadata",
+      "description": "Fetch thread metadata + preview",
+      "args": [],
+      "options": [
+        {
+          "name": "--thread-id",
+          "type": "string",
+          "required": true,
+          "description": "Thread ID"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": ["commune-cli thread get --thread-id th_abc"]
+    },
+    {
+      "name": "thread messages",
+      "summary": "List replies in a thread (NDJSON stream)",
+      "description": "List replies in a thread (NDJSON stream)",
+      "args": [],
+      "options": [
+        {
+          "name": "--thread-id",
+          "type": "string",
+          "required": true,
+          "description": "Thread ID"
+        },
+        {
+          "name": "--limit",
+          "type": "string",
+          "required": false,
+          "description": "Max replies to return (default: 50, max 100)",
+          "default": "50"
+        },
+        {
+          "name": "--before",
+          "type": "string",
+          "required": false,
+          "description": "Cursor: return replies older than this ID"
+        },
+        {
+          "name": "--after",
+          "type": "string",
+          "required": false,
+          "description": "Cursor: return replies newer than this ID"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": ["commune-cli thread messages --thread-id th_abc --limit 20"]
+    },
+    {
+      "name": "thread reply",
+      "summary": "Post a reply to an existing thread",
+      "description": "Post a reply to an existing thread",
+      "args": [],
+      "options": [
+        {
+          "name": "--thread-id",
+          "type": "string",
+          "required": true,
+          "description": "Thread ID"
+        },
+        {
+          "name": "--content",
+          "type": "string",
+          "required": true,
+          "description": "Reply body (max 2000 chars)"
+        },
+        {
+          "name": "--file-ids",
+          "type": "string",
+          "required": false,
+          "description": "Comma-separated attachment file IDs (max 10)"
+        },
+        {
+          "name": "--nonce",
+          "type": "string",
+          "required": false,
+          "description": "Client dedup nonce (max 64 chars)"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli thread reply --thread-id th_abc --content 'good point'"
+      ]
+    },
+    {
+      "name": "thread patch-reply",
+      "summary": "Edit a thread reply",
+      "description": "Edit a thread reply (own reply or MANAGE_MESSAGES)",
+      "args": [],
+      "options": [
+        {
+          "name": "--thread-id",
+          "type": "string",
+          "required": true,
+          "description": "Thread ID"
+        },
+        {
+          "name": "--message-id",
+          "type": "string",
+          "required": true,
+          "description": "Reply message ID to edit"
+        },
+        {
+          "name": "--content",
+          "type": "string",
+          "required": true,
+          "description": "New content (max 2000 chars)"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli thread patch-reply --thread-id th_abc --message-id msg_xyz --content 'updated'"
+      ]
+    },
+    {
+      "name": "thread delete-reply",
+      "summary": "Delete a thread reply",
+      "description": "Delete a thread reply (own reply or MANAGE_MESSAGES)",
+      "args": [],
+      "options": [
+        {
+          "name": "--thread-id",
+          "type": "string",
+          "required": true,
+          "description": "Thread ID"
+        },
+        {
+          "name": "--message-id",
+          "type": "string",
+          "required": true,
+          "description": "Reply message ID to delete"
+        },
+        {
+          "name": "--yes",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm destructive operation"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli thread delete-reply --thread-id th_abc --message-id msg_xyz --yes"
+      ]
+    },
+    {
+      "name": "read-state get",
+      "summary": "Get the caller's read state for a channel",
+      "description": "Get the caller's read state for a channel",
+      "args": [],
+      "options": [
+        {
+          "name": "--channel-id",
+          "type": "string",
+          "required": false,
+          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli read-state get",
+        "commune-cli read-state get --channel-id ch_abc"
+      ]
+    },
+    {
+      "name": "read-state mark",
+      "summary": "Mark a channel as read",
+      "description": "Mark a channel as read up to a message ID (or up to latest if omitted)",
+      "args": [],
+      "options": [
+        {
+          "name": "--channel-id",
+          "type": "string",
+          "required": false,
+          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+        },
+        {
+          "name": "--up-to-message-id",
+          "type": "string",
+          "required": false,
+          "description": "Mark read up to this message ID (omit to mark the entire channel read)"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli read-state mark",
+        "commune-cli read-state mark --channel-id ch_abc --up-to-message-id msg_xyz"
+      ]
+    },
+    {
+      "name": "read-state unread",
+      "summary": "List per-channel unread + mention counts for a server",
+      "description": "List per-channel unread + mention counts for a server (NDJSON stream)",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 8, 9],
+      "examples": [
+        "commune-cli read-state unread",
+        "commune-cli read-state unread --server-id srv_abc"
+      ]
+    },
+    {
       "name": "dev bootstrap",
       "summary": "Provision a full e2e environment (users, token, server, channel). Idempotent.",
       "description": "Provision a full e2e environment (users, token, server, channel). Idempotent.",

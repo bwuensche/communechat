@@ -717,6 +717,93 @@ pre-computed `nextAction`.
 
 ---
 
+## Phase 7.0 — Tier 1 gateway surface expansion ✅
+
+Closes the biggest agent-facing gaps between the gateway's ~140 REST routes
+and commune-cli's coverage: artifacts, agent memory, agent context, agent
+activity, threads, and per-channel read-state. Schema walker: 50 → 76 leaf
+commands. Strictly uses the typed `CliClient.raw()` pattern — no new `fetch`
+surface.
+
+### Nouns shipped
+
+- **`artifact *`** (11 leaves): `create`, `list`, `get`, `save`, `versions`,
+  `version-get`, `restore`, `lock`, `unlock`, `delete`, `render`.
+  - `render` requires `--output <path>` OR `--metadata-only` (I11 — content
+    never hits stdout). HTML artifacts save as `text/html`; other types
+    extract `value.content` before writing.
+  - `save` supports `--base-version <iso>` (optimistic concurrency → 409
+    VERSION_CONFLICT) and `--save-nonce <uuid>` (retry-idempotent via F063).
+  - `lock` / `unlock` are explicit complements — `unlock --yes` gates on I10.
+- **`agent memory {list,get,set,delete}`** + **`agent context`** +
+  **`agent activity`** (6 leaves). Memory set takes `--value <json>` or
+  `--value-file <path>`; invalid JSON → E_VALIDATION. All memory routes
+  require an agent-typed bearer (gateway returns NOT_AN_AGENT 403 for human
+  JWTs — mapped to E_AUTH exit 4).
+- **`thread {create,get,messages,reply,patch-reply,delete-reply}`** (6
+  leaves). Reply-level PATCH/DELETE goes through the generic
+  `/messages/:messageId` endpoints (thread replies are regular messages);
+  the `--thread-id` flag is kept for command-level clarity but isn't in the URL.
+- **`read-state {get,mark,unread}`** (3 leaves). `mark` accepts
+  `--up-to-message-id` or marks the whole channel read; `unread` streams
+  per-channel counts as NDJSON.
+
+### Bug caught + fixed: runHandler dropped opts for commands with positional arguments
+
+Commander v14 invokes action callbacks as `(positional1, …, options,
+command)`. The existing `runHandler` declared its handler as `(opts: O)` —
+for commands with `.argument()` (e.g. `file delete <fileId> --yes`), the
+first callback arg was the positional _string_, not the options object. So
+`opts.yes` was undefined and the destructive-op guard ALWAYS fired, even
+with `--yes` set. Fixed centrally in `commands/_helpers.ts::runHandler`:
+options now always come from `cmd.opts()`, positional args remain accessible
+via `cmd.args[i]`.
+
+Side effect: `file delete --yes` now actually deletes; `token revoke` and
+other `.argument()` commands keep working (they already used `cmd.args[0]`
+for the positional and never relied on their `_opts`).
+
+### Envelope-unwrap helper
+
+Agent / artifact / read-state routes return the result envelope
+`{ok: true, value: T}`. Each new noun declares a local `unwrapResult<T>()`
+helper. If this pattern grows past three nouns, lift the helper into
+`lib/client.ts`; for now, in-file duplication is cheaper than a shared
+module.
+
+### Tests
+
+- 78 new unit tests across 4 test files (`agent.test.ts`, `artifact.test.ts`,
+  `thread.test.ts`, `read-state.test.ts`). Baseline 576 → 655 total.
+- Meta-tests updated: `exit-code-coverage.test.ts` registry has 26 new
+  entries; leaf-count assertion bumped 50 → 76.
+  `next-actions-coverage.test.ts` PER_SITE_COMMANDS gained 5 new retry
+  targets (`agent memory delete`, `artifact render/unlock/delete`,
+  `thread delete-reply`).
+
+### Grounded verification
+
+Every new noun was run against a live gateway on `localhost:3000`:
+
+- `artifact create → get → save → versions → version-get → render → lock → unlock → delete` — full round-trip green.
+- `thread create → get → reply → messages → patch-reply → delete-reply` — full round-trip green.
+- `agent context`, `agent activity` — returned channel metadata + message counts.
+- `agent memory list/get/set/delete` — reaches the gateway; returns
+  403 NOT_AN_AGENT against a bootstrap (human) user, as expected.
+- `read-state get → mark → unread` — full round-trip green.
+
+### Out of scope (deferred — see Tier 2 gap analysis in WHATS_NEW)
+
+- Server CRUD beyond `create` (list/get/update/delete/leave).
+- Channel CRUD beyond `create`.
+- Message edit/delete (generic, not thread-scoped) + reactions.
+- Invites (preview + join), search, presence, voice, soundboard, pins,
+  feedback, avatars.
+- Agent profiles / bindings / global status / activity feeds (F060 surface).
+- Admin user mutations, feedback admin surface.
+
+---
+
 ## Invariants to maintain across ALL phases
 
 Copied from [DESIGN.md](./DESIGN.md) section 4 because they apply forever:

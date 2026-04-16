@@ -85,6 +85,40 @@ const COVERED: Record<string, number[]> = {
   // events.test.ts — exit codes tested at handler level + cli.test.ts
   "events tail": [0, 2, 4, 8],
 
+  // agent.test.ts
+  "agent memory list": [0, 4, 7, 8, 9], // 2 via (I) + resolveMemoryValue
+  "agent memory get": [0, 4, 5, 8, 9], // 2 via (I)
+  "agent memory set": [0, 3, 4, 7, 8, 9], // 2 via resolveMemoryValue tests
+  "agent memory delete": [0, 4, 5, 8, 9], // 2 via handler --yes guard
+  "agent context": [0, 3, 4, 5, 8, 9], // 2 via (I)
+  "agent activity": [0, 3, 4, 5, 8, 9], // 2 via (I)
+
+  // artifact.test.ts
+  "artifact create": [0, 3, 4, 5, 8, 9], // 2 via (I)
+  "artifact list": [0, 3, 4, 8, 9], // 2 via (I)
+  "artifact get": [0, 4, 5, 8, 9], // 2 via (I)
+  "artifact save": [0, 3, 4, 5, 6, 7, 8, 9], // 2 via (I)
+  "artifact versions": [0, 4, 5, 7, 8, 9], // 2 via (I)
+  "artifact version-get": [0, 4, 5, 7, 8, 9], // 2 via (I)
+  "artifact restore": [0, 3, 4, 5, 6, 7, 8, 9], // 2 via (I)
+  "artifact lock": [0, 4, 5, 6, 7, 8, 9], // 2 via (I)
+  "artifact unlock": [0, 4, 5, 8, 9], // 2 via (I) + --yes handler guard
+  "artifact delete": [0, 4, 5, 8, 9], // 2 via (I) + --yes handler guard
+  "artifact render": [0, 3, 4, 5, 8, 9], // 2 via resolveRenderMode tests
+
+  // thread.test.ts
+  "thread create": [0, 3, 4, 5, 6, 8, 9], // 2 via (I)
+  "thread get": [0, 4, 5, 8, 9], // 2 via (I)
+  "thread messages": [0, 4, 5, 8, 9], // 2 via (I)
+  "thread reply": [0, 3, 4, 5, 8, 9], // 2 via (I)
+  "thread patch-reply": [0, 3, 4, 5, 8, 9], // 2 via (I)
+  "thread delete-reply": [0, 4, 5, 8, 9], // 2 via (I) + --yes handler guard
+
+  // read-state.test.ts
+  "read-state get": [0, 4, 5, 8, 9], // 2 via (I)
+  "read-state mark": [0, 3, 4, 5, 8, 9], // 2 via (I)
+  "read-state unread": [0, 4, 8, 9], // 2 via (I)
+
   // admin.test.ts
   "admin user list": [0, 4, 7, 8, 9], // 2 via (I)
   "admin user get": [0, 4, 5, 7, 8, 9], // 2 via (I)
@@ -123,8 +157,8 @@ describe("exit code coverage meta-test", () => {
   const program = buildFullProgram();
   const commands = walkProgram(program);
 
-  it("schema walker still reports 50 leaf commands", () => {
-    expect(commands.length).toBe(50);
+  it("schema walker still reports 76 leaf commands", () => {
+    expect(commands.length).toBe(76);
   });
 
   it("coverage registry has an entry for every leaf command", () => {

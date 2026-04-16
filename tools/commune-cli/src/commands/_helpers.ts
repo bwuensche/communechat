@@ -22,14 +22,22 @@ type Handler<O> = (opts: O, ctx: CommandContext, cmd: Command) => Promise<void>;
  * --profile, --json, --quiet, --dev-token). Catches every CliError and
  * routes it through the envelope writer.
  *
- * Commanders action handlers fire synchronously; we wrap in an async IIFE
+ * Commander v14 calls the action callback as `(...positional, options,
+ * command)` — for commands declared with `.argument()` the first argument
+ * is therefore a positional value, NOT the options object. We ignore all
+ * arguments here and pull options via `cmd.opts()` so handlers always see
+ * the options object regardless of how many positionals the parent
+ * command declared. Positionals remain available via `cmd.args[i]`.
+ *
+ * Commander's action handlers fire synchronously; we wrap in an async IIFE
  * and track exit code via `process.exitCode` so we never kill the process
  * mid-flush.
  */
 export function runHandler<O extends object>(handler: Handler<O>) {
-  return async function runHandlerImpl(this: Command, opts: O): Promise<void> {
+  return async function runHandlerImpl(this: Command): Promise<void> {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const cmd: Command = this;
+    const opts = cmd.opts() as O;
     try {
       const globalFlags = getGlobalFlags(cmd);
       const ctx = await buildContext(globalFlags);
@@ -115,6 +123,54 @@ export function splitCsv(value: string | undefined): string[] {
     .split(",")
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
+}
+
+/**
+ * Gateway result envelope — `{ok: true, value: T}` on success. Failures are
+ * already translated to `CliError` by `lib/client.ts`, so the success branch
+ * is the only shape that reaches handler code.
+ */
+export interface ResultEnvelope<T> {
+  ok: true;
+  value: T;
+}
+
+/**
+ * Unwrap `{ok: true, value: T}` while tolerating older/bare response shapes
+ * (pass-through when `value` is absent). Multiple noun families share this
+ * pattern: artifacts, agents, read-state.
+ */
+export function unwrapResult<T>(data: unknown): T {
+  if (
+    data &&
+    typeof data === "object" &&
+    "ok" in data &&
+    (data as ResultEnvelope<T>).ok === true &&
+    "value" in data
+  ) {
+    return (data as ResultEnvelope<T>).value;
+  }
+  return data as T;
+}
+
+/**
+ * Destructive-op guard: throw `E_USAGE` when `--yes` is absent, attaching a
+ * structured retry target so agents can re-issue the same command with
+ * `--yes: true`. The `commandName` is a `commune-cli …` string; avoid
+ * hard-coding to one noun so the same helper works across all destructive
+ * commands.
+ */
+export function assertYesOrThrow(
+  yes: boolean | undefined,
+  opts: { message: string; hint: string; commandName: string },
+): void {
+  if (yes) return;
+  throw new CliError({
+    code: "E_USAGE",
+    message: opts.message,
+    hint: opts.hint,
+    nextActions: [{ command: opts.commandName, args: { yes: true } }],
+  });
 }
 
 /**
