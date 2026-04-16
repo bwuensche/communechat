@@ -62,6 +62,8 @@ tools/commune-cli/
 │   │   ├── events.ts
 │   │   ├── dev.ts
 │   │   ├── dev.test.ts    # runResetState handler tests
+│   │   ├── doctor.ts      # diagnostic health checks (profile, token, gateway, auth, dev-token, gitignore)
+│   │   ├── doctor.test.ts # doctor handler tests
 │   │   ├── status.ts
 │   │   └── schema.ts
 │   └── lib/**/*.test.ts   # unit tests (co-located)

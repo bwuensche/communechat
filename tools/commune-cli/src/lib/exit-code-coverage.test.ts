@@ -101,6 +101,9 @@ const COVERED: Record<string, number[]> = {
   "dev reset": [0, 1, 4, 8, 9],
   "dev impersonate": [0, 2],
 
+  // doctor.test.ts
+  doctor: [0, 1],
+
   // status.test.ts
   status: [0],
 
@@ -112,8 +115,8 @@ describe("exit code coverage meta-test", () => {
   const program = buildFullProgram();
   const commands = walkProgram(program);
 
-  it("schema walker still reports 45 leaf commands", () => {
-    expect(commands.length).toBe(45);
+  it("schema walker still reports 46 leaf commands", () => {
+    expect(commands.length).toBe(46);
   });
 
   it("coverage registry has an entry for every leaf command", () => {

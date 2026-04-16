@@ -477,6 +477,35 @@ Key things to check in debug output:
 
 Both flags are suppressed by `--quiet` and never contaminate stdout (I11).
 
+## Recipe 12 — Run diagnostic health checks
+
+Before debugging a specific failure, run `doctor` to see which pieces of your
+setup are healthy and which are missing:
+
+```bash
+# Human-friendly output on TTY:
+pnpm -s commune-cli doctor
+
+# Machine-readable (e.g. in an agent script):
+pnpm -s commune-cli doctor --json | jq '.data.summary'
+# → {"pass": 6, "warn": 0, "fail": 0}
+
+# Check against a non-default gateway:
+pnpm -s commune-cli doctor --url http://staging:3000
+```
+
+Doctor runs 6 independent checks:
+
+1. **profile** — `.commune-cli/profile.json` exists and parses
+2. **token** — active profile has a token (masked in output)
+3. **gateway** — `/health` endpoint is reachable (reports latency)
+4. **auth** — `GET /api/v1/users/@me` succeeds with the current token
+5. **dev-token** — dev bootstrap token resolved (env var or `.commune-cli/dev-secret`)
+6. **gitignore** — `.commune-cli/` is listed in `.gitignore`
+
+Each check reports `pass`, `warn`, or `fail` independently — no short-circuiting.
+Exit code 0 when all pass/warn, exit code 1 when any check fails.
+
 ## Related skills
 
 - `.claude/skills/frontend-test/SKILL.md` — the E2E browser test skill. Phase 2

@@ -27,6 +27,7 @@ import * as eventsCmd from "./commands/events";
 import * as adminCmd from "./commands/admin";
 import * as devCmd from "./commands/dev";
 import * as schemaCmd from "./commands/schema";
+import * as doctorCmd from "./commands/doctor";
 import * as statusCmd from "./commands/status";
 
 const program = new Command("commune-cli");
@@ -128,6 +129,7 @@ webhookCmd.register(program);
 eventsCmd.register(program);
 adminCmd.register(program);
 devCmd.register(program);
+doctorCmd.register(program);
 statusCmd.register(program);
 schemaCmd.register(program);
 

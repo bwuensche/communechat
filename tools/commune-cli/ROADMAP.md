@@ -488,7 +488,7 @@ Lower priority than surface expansion. Ship when someone has a concrete reason.
 
 ---
 
-## Phase 5 — Observability and DX polish
+## Phase 5 — Observability and DX polish ✅
 
 ### 5.1 Verbose error diagnostics ✅
 
@@ -538,11 +538,19 @@ Lower priority than surface expansion. Ship when someone has a concrete reason.
       for missing access_token cookie) — previously undeclared but reachable
 - [x] ✅ Schema walker: 45 commands unchanged. Typecheck + lint clean.
 
-### 5.4 `commune-cli doctor`
+### 5.4 `commune-cli doctor` ✅
 
-- [ ] ⬜️ A diagnostic subcommand that checks: gateway reachable, profile
-      valid, token not expired, DEV_BOOTSTRAP_TOKEN env wired, `.commune-cli/`
-      in `.gitignore`. Single JSON envelope summary.
+- [x] ✅ `doctor` — runs 6 independent health checks: profile valid, token
+      present (masked in output), gateway reachable (with latency), auth valid
+      (`GET /users/@me`), dev-bootstrap-token resolved, `.commune-cli/` in
+      `.gitignore`. Single JSON envelope with per-check pass/warn/fail status
+      and a summary. Exit code 0 if all pass/warn, 1 if any fail.
+- [x] ✅ No new dependencies. Reuses `profile.ts` (readProfileFile, checkGitignore),
+      `client.ts` (raw), `dev-secret.ts` (readDevSecretFile via context.ts).
+- [x] ✅ 25 new unit tests. Baseline 444 → 469. Schema walker: 45 → 46.
+- [x] ✅ Grounded verification: ran `commune-cli doctor --json` against a
+      live gateway — all 6 checks pass, token properly masked.
+- [x] ✅ SKILL.md Recipe 12 (diagnostic health checks).
 
 ---
 

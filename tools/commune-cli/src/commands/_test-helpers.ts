@@ -21,6 +21,7 @@ import * as eventsCmd from "./events";
 import * as adminCmd from "./admin";
 import * as devCmd from "./dev";
 import * as schemaCmd from "./schema";
+import * as doctorCmd from "./doctor";
 import * as statusCmd from "./status";
 
 /**
@@ -45,6 +46,7 @@ export function buildFullProgram(): Command {
   eventsCmd.register(program);
   adminCmd.register(program);
   devCmd.register(program);
+  doctorCmd.register(program);
   statusCmd.register(program);
   schemaCmd.register(program);
 
