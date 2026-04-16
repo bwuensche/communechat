@@ -215,6 +215,7 @@ export function getString(
   let current: unknown = obj;
   for (const key of path) {
     if (current == null || typeof current !== "object") return "";
+    // eslint-disable-next-line security/detect-object-injection -- typed Record traversal; key comes from caller-controlled path args, not user input
     current = (current as Record<string, unknown>)[key];
   }
   return typeof current === "string" ? current : "";
@@ -230,6 +231,7 @@ export function getNumber(
   let current: unknown = obj;
   for (const key of path) {
     if (current == null || typeof current !== "object") return null;
+    // eslint-disable-next-line security/detect-object-injection -- typed Record traversal; key comes from caller-controlled path args, not user input
     current = (current as Record<string, unknown>)[key];
   }
   return typeof current === "number" ? current : null;
@@ -245,6 +247,7 @@ export function getBool(
   let current: unknown = obj;
   for (const key of path) {
     if (current == null || typeof current !== "object") return false;
+    // eslint-disable-next-line security/detect-object-injection -- typed Record traversal; key comes from caller-controlled path args, not user input
     current = (current as Record<string, unknown>)[key];
   }
   return current === true;
@@ -257,6 +260,7 @@ export function getArray(
   obj: Record<string, unknown>,
   key: string,
 ): Array<Record<string, unknown>> {
+  // eslint-disable-next-line security/detect-object-injection -- typed Record with caller-supplied key; result is type-checked before use
   const val = obj[key];
   return Array.isArray(val) ? (val as Array<Record<string, unknown>>) : [];
 }

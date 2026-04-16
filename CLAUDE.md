@@ -138,20 +138,21 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 
 ## Quick Navigation
 
-| Need                    | Location                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------ |
-| **Recent changes**      | [WHATS_NEW.md](WHATS_NEW.md)                                                                           |
-| **Pick work**           | [BACKLOG.md](BACKLOG.md)                                                                               |
-| **Avoid past mistakes** | [LEARNINGS.md](LEARNINGS.md)                                                                           |
-| **CI/CD handoff**       | [docs/guides/gitlab-cicd-infrastructure-handoff.md](docs/guides/gitlab-cicd-infrastructure-handoff.md) |
-| **System design**       | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)                                         |
-| **Component APIs**      | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md)                                     |
-| **Data models**         | [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md)                                     |
-| **Code style**          | [CONVENTIONS.md](CONVENTIONS.md)                                                                       |
-| **Why decisions**       | [DECISIONS_QUICK.md](DECISIONS_QUICK.md)                                                               |
-| **Features**            | `docs/features/fXXX-*.md` (use `/docs-context FXXX`)                                                   |
-| **Guides**              | `docs/guides/` (adding services, visual effects, testing)                                              |
-| **Patterns**            | `docs/concepts/` (rate limiting, security, file uploads)                                               |
+| Need                      | Location                                                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Recent changes**        | [WHATS_NEW.md](WHATS_NEW.md)                                                                           |
+| **Pick work**             | [BACKLOG.md](BACKLOG.md)                                                                               |
+| **Avoid past mistakes**   | [LEARNINGS.md](LEARNINGS.md)                                                                           |
+| **CI/CD handoff**         | [docs/guides/gitlab-cicd-infrastructure-handoff.md](docs/guides/gitlab-cicd-infrastructure-handoff.md) |
+| **OpenClaw plugin setup** | [docs/guides/openclaw-commune-plugin-setup.md](docs/guides/openclaw-commune-plugin-setup.md)           |
+| **System design**         | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)                                         |
+| **Component APIs**        | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md)                                     |
+| **Data models**           | [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md)                                     |
+| **Code style**            | [CONVENTIONS.md](CONVENTIONS.md)                                                                       |
+| **Why decisions**         | [DECISIONS_QUICK.md](DECISIONS_QUICK.md)                                                               |
+| **Features**              | `docs/features/fXXX-*.md` (use `/docs-context FXXX`)                                                   |
+| **Guides**                | `docs/guides/` (adding services, visual effects, testing)                                              |
+| **Patterns**              | `docs/concepts/` (rate limiting, security, file uploads)                                               |
 
 ## Architecture Snapshot
 

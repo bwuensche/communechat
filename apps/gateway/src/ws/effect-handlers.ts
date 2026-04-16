@@ -146,6 +146,7 @@ export async function handleEffectTrigger(
       username,
     },
     startedAt: Date.now(),
+    // eslint-disable-next-line security/detect-object-injection -- typed Record<VisualEffectType, number>; effectType is validated as VisualEffectType before reaching this point
     duration: EFFECT_DURATIONS[effectType],
   };
 

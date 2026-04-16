@@ -206,6 +206,7 @@ describe("Pinned Messages (F016)", () => {
 
       // Pin them in reverse order
       for (let i = messages.length - 1; i >= 0; i--) {
+        // eslint-disable-next-line security/detect-object-injection -- numeric loop index bounded by array length
         await pinMessageDirectly(messages[i]!.id, owner.user.id);
         // Small delay to ensure different pinnedAt times
         await new Promise((resolve) => setTimeout(resolve, 10));

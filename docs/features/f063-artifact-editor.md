@@ -148,7 +148,11 @@ PUT /api/v1/artifacts/:id
     - Error codes:
         LOCK_HELD        — 409, another user holds the edit lock
         LOCK_EXPIRING    — 409, caller's own lock has <30s remaining; client should heartbeat and retry
-        VERSION_CONFLICT — 409, stored updated_at no longer matches client-supplied baseVersion
+        VERSION_CONFLICT — 409, stored updated_at no longer matches client-supplied baseVersion.
+                            The 409 body carries `currentUpdatedAt` (ISO timestamp) so clients
+                            can refresh their cached baseVersion without a second GET. Also
+                            ticks `commune_artifact_save_total{type="version_conflict"}` so
+                            operators can alert on conflict spikes.
         UNSUPPORTED_TYPE — 400, html/image types reject content edits
         CONTENT_TOO_LARGE — 400, >5 MB content payload
 

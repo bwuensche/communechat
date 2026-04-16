@@ -113,8 +113,11 @@ describe("presence-routes privacy", () => {
     const body = (await res.json()) as Record<string, { status: string }>;
 
     expect(res.status).toBe(200);
+    // eslint-disable-next-line security/detect-object-injection -- test assertion on typed Record using const test fixture IDs
     expect(body[user1]?.status).toBe("online");
+    // eslint-disable-next-line security/detect-object-injection -- test assertion on typed Record using const test fixture IDs
     expect(body[user2]?.status).toBe("offline");
+    // eslint-disable-next-line security/detect-object-injection -- test assertion on typed Record using const test fixture IDs
     expect(body[user3]?.status).toBe("offline");
     expect(getUsersPresence).toHaveBeenCalledWith([user1]);
   });

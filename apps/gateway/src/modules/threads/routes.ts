@@ -282,6 +282,7 @@ const threadRoutes = new Hono()
       const summariesObject: Record<string, unknown> = {};
       for (const [messageId, summary] of summaries.entries()) {
         if (allowedMessageIds.has(messageId)) {
+          // eslint-disable-next-line security/detect-object-injection -- fresh Record built by iteration over own Map entries
           summariesObject[messageId] = summary;
         }
       }

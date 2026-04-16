@@ -138,6 +138,7 @@ export function validateComponents(
   }
 
   for (let i = 0; i < msg.blocks.length; i++) {
+    // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
     const block = msg.blocks[i]!;
     validateBlock(block, `blocks[${i}]`, errors);
   }
@@ -206,6 +207,7 @@ export function validateBlock(
         }
         for (let j = 0; j < block.elements.length; j++) {
           validateActionElement(
+            // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
             block.elements[j]!,
             `${path}.elements[${j}]`,
             errors,
@@ -224,6 +226,7 @@ export function validateBlock(
         });
       } else {
         for (let i = 0; i < block.items.length; i++) {
+          // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
           const item = block.items[i] as { url?: unknown };
           validateUrl(item?.url, `${path}.items[${i}].url`, errors);
         }
@@ -496,6 +499,7 @@ function validateModal(
     });
   } else {
     for (let i = 0; i < m.fields.length; i++) {
+      // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
       const field = m.fields[i] as {
         name?: string;
         label?: string;
@@ -577,6 +581,7 @@ function validateCardBlock(
     } else {
       for (let i = 0; i < block.footerActions.length; i++) {
         validateActionElement(
+          // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
           block.footerActions[i] as ActionElement,
           `${path}.footerActions[${i}]`,
           errors,
@@ -600,6 +605,7 @@ function validateListBlock(
     });
   } else {
     for (let i = 0; i < block.items.length; i++) {
+      // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
       const item = block.items[i] as { text?: unknown };
       if (!item || typeof item !== "object") {
         errors.push({
@@ -671,6 +677,7 @@ function validateBadgeGroupBlock(
     });
   } else {
     for (let i = 0; i < block.badges.length; i++) {
+      // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
       const badge = block.badges[i] as { label?: unknown; color?: unknown };
       if (!badge || typeof badge !== "object") {
         errors.push({ path: `${path}.badges[${i}]`, message: "Invalid badge" });
@@ -782,6 +789,7 @@ function validateStatDeltaBlock(
     });
   } else {
     for (let i = 0; i < block.stats.length; i++) {
+      // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
       const stat = block.stats[i] as {
         label?: unknown;
         delta?: unknown;
@@ -868,6 +876,7 @@ function validateComparisonBlock(
     });
   } else {
     for (let i = 0; i < block.attributes.length; i++) {
+      // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
       const attr = block.attributes[i] as {
         label?: unknown;
         valueA?: unknown;
@@ -946,6 +955,7 @@ function validateTimelineBlock(
     });
   } else {
     for (let i = 0; i < block.events.length; i++) {
+      // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
       const event = block.events[i] as { label?: unknown; status?: unknown };
       if (!event || typeof event !== "object") {
         errors.push({
@@ -999,6 +1009,7 @@ function validateStepperBlock(
     });
   } else {
     for (let i = 0; i < block.steps.length; i++) {
+      // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
       const step = block.steps[i] as { label?: unknown; status?: unknown };
       if (!step || typeof step !== "object") {
         errors.push({
@@ -1109,6 +1120,7 @@ function validateDiffViewerBlock(
     });
   } else {
     for (let i = 0; i < block.lines.length; i++) {
+      // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
       const line = block.lines[i] as { type?: unknown; content?: unknown };
       if (!line || typeof line !== "object") {
         errors.push({
@@ -1162,6 +1174,7 @@ function validateSparklineRowBlock(
     });
   } else {
     for (let i = 0; i < block.metrics.length; i++) {
+      // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
       const metric = block.metrics[i] as {
         label?: unknown;
         value?: unknown;
@@ -1265,6 +1278,7 @@ function validatePollBlock(
     });
   } else {
     for (let i = 0; i < block.options.length; i++) {
+      // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
       const option = block.options[i] as { id?: unknown; label?: unknown };
       if (!option || typeof option !== "object") {
         errors.push({
@@ -1313,6 +1327,7 @@ function validateChecklistBlock(
     });
   } else {
     for (let i = 0; i < block.items.length; i++) {
+      // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
       const item = block.items[i] as {
         id?: unknown;
         label?: unknown;
@@ -1369,6 +1384,7 @@ function validateHeatmapCalendarBlock(
     });
   } else {
     for (let i = 0; i < block.data.length; i++) {
+      // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
       const point = block.data[i] as { date?: unknown; value?: unknown };
       if (!point || typeof point !== "object") {
         errors.push({
@@ -1428,6 +1444,7 @@ function validateAccordionBlock(
     });
   } else {
     for (let i = 0; i < block.sections.length; i++) {
+      // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
       const section = block.sections[i] as {
         title?: unknown;
         content?: unknown;
@@ -1530,6 +1547,7 @@ function validateMapBlock(
       });
     } else {
       for (let i = 0; i < block.markers.length; i++) {
+        // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
         const marker = block.markers[i] as {
           id?: unknown;
           lat?: unknown;
@@ -1635,6 +1653,7 @@ function validateMapBlock(
       });
     } else {
       for (let i = 0; i < block.routes.length; i++) {
+        // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
         const route = block.routes[i] as {
           id?: unknown;
           points?: unknown;
@@ -1671,6 +1690,7 @@ function validateMapBlock(
           });
         } else {
           for (let j = 0; j < route.points.length; j++) {
+            // eslint-disable-next-line security/detect-object-injection -- numeric loop index into typed array
             const pt = route.points[j] as unknown;
             if (
               !Array.isArray(pt) ||

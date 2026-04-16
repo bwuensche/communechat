@@ -223,6 +223,7 @@ const presenceRoutes = new Hono()
       const result: Record<string, unknown> = {};
       for (const userId of userIds) {
         const presence = presenceMap.get(userId);
+        // eslint-disable-next-line security/detect-object-injection -- fresh Record built by iteration over validated userId strings
         result[userId] = presence ?? offlinePresenceResponse();
       }
 

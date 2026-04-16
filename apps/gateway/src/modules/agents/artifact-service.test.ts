@@ -7,9 +7,25 @@ import { db } from "@commune/db";
 vi.mock("@commune/db", () => {
   const mockLimit = vi.fn();
   const mockOrderBy = vi.fn().mockReturnValue({ limit: mockLimit });
-  const mockWhere = vi
-    .fn()
-    .mockReturnValue({ orderBy: mockOrderBy, returning: vi.fn() });
+  // where() must support three patterns:
+  //   1. sync chain — .orderBy().limit() → used by listArtifacts
+  //   2. awaited directly — `const [row] = await ....where(...)` → used by
+  //      countArtifactVersions (singular). Thenable resolves to [{count: 0}]
+  //      so destructuring yields a row with count=0.
+  //   3. chained `.groupBy()` then awaited → used by
+  //      countArtifactVersionsBatch. groupBy returns a Promise resolving to [].
+  //
+  // The hybrid object is both sync-chainable and thenable; await dispatches
+  // on the `.then` hook, while property access for `.orderBy`/`.groupBy`
+  // continues the sync chain.
+  const mockWhere = vi.fn().mockReturnValue({
+    orderBy: mockOrderBy,
+    returning: vi.fn(),
+    groupBy: vi.fn().mockResolvedValue([]),
+    then: (resolve: (v: unknown) => void) => {
+      resolve([{ count: 0 }]);
+    },
+  });
   const mockFrom = vi.fn().mockReturnValue({ where: mockWhere });
   const mockReturning = vi.fn();
   const mockUpdateWhere = vi.fn().mockReturnValue({ returning: mockReturning });
@@ -17,18 +33,37 @@ vi.mock("@commune/db", () => {
   const mockInsertValues = vi.fn().mockReturnValue({ returning: vi.fn() });
   const mockDeleteWhere = vi.fn();
 
+  // Mutable reference captured by the `transaction` stub so callbacks
+  // receive the same chainable mock object that synchronous code paths use.
+  const mockDb: Record<string, unknown> = {
+    query: {
+      artifacts: { findFirst: vi.fn() },
+      members: { findFirst: vi.fn() },
+      agents: { findFirst: vi.fn() },
+      servers: { findFirst: vi.fn() },
+    },
+    select: vi.fn().mockReturnValue({ from: mockFrom }),
+    insert: vi.fn().mockReturnValue({ values: mockInsertValues }),
+    update: vi.fn().mockReturnValue({ set: mockSet }),
+    delete: vi.fn().mockReturnValue({ where: mockDeleteWhere }),
+    // F063 hardening: `createArtifact` + `saveArtifactWithVersion` now
+    // wrap their writes in a transaction. The stub calls the callback
+    // with `mockDb` itself as `tx` so callback code reuses the same
+    // chains the test setup already configures.
+    transaction: vi
+      .fn()
+      .mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) =>
+        callback(mockDb),
+      ),
+    execute: vi.fn().mockResolvedValue({ count: 0 }),
+  };
+
   return {
-    db: {
-      query: {
-        artifacts: { findFirst: vi.fn() },
-        members: { findFirst: vi.fn() },
-        agents: { findFirst: vi.fn() },
-        servers: { findFirst: vi.fn() },
-      },
-      select: vi.fn().mockReturnValue({ from: mockFrom }),
-      insert: vi.fn().mockReturnValue({ values: mockInsertValues }),
-      update: vi.fn().mockReturnValue({ set: mockSet }),
-      delete: vi.fn().mockReturnValue({ where: mockDeleteWhere }),
+    db: mockDb,
+    actors: {
+      id: "id",
+      username: "username",
+      displayName: "displayName",
     },
     artifacts: {
       id: "id",
@@ -38,6 +73,16 @@ vi.mock("@commune/db", () => {
       type: "type",
       createdAt: "createdAt",
     },
+    artifactVersions: {
+      id: "id",
+      artifactId: "artifactId",
+      versionNumber: "versionNumber",
+      saveNonce: "saveNonce",
+    },
+    messageArtifactRefs: {
+      messageId: "messageId",
+      artifactId: "artifactId",
+    },
     members: { userId: "userId", serverId: "serverId" },
     agents: { actorId: "actorId", ownerId: "ownerId" },
     users: { id: "id", actorType: "actorType" },
@@ -45,7 +90,13 @@ vi.mock("@commune/db", () => {
     eq: vi.fn((...args: unknown[]) => ({ type: "eq", args })),
     and: vi.fn((...args: unknown[]) => ({ type: "and", args })),
     desc: vi.fn((col: unknown) => ({ type: "desc", col })),
+    asc: vi.fn((col: unknown) => ({ type: "asc", col })),
     lt: vi.fn((...args: unknown[]) => ({ type: "lt", args })),
+    inArray: vi.fn((...args: unknown[]) => ({ type: "inArray", args })),
+    sql: Object.assign(
+      vi.fn((...args: unknown[]) => ({ type: "sql", args })),
+      { raw: vi.fn((s: string) => ({ type: "raw", s })) },
+    ),
   };
 });
 

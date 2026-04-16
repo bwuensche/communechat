@@ -46,7 +46,9 @@ function detectEventType(
 
   // Fallback: x-gitlab-event header
   const headerEvent = meta?.headers?.["x-gitlab-event"];
+  // eslint-disable-next-line security/detect-object-injection -- const lookup table with string-literal keys; headerEvent is a webhook header value
   if (headerEvent && HEADER_EVENT_MAP[headerEvent]) {
+    // eslint-disable-next-line security/detect-object-injection -- same const lookup table read after presence check
     return HEADER_EVENT_MAP[headerEvent];
   }
 

@@ -274,6 +274,7 @@ export async function getUsersPresence(
   }
 
   for (let i = 0; i < userIds.length; i++) {
+    // eslint-disable-next-line security/detect-object-injection -- pipeline result array indexed by loop counter
     const [err, data] = responses[i] as [
       Error | null,
       Record<string, string> | null,
@@ -303,6 +304,7 @@ export async function getUsersPresence(
       } catch (error) {
         log.error("Failed to parse presence activity data in batch", {
           error,
+          // eslint-disable-next-line security/detect-object-injection -- batch result array indexed by loop counter
           userId: userIds[i],
         });
       }
@@ -319,6 +321,7 @@ export async function getUsersPresence(
       presence.agentChannelId = data.agentChannelId;
     }
 
+    // eslint-disable-next-line security/detect-object-injection -- batch result array indexed by loop counter
     const userId = userIds[i];
     if (userId) {
       result.set(userId, presence);
@@ -425,8 +428,10 @@ export async function checkIdleUsers(): Promise<string[]> {
       const onlineKeys: string[] = [];
       if (statuses) {
         for (let i = 0; i < keys.length; i++) {
+          // eslint-disable-next-line security/detect-object-injection -- pipeline result array indexed by loop counter
           const [err, status] = statuses[i] as [Error | null, string | null];
           if (!err && status === "online") {
+            // eslint-disable-next-line security/detect-object-injection -- batch result array indexed by loop counter
             onlineKeys.push(keys[i] as string);
           }
         }
@@ -443,9 +448,11 @@ export async function checkIdleUsers(): Promise<string[]> {
 
         if (activityResults) {
           for (let i = 0; i < onlineKeys.length; i++) {
+            // eslint-disable-next-line security/detect-object-injection -- pipeline result array indexed by loop counter
             const [err, exists] = activityResults[i] as [Error | null, number];
             if (!err && exists === 0) {
               // User has been inactive for 5+ minutes, transition to idle
+              // eslint-disable-next-line security/detect-object-injection -- batch result array indexed by loop counter
               const userId = (onlineKeys[i] as string).replace("presence:", "");
               idleUsers.push(userId);
             }

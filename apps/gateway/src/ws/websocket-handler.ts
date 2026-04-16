@@ -653,6 +653,7 @@ function parseCookies(cookieHeader: string | null): Record<string, string> {
     const value = rest.join("=").trim();
 
     if (trimmedName && value) {
+      // eslint-disable-next-line security/detect-object-injection -- writing to a locally constructed fresh object; trimmedName is a parsed cookie key
       cookies[trimmedName] = decodeURIComponent(value);
     }
   }

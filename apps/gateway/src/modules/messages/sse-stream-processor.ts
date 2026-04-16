@@ -429,16 +429,27 @@ async function handleBlockDelta(
     return;
   }
 
+  // eslint-disable-next-line security/detect-object-injection -- numeric loop index, bounds-checked above
   const block = state.blocks[index]!;
+
+  // Guard against prototype pollution: only allow writes to own properties
+  // that already exist on the block (field comes from agent-controlled SSE data).
+  if (!Object.hasOwn(block, field)) {
+    onError(`block:delta field "${field}" is not a valid block property`);
+    return;
+  }
 
   // For string fields, support appending (delta behavior)
   if (
     event.data?.append === true &&
     typeof value === "string" &&
+    // eslint-disable-next-line security/detect-object-injection -- own-property confirmed by Object.hasOwn guard above
     typeof block[field] === "string"
   ) {
+    // eslint-disable-next-line security/detect-object-injection -- own-property confirmed by Object.hasOwn guard above
     block[field] = (block[field] as string) + value;
   } else {
+    // eslint-disable-next-line security/detect-object-injection -- own-property confirmed by Object.hasOwn guard above
     block[field] = value;
   }
 
@@ -483,6 +494,7 @@ async function handleBlockEnd(
   const throttleKey = `${state.streamId}:${index}`;
   flushBlockUpdate(throttleKey);
 
+  // eslint-disable-next-line security/detect-object-injection -- numeric index, bounds-checked above
   const block = state.blocks[index]!;
 
   // Publish final block state with complete status

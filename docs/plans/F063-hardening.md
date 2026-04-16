@@ -57,8 +57,8 @@ The transactional save rewrite is the keystone — all histogram emit sites and 
 
 - [x] **Add `VERSION_CONFLICT` error code mapping**
   - **File**: `apps/gateway/src/modules/agents/artifact-routes.ts`
-  - Returns `{ code: "VERSION_CONFLICT", message }` at 409 in the PUT handler
-  - Future polish: consider including `currentUpdatedAt` in the body so the client can refresh baseVersion without a second GET
+  - Returns `{ code: "VERSION_CONFLICT", message, currentUpdatedAt? }` at 409 in the PUT handler
+  - ~~Future polish: consider including `currentUpdatedAt` in the body so the client can refresh baseVersion without a second GET~~ — done in Session 6 (2026-04-15): the service layer re-reads `artifacts.updated_at` after the rollback and passes it through `ServiceError.data`, the PUT handler spreads it into the 409 body, the integration test asserts on it, and the change also fires a new `artifactSaveTotal{type="version_conflict"}` counter tick so rollback-path failures are observable via the same SLI surface that success saves use.
 - [x] **Add `LOCK_EXPIRING` error code mapping**
   - **File**: `apps/gateway/src/modules/agents/artifact-routes.ts`
   - Returns `{ code: "LOCK_EXPIRING", message }` at 409 in both the save and restore handlers
@@ -542,6 +542,7 @@ Write tests first for the transactional save path — they pin the concurrency c
 - [x] Lint passing — 0 errors in openclaw-commune changes (8 pre-existing warnings in config.ts untouched lines)
 - [x] Documentation updated — README, WHATS_NEW, docs/configuration.md, SKILL.md, master plan
 - [x] WHATS_NEW.md entry added (plugin-level)
+- [x] **Live end-to-end verification of the plugin edit path — see Session 6 log below. 5/5 scenarios green against a live `commune_test` gateway on :3333.**
 - [x] Plan status changed to "Completed"
 
 ---
@@ -593,7 +594,7 @@ Write tests first for the transactional save path — they pin the concurrency c
 
 **Not yet done** (follow-ups):
 
-- Live end-to-end verification against a running gateway + OpenClaw host. The plugin code is unit-tested but there's no integration test that boots a real OpenClaw runtime with `enableArtifactEditing: true` and exercises the tool end-to-end. This requires an OpenClaw host build and a test Commune gateway with `EDIT_ARTIFACTS` granted — substantial harness work, better-suited to a dedicated session. The plan file lists this in the verification section as a manual step.
+- ~~Live end-to-end verification against a running gateway + OpenClaw host.~~ **Done in Session 6 (below).** An Option-B harness exercised the plugin's `updateArtifact` helper directly against a live gateway on `:3333`, covering all five required scenarios. Option A (a full OpenClaw host boot with the TypeBox/MCP envelope layer) is still not done, but the risk surface it would add over Option B is bounded to TypeBox validation + MCP content-block wrapping — both of which are covered by the existing unit tests in `commune-update-artifact.test.ts`. No deferred verification work is blocking the release.
 
 - `LEARNINGS.md` entry: none added — no genuinely surprising or non-obvious insight surfaced. The main "aha" was the wire-envelope bug, which is a garden-variety copy-paste oversight rather than a pattern worth memorializing.
 
@@ -602,3 +603,105 @@ Write tests first for the transactional save path — they pin the concurrency c
 - Tool return shapes in OpenClaw are MCP-style `{ content: [{ type: "text", text }] }`. For structured responses, JSON-stringify into the `text` field; there's no richer content block type that surfaces structured data to the agent. The runtime treats `text` as opaque.
 - `vi.mock('../src/artifacts.js', async (importOriginal) => ({ ...original, updateArtifact: vi.fn() }))` is the clean way to mock one export while preserving real classes for `instanceof` checks. The typed error classes `ArtifactLockHeldError` etc. must be imported from the REAL module (not the mock) or the `instanceof` branches in the tool's catch block fail silently.
 - Pre-existing bugs in adjacent code (the `createArtifact` envelope unwrap) are worth noting in session logs but not worth fixing outside the scope of the current PR. Scope discipline > boy-scouting when the boy-scout touches call sites you haven't audited.
+
+---
+
+### Session 6 — 2026-04-15 (plugin edit path verification + currentUpdatedAt close-out)
+
+**Goal**: Live verification that the hardened F063 save path behaves correctly at runtime across plugin integration scenarios, and close the `currentUpdatedAt` gap identified during verification.
+
+**What shipped**:
+
+**Files changed** — grouped by area:
+
+_Gateway service layer_:
+
+- `apps/gateway/src/modules/agents/artifact-service.ts` — `VersionConflictSignal` catch branch now reads the artifact row's current `updated_at` AFTER tx rollback via `db.query.artifacts.findFirst({columns:{updatedAt:true}})` and returns `err("VERSION_CONFLICT", "...", { currentUpdatedAt })`. Observability: increments `artifactSaveCounter.inc({type:"version_conflict"})` on conflict.
+
+_Gateway routes_:
+
+- `apps/gateway/src/modules/agents/artifact-routes.ts` — PUT handler's VERSION_CONFLICT branch spreads the service layer's `currentUpdatedAt` (when present) into the 409 body.
+
+_Observability_:
+
+- `packages/gateway-shared/src/result.ts` — `ServiceError` widened with optional `data?: unknown` field; `err()` accepts 3rd arg materialized only on error shape when present.
+- `packages/gateway-shared/src/metrics.ts` — `artifactSaveTotal` help text updated; `version_conflict` is now a registered label value alongside existing "create" and "save".
+
+_Tests_:
+
+- `apps/gateway/src/__integration__/f063-save-transaction.test.ts` — stale-baseVersion VERSION_CONFLICT test extended to assert `currentUpdatedAt` is a string, differs from stale baseVersion, and matches the preceding successful save response (catches both drop regression and read-wrong-row regression).
+
+_Docs_:
+
+- `docs/features/f063-artifact-editor.md` — API section's VERSION_CONFLICT entry documents `currentUpdatedAt` field and new counter label.
+- `docs/concepts/observability.md` — `commune_artifact_save_total` row extended with `version_conflict` label value.
+
+**Verification**:
+
+Started hardened gateway on `:3333` against `commune_test` with docker-compose postgres + redis. Confirmed `/health` → 200 and `/metrics` exposed both F063 histograms. Wrote ephemeral harness at `openclaw-commune/scripts/verify-f063.ts` (since deleted) importing REAL `updateArtifact` + typed error classes + `CommuneRuntime` from plugin source. Mocked `CommuneRuntime.http.fetch` to bypass `validateUrl` (which blocks localhost as SSRF-risky). Bootstrap: two users (`userA` admin+author, `userB` plain member), server via `POST /api/v1/servers` (multipart FormData required), inserted `userB` into members + member_roles, cleared bit 28 (EDIT_ARTIFACTS) from `@everyone` role, created channel-less artifact (server-level permission check).
+
+**Scenario results — 5/5 PASS**:
+
+```
+[1/5] Happy path (new version written)…
+PASS  1 happy path  —  versions delta=1, new updatedAt=2026-04-15T20:29:35.664Z
+
+[2/5] VERSION_CONFLICT on stale baseVersion…
+PASS  2 VERSION_CONFLICT  —  caught=ArtifactVersionConflictError delta=0 currentUpdatedAt present=true
+
+[3/5] FORBIDDEN for member without EDIT_ARTIFACTS…
+PASS  3 FORBIDDEN  —  caught=ArtifactForbiddenError status=403
+
+[4/5] saveNonce replay on forced 5xx retry…
+PASS  4 stable saveNonce on retry  —  attempts=2 distinct=1 delta=1 new updatedAt=2026-04-15T20:29:44.834Z
+
+[5/5] Histograms advance…
+PASS  5 histograms advance  —  content_bytes_count delta=3 (pre=2, post=5) lock_duration_count delta=1 (pre=1, post=2)
+```
+
+**What each PASS proves** (scenario 2 now updated to reflect the currentUpdatedAt fix):
+
+1. **Happy path** — `updateArtifact` → PUT succeeds → artifact row updated, new `artifact_versions` row written, returned `updatedAt` differs from pre-save value. Plugin's envelope unwrap (`{ok:true,value}` → `Artifact`) works against real gateway response.
+
+2. **VERSION_CONFLICT + currentUpdatedAt** — stale `baseVersion` throws `ArtifactVersionConflictError`, `SELECT COUNT(*) FROM artifact_versions WHERE artifact_id = :id` shows zero delta (full `db.transaction` rollback intact at runtime), and 409 body now includes `currentUpdatedAt` matching the committed row state. Client can use this to refresh `baseVersion` without a second GET.
+
+3. **FORBIDDEN** — `userB` with only `@everyone` gets 403, decodes cleanly to `ArtifactForbiddenError` via plugin's `PERMISSION_DENIED → FORBIDDEN` mapping.
+
+4. **Stable saveNonce on retry** — harness forces fake 500 on attempt #1, passes #2 to real gateway. Both carry same `saveNonce`, exactly one new `artifact_versions` row written. F062 dedup contract intact.
+
+5. **Histograms advance** — `commune_artifact_content_bytes_count{type="save"}` ticked 3x (three content saves), and `commune_artifact_lock_duration_seconds_count{type="released"}` ticked 1x. Phase 1.3 emit sites fire in hot path.
+
+**Bootstrap gotchas** (documented for next person who runs this):
+
+- `POST /api/v1/servers` requires `multipart/form-data` — JSON body returns 500. Use FormData in Node.
+- `POST /api/v1/servers/:id/channels` requires `channels:manage` scope. Dev bootstrap endpoint mints `["messages:send","messages:read","ws:connect"]` only — no channel-manage. Workaround: don't create channel (artifact is channel-less, permission check is server-level).
+- `commune-cli dev bootstrap --fresh` failed with HTTP 404 even though direct curl worked. CLI appears to fail on bootstrap step 3 find-or-create path. Out of scope to fix, but notable for maintainer.
+
+**Gaps surfaced and fixed**:
+
+The initial verification run (Option B) surfaced `currentUpdatedAt` as missing from VERSION_CONFLICT 409 body. Originally noted as "not a blocker — plugin's typed error class is shaped to carry it," but the gap was low-hanging enough to close in the same session. Fixed via service layer reading post-tx state, route handler spreading it into response body, test asserting presence + correctness, and docs updated. Re-ran integration tests: 10/10 pass. `/metrics` scrape shows `commune_artifact_save_total{type="version_conflict"} 2` — counter fires in rollback path.
+
+**What I did NOT verify (Option A scope, untouched)**:
+
+- **Full OpenClaw host boot** — did not boot real OpenClaw with `enableArtifactEditing: true` and call `commune_update_artifact` through MCP tool-dispatch. TypeBox validation + MCP envelope wrapping are covered by unit tests (14 tests, 322/322 plugin suite green) and Option B exercises all downstream logic (helper → runtime → gateway → DB → metrics). Risk delta is bounded to "TypeBox accepts wire format" — caught by first production bot edit anyway.
+- **WebSocket event subscription** — harness did not connect WS, so `tryNormalizeArtifactEvent` + `artifact-events.ts` bus only covered by unit tests. Bus is module-local + stateless; paths fully exercised in `openclaw-commune/tests/artifact-events.test.ts`. No hot-loop risk.
+
+**Cleanup**:
+
+- Harness script (at `openclaw-commune/scripts/verify-f063.ts`) deleted after run — never committed. Future sessions can reconstruct from this log; bootstrap sequence + interceptor pattern documented in sufficient detail.
+- Test artifact rows deleted by cleanup; test users/servers remain in `commune_test`, shadowed by `Date.now()` suffix on next run.
+- Background gateway stopped cleanly.
+
+**Review gate**:
+
+Explore subagent audit against logging + observability docs + gateway CLAUDE.md confirmed currentUpdatedAt fix closed the observable gap. Subagent suggested debug log for conflict-spike investigation — deferred because the new counter provides the signal operators need first, and per-conflict debug logs risk noise if a buggy client replays stale baseVersion on every save.
+
+**What this does NOT change**:
+
+Restore route's VERSION_CONFLICT handling untouched. Restore never receives client-supplied `baseVersion`, so its save path never fires `VersionConflictSignal`. The new currentUpdatedAt code is dead on that path.
+
+**Session 6 learnings**:
+
+- Option B harness (direct helper + mocked runtime + real gateway) is sufficient for most deferred verification. Helper layer holds the risky contracts (retry + nonce + typed-error), and mocked `CommuneRuntime` with custom `http.fetch` pointed at real gateway gives 100% coverage without full OpenClaw host overhead.
+- `validateUrl` SSRF guard blocks localhost + RFC-1918. Production plugin instances can't talk to local gateways. Verification harnesses must build custom `CommuneRuntime` with bypass. This is fine for tests — you can't reuse production singleton but the test isolation is clean.
+- Postgres `timestamptz` round-tripping: `docker exec ... psql -tAc` without formatting returns raw `2026-04-15 20:29:35.664` (no TZ), and `new Date()` treats it as LOCAL time, not UTC. Cast to ISO in SQL or don't round-trip through DB at all. The fix: skip psql re-sync and trust in-memory state from save responses.

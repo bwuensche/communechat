@@ -285,6 +285,7 @@ export function applyBlockUpdates(
     const idx = blocks.findIndex((b) => b.id === update.id);
     if (idx === -1) continue;
     const { id: _id, ...fields } = update;
+    // eslint-disable-next-line security/detect-object-injection -- idx from findIndex on own array, -1 guarded above
     blocks[idx] = { ...blocks[idx], ...fields } as ComponentBlock;
   }
   return { ...components, blocks };

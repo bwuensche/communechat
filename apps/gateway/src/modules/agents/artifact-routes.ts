@@ -1,6 +1,3 @@
-// F045d/F051: Artifact Routes
-// RESTful API endpoints for artifacts (user + agent)
-
 import { Hono } from "hono";
 import { z } from "zod";
 import { zValidator } from "@hono/zod-validator";
@@ -232,8 +229,23 @@ export const artifactRoutes = new Hono()
           );
         }
         if (result.error.code === "VERSION_CONFLICT") {
+          // F063: surface `currentUpdatedAt` when the service layer re-read the
+          // committed row after rollback, so callers can refresh baseVersion
+          // without a second GET.
+          const d = result.error.data;
+          const currentUpdatedAt =
+            d !== null &&
+            typeof d === "object" &&
+            "currentUpdatedAt" in d &&
+            typeof (d as Record<string, unknown>).currentUpdatedAt === "string"
+              ? (d as { currentUpdatedAt: string }).currentUpdatedAt
+              : undefined;
           return c.json(
-            { code: "VERSION_CONFLICT", message: result.error.message },
+            {
+              code: "VERSION_CONFLICT",
+              message: result.error.message,
+              ...(currentUpdatedAt ? { currentUpdatedAt } : {}),
+            },
             409,
           );
         }

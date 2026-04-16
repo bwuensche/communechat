@@ -48,6 +48,7 @@ vi.mock("@hono/zod-validator", () => ({
         const url = new URL(c.req.url);
         const params: Record<string, string> = {};
         url.searchParams.forEach((v, k) => {
+          // eslint-disable-next-line security/detect-object-injection -- fresh Record, k from URLSearchParams iterator
           params[k] = v;
         });
         const result = schema.safeParse(params);

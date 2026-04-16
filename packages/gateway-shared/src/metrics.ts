@@ -221,7 +221,7 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
   // F063: artifact editor — save-path and lock-event counters
   const artifactSaveTotal = new Counter({
     name: `${prefix}_artifact_save_total`,
-    help: "Total artifact save operations by type (content, metadata, noop, prune, restore)",
+    help: "Total artifact save operations by type (content, metadata, noop, prune, restore, version_conflict)",
     labelNames: ["type"],
     registers: [registry],
   });

@@ -42,6 +42,8 @@ interface SaveResponse {
   };
   code?: string;
   message?: string;
+  /** F063 hardening follow-up: 409 VERSION_CONFLICT body includes the row's current `updatedAt`. */
+  currentUpdatedAt?: string;
 }
 
 interface ArtifactResponse {
@@ -239,6 +241,14 @@ describe("F063 hardening: save-path transaction + optimistic concurrency", () =>
 
       expect(second.status).toBe(409);
       expect(second.body.code).toBe("VERSION_CONFLICT");
+
+      // F063 hardening follow-up: the 409 body must carry the row's actual
+      // current `updatedAt` so clients can refresh their cached baseVersion
+      // without a second GET.
+      expect(typeof second.body.currentUpdatedAt).toBe("string");
+      expect(second.body.currentUpdatedAt).not.toBe(artifact.updatedAt);
+      // And it must match the value the first save committed.
+      expect(second.body.currentUpdatedAt).toBe(first.body.value!.updatedAt);
 
       // Assert the stored content matches the first save, not the stale attempt.
       const row = await testDb.query.artifacts.findFirst({

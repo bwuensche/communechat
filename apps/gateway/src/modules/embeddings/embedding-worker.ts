@@ -110,10 +110,12 @@ async function processBatch(jobs: EmbeddingJob[]): Promise<void> {
   const chunkMap: Array<{ jobIdx: number; chunkIdx: number }> = [];
 
   for (let i = 0; i < jobsWithContent.length; i++) {
+    // eslint-disable-next-line security/detect-object-injection -- batch result array indexed by loop counter
     const { chunks } = jobsWithContent[i]!;
     const prefix = getEmbeddingPrefix("document");
 
     for (let c = 0; c < chunks.length; c++) {
+      // eslint-disable-next-line security/detect-object-injection -- batch result array indexed by loop counter
       allTexts.push(prefix + chunks[c]!);
       chunkMap.push({ jobIdx: i, chunkIdx: c });
     }
@@ -135,8 +137,10 @@ async function processBatch(jobs: EmbeddingJob[]): Promise<void> {
   // 4. Upsert embeddings into database
 
   for (let i = 0; i < chunkMap.length; i++) {
+    // eslint-disable-next-line security/detect-object-injection -- batch result array indexed by loop counter
     const entry = chunkMap[i]!;
     const { job, chunks } = jobsWithContent[entry.jobIdx]!;
+    // eslint-disable-next-line security/detect-object-injection -- batch result array indexed by loop counter
     const embeddingVector = allEmbeddings[i];
     const chunkContent = chunks[entry.chunkIdx]!;
 

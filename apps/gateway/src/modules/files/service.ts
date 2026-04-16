@@ -81,7 +81,9 @@ function getEffectiveMimeType(file: File): string {
   if (hasAllowedReportedType) return normalizedType;
 
   const ext = file.name.split(".").pop()?.toLowerCase();
+  // eslint-disable-next-line security/detect-object-injection -- const lookup table with string-literal keys; ext is lowercased file extension
   if (ext && EXTENSION_TO_MIME[ext]) {
+    // eslint-disable-next-line security/detect-object-injection -- same const lookup table read
     return EXTENSION_TO_MIME[ext];
   }
 
@@ -176,6 +178,7 @@ function getExtension(filename: string, contentType: string): string {
     "text/xml": "xml",
   };
 
+  // eslint-disable-next-line security/detect-object-injection -- fresh Record with string-literal keys; contentType is validated MIME string
   return typeMap[contentType] || "bin";
 }
 
@@ -552,9 +555,11 @@ export async function getAttachmentsForMessages(
 
     // Group by message ID
     for (let i = 0; i < messageFiles.length; i++) {
+      // eslint-disable-next-line security/detect-object-injection -- batch result array indexed by loop counter
       const file = messageFiles[i]!;
       if (!file.messageId) continue;
       const existing = result.get(file.messageId) || [];
+      // eslint-disable-next-line security/detect-object-injection -- parallel array indexed by same loop counter
       existing.push(attachments[i]!);
       result.set(file.messageId, existing);
     }

@@ -140,6 +140,7 @@ export function getAudioExtension(contentType: string): string {
     "audio/mp4": "m4a",
     "audio/x-m4a": "m4a",
   };
+  // eslint-disable-next-line security/detect-object-injection -- locally constructed const Record with audio MIME type string-literal keys; contentType is a validated header value
   return extensions[contentType] || "mp3";
 }
 

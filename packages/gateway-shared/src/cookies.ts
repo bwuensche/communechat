@@ -115,6 +115,7 @@ export function getCookie(c: Context, name: string): string | undefined {
   if (!cookieHeader) return undefined;
 
   const cookies = parseCookies(cookieHeader);
+  // eslint-disable-next-line security/detect-object-injection -- fresh Record returned by parseCookies; name is a caller-supplied cookie name string, no prototype pollution risk
   return cookies[name];
 }
 
@@ -129,6 +130,7 @@ function parseCookies(cookieHeader: string): Record<string, string> {
     const value = rest.join("=").trim();
 
     if (trimmedName && value) {
+      // eslint-disable-next-line security/detect-object-injection -- writing to a locally constructed fresh object; trimmedName is a parsed cookie key
       cookies[trimmedName] = decodeURIComponent(value);
     }
   }

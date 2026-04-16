@@ -54,6 +54,7 @@ async function sha256Base64(data: string): Promise<string> {
   // Convert to base64
   let binary = "";
   for (let i = 0; i < hashArray.length; i++) {
+    // eslint-disable-next-line security/detect-object-injection -- Uint8Array index access; i is a numeric loop counter bounded by hashArray.length
     binary += String.fromCharCode(hashArray[i]!);
   }
   return btoa(binary);

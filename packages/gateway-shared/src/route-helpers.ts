@@ -82,6 +82,7 @@ const ERROR_STATUS_MAP: Record<string, StatusCode> = {
  * Falls back to 400 (Bad Request) for unrecognized codes.
  */
 export function getErrorStatus(code: string): StatusCode | 400 {
+  // eslint-disable-next-line security/detect-object-injection -- const lookup table with string-literal keys; code is an internal error code string, not user input
   return ERROR_STATUS_MAP[code] ?? 400;
 }
 

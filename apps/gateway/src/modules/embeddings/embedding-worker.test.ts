@@ -24,6 +24,11 @@ const mockEmbedBatch = vi.hoisted(() => vi.fn());
 vi.mock("./embedding-client", () => ({
   embed: (...args: unknown[]) => mockEmbedBatch(...args),
   embedOne: vi.fn(),
+  // `getEmbeddingPrefix` is called by the worker before every embed; stub as
+  // a no-op so tests don't need to track the nomic-embed task prefix.
+  getEmbeddingPrefix: vi.fn(() => ""),
+  EMBEDDING_PROVIDER: "tei",
+  EMBEDDING_MODEL: "tei-model",
 }));
 
 // Mock embedding service helpers

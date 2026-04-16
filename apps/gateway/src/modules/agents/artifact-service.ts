@@ -1,6 +1,3 @@
-// F045d: Artifact Service
-// CRUD operations for agent-produced artifacts (HTML, markdown, JSON, image, text)
-
 import { logBackgroundError } from "../../platform/background-tasks";
 import {
   db,
@@ -809,9 +806,25 @@ export async function saveArtifactWithVersion(
       newVersionNumber = txResult.versionNumber;
     } catch (txError) {
       if (txError instanceof VersionConflictSignal) {
+        // F063 hardening follow-up: attach the row's actual current
+        // `updatedAt` so clients can refresh their cached `baseVersion`
+        // without a second GET. Read AFTER rollback so the snapshot reflects
+        // committed state. If the row was deleted mid-save, `currentUpdatedAt`
+        // is simply omitted and the client still needs to reload.
+        const currentRow = await db.query.artifacts.findFirst({
+          where: eq(artifacts.id, id),
+          columns: { updatedAt: true },
+        });
+        const currentUpdatedAt = currentRow?.updatedAt.toISOString();
+        // Error-rate SLI for the optimistic-concurrency path — none of the
+        // post-commit counters fire on rollback, so alerting on a save-failure
+        // spike needs its own bucket. Reuses the existing artifact-save
+        // counter with a new label value rather than adding a new series.
+        artifactSaveCounter?.inc({ type: "version_conflict" });
         return err(
           "VERSION_CONFLICT",
           "This artifact has been modified since you opened it. Reload to see the latest version.",
+          currentUpdatedAt ? { currentUpdatedAt } : undefined,
         );
       }
       if (txError instanceof NonceReplaySignal) {
