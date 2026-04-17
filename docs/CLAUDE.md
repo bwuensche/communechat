@@ -12,6 +12,7 @@ Rules for editing and creating documentation files.
 | `concepts/`     | Reusable patterns & abstractions   | `concept-name.md`                  | `TEMPLATE.md` |
 | `architecture/` | System design (split-file indexes) | See split structure below          | —             |
 | `guides/`       | How-to walkthroughs                | `topic-name.md`                    | —             |
+| `handoffs/`     | Downstream update contracts        | `FXXX-downstream.md` (uppercase)   | See below     |
 | `reviews/`      | Audits, architecture reviews       | `topic-date.md`                    | —             |
 | `designs/`      | UI/UX design specs                 | `FXXX/` subdirectory               | —             |
 | `research/`     | Investigation notes                | free-form                          | —             |
@@ -56,6 +57,59 @@ Header format (must be first line + metadata line):
 - Use `TEMPLATE.md` — always include Alternatives Considered
 - Status: Proposed → Accepted (or Rejected/Deprecated)
 - Create an ADR when: adding dependencies, changing module structure, choosing between valid approaches, deviating from patterns
+
+## Handoffs
+
+Downstream consumers of the gateway API (`openclaw-commune/` plugin, `tools/commune-cli/` CLI) live outside the feature implementation loop. When a feature changes the API surface, write a handoff so a follow-up session can update them without re-deriving the change.
+
+**Write a handoff when** any of the following change in the gateway:
+
+- REST routes (added / removed / path / method / request or response shape)
+- WebSocket events (new event types, payload changes)
+- Shared types in `packages/types/` consumed by either downstream
+- Authentication, CSRF, or rate-limit rules that affect callers
+
+**Skip** when changes are internal-only (DB schema not exposed, service-layer refactors, frontend-only, etc.).
+
+**File**: `docs/handoffs/FXXX-downstream.md` (uppercase `F`). One handoff per feature.
+
+**Required sections**:
+
+```
+# Downstream Handoff: FXXX — Feature Name
+
+**Status**: 📋 Pending | 🚧 In Progress | ✅ Done (per consumer — see checkboxes)
+**Gateway PR / Commit**: <link or SHA>
+**Written**: YYYY-MM-DD
+
+## API Surface Change Summary
+
+<Bullet list of every added/changed/removed endpoint, WS event, and type.>
+
+## openclaw-commune plugin (`openclaw-commune/`)
+
+**Update required**: yes | no (with reason)
+**Files likely affected**: <paths>
+**Action checklist**:
+
+- [ ] <specific thing the plugin session must do>
+- [ ] <tests to add/update>
+
+## commune-cli (`tools/commune-cli/`)
+
+**Update required**: yes | no (with reason)
+**Files likely affected**: <paths>
+**Action checklist**:
+
+- [ ] <specific commands/flags to add/update>
+- [ ] <schema.json regeneration if schema shape changed>
+
+## Verification
+
+How to confirm each downstream still works after its update (CLI smoke test, plugin integration test, etc.).
+```
+
+A follow-up session uses this doc as the single source of truth for what must change downstream. When each consumer is updated, tick its checkboxes and update the top-level status. The handoff may be closed (archived by status) once both consumers are `✅ Done`.
 
 ## Cross-Referencing
 

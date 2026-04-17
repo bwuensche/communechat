@@ -101,9 +101,13 @@ For bug fixes, doc-only changes, and single-file refactors:
    - Update `BACKLOG.md` status and check acceptance criteria
    - Add entry to [WHATS_NEW.md](WHATS_NEW.md) for significant changes
    - Create ADR if architectural decision made (see rules below)
-4. **Update plan** (if created): Mark as Completed, fill final Execution Log entry
-5. **Commit**: `git commit -m "feat: implement FXXX: Feature Name"`
-6. Add to [LEARNINGS.md](LEARNINGS.md) if you solved a non-obvious bug
+4. **Write a downstream handoff** if any REST route, WebSocket event, or shared type in `packages/types/` was added/changed/removed:
+   - Create `docs/handoffs/FXXX-downstream.md` (see [docs/CLAUDE.md](docs/CLAUDE.md) for structure)
+   - Cover both downstream consumers: **`openclaw-commune/`** (plugin) and **`tools/commune-cli/`** (CLI)
+   - A follow-up session (or the same one) picks this up to update the plugin and CLI
+5. **Update plan** (if created): Mark as Completed, fill final Execution Log entry
+6. **Commit**: `git commit -m "feat: implement FXXX: Feature Name"`
+7. Add to [LEARNINGS.md](LEARNINGS.md) if you solved a non-obvious bug
 
 ### When to Skip the Plan
 
@@ -145,6 +149,7 @@ Create `docs/concepts/concept-name.md` (use TEMPLATE.md) when you:
 | **Avoid past mistakes**   | [LEARNINGS.md](LEARNINGS.md)                                                                           |
 | **CI/CD handoff**         | [docs/guides/gitlab-cicd-infrastructure-handoff.md](docs/guides/gitlab-cicd-infrastructure-handoff.md) |
 | **OpenClaw plugin setup** | [docs/guides/openclaw-commune-plugin-setup.md](docs/guides/openclaw-commune-plugin-setup.md)           |
+| **Downstream handoffs**   | `docs/handoffs/FXXX-downstream.md` (plugin + CLI update contracts — write on API changes)              |
 | **System design**         | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md)                                         |
 | **Component APIs**        | [docs/architecture/COMPONENTS.md](docs/architecture/COMPONENTS.md)                                     |
 | **Data models**           | [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md)                                     |

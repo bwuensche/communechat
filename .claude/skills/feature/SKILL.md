@@ -77,9 +77,9 @@ Read `references/verification.md` for the check sequence, retry policy, and grad
 
 ## Phase 6: Documentation & Wrap-up
 
-Update all affected documentation, mark the feature as complete, and commit. If the feature added new Prometheus metrics or introduced important new log events, update the "important logs to monitor" / metrics reference section in [docs/concepts/observability.md](../../../docs/concepts/observability.md).
+Update all affected documentation, mark the feature as complete, and commit. If the feature added new Prometheus metrics or introduced important new log events, update the "important logs to monitor" / metrics reference section in [docs/concepts/observability.md](../../../docs/concepts/observability.md). If the feature touched the gateway API surface (REST routes, WebSocket events, or shared types in `packages/types/`), write a downstream handoff at `docs/handoffs/FXXX-downstream.md` so the `openclaw-commune` plugin and `commune-cli` can be updated in a follow-up session.
 
-Read `references/documentation.md` for the doc update checklist and commit format.
+Read `references/documentation.md` for the doc update checklist, downstream handoff rules, and commit format.
 
 ## Error Recovery
 
