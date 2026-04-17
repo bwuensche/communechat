@@ -17,6 +17,9 @@ import { setCommuneMeta, type CommuneCommandMeta } from "../lib/schema";
 
 type Handler<O> = (opts: O, ctx: CommandContext, cmd: Command) => Promise<void>;
 
+/** Commands that take no options (positional-only or option-less) pass this as the `O` type parameter. */
+export type NoOpts = Record<string, never>;
+
 /**
  * Bind a command handler to its parent's global options (--token, --url,
  * --profile, --json, --quiet, --dev-token). Catches every CliError and

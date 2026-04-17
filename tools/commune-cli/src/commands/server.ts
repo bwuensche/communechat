@@ -6,7 +6,7 @@
 // set the boundary automatically.
 
 import type { Command } from "commander";
-import { emitSuccess, runHandler, withMeta } from "./_helpers";
+import { emitSuccess, runHandler, withMeta, type NoOpts } from "./_helpers";
 import { writeStream } from "../lib/output";
 import { CliError } from "../lib/errors";
 import type { CliClient, WithRequestId } from "../lib/client";
@@ -15,10 +15,6 @@ import {
   parseResponseBody,
   requestIdFromResponse,
 } from "../lib/client";
-
-// `get` takes only a positional `<serverId>`; `list` takes nothing. Commander
-// still wants an options object so `runHandler<O>()` can narrow its argument.
-type NoOpts = Record<string, never>;
 
 interface ServerCreateOptions {
   name?: string;

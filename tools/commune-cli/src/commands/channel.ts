@@ -7,14 +7,11 @@ import {
   resolvedFromDefaults,
   runHandler,
   withMeta,
+  type NoOpts,
 } from "./_helpers";
 import { writeStream } from "../lib/output";
 import { CliError } from "../lib/errors";
 import type { CliClient, WithRequestId } from "../lib/client";
-
-// `get` takes only a positional `<channelId>`; `list` takes only --server-id.
-// Both still need an options object so `runHandler<O>()` can narrow.
-type NoOpts = Record<string, never>;
 
 interface ChannelCreateOptions {
   serverId?: string;

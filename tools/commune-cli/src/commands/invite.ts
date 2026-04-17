@@ -13,13 +13,10 @@ import {
   resolvedFromDefaults,
   runHandler,
   withMeta,
+  type NoOpts,
 } from "./_helpers";
 import { CliError } from "../lib/errors";
 import type { CliClient, WithRequestId } from "../lib/client";
-
-// `preview` and `join` take only a positional `<code>` — `runHandler<O>()`
-// still needs an object shape, so we reuse a single empty record type.
-type NoOpts = Record<string, never>;
 
 interface InviteCreateOptions {
   serverId?: string;
