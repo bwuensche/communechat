@@ -231,6 +231,13 @@ export interface ApiTokenCreateResponse {
 export type ArtifactType = "html" | "markdown" | "json" | "image" | "text";
 
 /**
+ * F064: upload size cap for artifact file uploads. Matches the inline
+ * `artifacts.content` 5 MB ceiling. Exported so the gateway route, the
+ * web drop-zone, and the CLI share a single source of truth.
+ */
+export const MAX_ARTIFACT_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+/**
  * F064: MIME types accepted by `POST /api/v1/artifacts/upload`. Shared
  * between the gateway route validator and the web client's drop-zone so
  * UI and server agree on what's uploadable.

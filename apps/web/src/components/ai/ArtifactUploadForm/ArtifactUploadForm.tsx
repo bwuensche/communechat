@@ -1,9 +1,7 @@
-// F051: Artifact Upload Form — modal for creating new artifacts
-// F064: Adds drop-zone file-upload mode alongside the existing paste flow.
-
 import { useState, useCallback, useEffect, useRef } from "react";
 import type { ArtifactType } from "@commune/types";
 import {
+  MAX_ARTIFACT_UPLOAD_BYTES,
   SUPPORTED_UPLOAD_MIME_TYPES,
   inferArtifactTypeFromMime,
 } from "@commune/types";
@@ -17,10 +15,8 @@ const USER_ARTIFACT_TYPES: { value: ArtifactType; label: string }[] = [
   { value: "text", label: "Text" },
 ];
 
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // mirrors gateway
-
-// Accept list for the <input type="file"> picker — mirrors the server-side
-// allowlist in `packages/types/src/agent.ts`.
+// Browsers report MIME type unreliably for some files; extensions are the
+// fallback matcher, matching the server-side inference rules.
 const ACCEPT_ATTR = [
   ...SUPPORTED_UPLOAD_MIME_TYPES,
   ".md",
@@ -48,6 +44,11 @@ function filenameWithoutExtension(filename: string): string {
   const lastDot = base.lastIndexOf(".");
   if (lastDot <= 0) return base;
   return base.slice(0, lastDot);
+}
+
+function suppressDragDefaults(e: React.DragEvent): void {
+  e.preventDefault();
+  e.stopPropagation();
 }
 
 interface ArtifactUploadFormProps {
@@ -87,9 +88,9 @@ export function ArtifactUploadForm({
       setFile(null);
       return;
     }
-    if (next.size > MAX_UPLOAD_BYTES) {
+    if (next.size > MAX_ARTIFACT_UPLOAD_BYTES) {
       setError(
-        `File is ${formatBytes(next.size)} — the limit is ${formatBytes(MAX_UPLOAD_BYTES)}.`,
+        `File is ${formatBytes(next.size)} — the limit is ${formatBytes(MAX_ARTIFACT_UPLOAD_BYTES)}.`,
       );
       return;
     }
@@ -123,19 +124,16 @@ export function ArtifactUploadForm({
   }, []);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+    suppressDragDefaults(e);
     setDragActive(true);
   }, []);
   const handleDragLeave = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+    suppressDragDefaults(e);
     setDragActive(false);
   }, []);
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
+      suppressDragDefaults(e);
       setDragActive(false);
       const dropped = e.dataTransfer.files?.[0] ?? null;
       acceptFile(dropped);

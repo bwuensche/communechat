@@ -1,48 +1,28 @@
-// F064: helpers for POST /api/v1/artifacts/upload
-//
-// Keep pure — no DB, no network. `artifact-upload.test.ts` exercises the
-// full route end-to-end; these helpers are unit-testable via import.
+// F064: pure helpers for POST /api/v1/artifacts/upload. Keep free of
+// DB/network so `artifact-upload.test.ts` can exercise them in isolation.
 
 import type { ArtifactType } from "@commune/types";
 import {
+  MAX_ARTIFACT_UPLOAD_BYTES,
   SUPPORTED_UPLOAD_MIME_TYPES,
   inferArtifactTypeFromMime,
 } from "@commune/types";
 
-/**
- * F064: upload size cap. Matches the 5 MB ceiling enforced on inline
- * `artifacts.content`. Images expand ~33% under base64 — an image larger
- * than ~3.75 MB will pass this check but fail the post-encoding check.
- */
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+// Images expand ~33% under base64, so an input that passes this raw-bytes
+// check can still produce encoded content that exceeds the inline cap —
+// callers must re-verify post-encoding.
+export const MAX_UPLOAD_BYTES = MAX_ARTIFACT_UPLOAD_BYTES;
 
-export { SUPPORTED_UPLOAD_MIME_TYPES };
-
-/**
- * Route-layer type inference wrapper. Kept as a thin re-export so
- * service/route code can import one module, while `@commune/types`
- * remains the canonical source for both server and client.
- */
-export function inferArtifactType(
-  mime: string | null | undefined,
-  filename: string,
-): ArtifactType | null {
-  return inferArtifactTypeFromMime(mime, filename);
-}
+export {
+  SUPPORTED_UPLOAD_MIME_TYPES,
+  inferArtifactTypeFromMime as inferArtifactType,
+};
 
 /**
- * Encode a File's bytes into the string that gets stored in
- * `artifacts.content`.
- *
- *   - Text-like types (markdown / html / json / text) → raw UTF-8 string.
- *   - `image` → `data:<mime>;base64,<payload>` so the existing
- *     `ArtifactViewer` renders it unchanged via `<img src={content}>`.
- *
- * The returned string's `length` is the UTF-8-code-unit count JS exposes;
- * callers must re-verify against `MAX_UPLOAD_BYTES` using
- * `Buffer.byteLength(content, "utf8")` before persisting, since images
- * expand under base64 and an input that passed the raw-bytes check may
- * produce content that exceeds the DB cap.
+ * Encode a File's bytes into the string stored in `artifacts.content`.
+ * Images become `data:<mime>;base64,...` so the existing `ArtifactViewer`
+ * can render them unchanged via `<img src={content}>`; text-like types
+ * are stored as raw UTF-8.
  */
 export async function encodeFileToContent(
   file: File,
@@ -57,11 +37,6 @@ export async function encodeFileToContent(
   return bytes.toString("utf8");
 }
 
-/**
- * Strip a filename's extension for use as a default artifact title.
- * `"notes.md"` → `"notes"`, `"archive.tar.gz"` → `"archive.tar"`,
- * `"README"` → `"README"`.
- */
 export function filenameToTitle(filename: string): string {
   const base = filename.split("/").pop() ?? filename;
   const lastDot = base.lastIndexOf(".");
