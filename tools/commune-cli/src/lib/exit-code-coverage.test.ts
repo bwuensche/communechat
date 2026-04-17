@@ -54,6 +54,11 @@ const COVERED: Record<string, number[]> = {
   // message.test.ts
   "message send": [0, 3, 4, 5, 7, 8, 9], // 2 via (I)
   "message list": [0, 4, 5, 8, 9], // 2 via (I)
+  "message edit": [0, 3, 4, 5, 8, 9], // 2 via (I) + handler messageId/content guards
+  "message delete": [0, 3, 4, 5, 8, 9], // 2 via (I) + --yes handler guard
+  "message react": [0, 3, 4, 5, 8, 9], // 2 via (I) + handler arg guards
+  "message unreact": [0, 4, 5, 8, 9], // 2 via (I) + --yes handler guard
+  "message reactions": [0, 4, 5, 8, 9], // 2 via (I) + handler messageId guard
 
   // invite.test.ts
   "invite preview": [0, 3, 5, 7, 8, 9], // 2 via (I)
@@ -162,8 +167,8 @@ describe("exit code coverage meta-test", () => {
   const program = buildFullProgram();
   const commands = walkProgram(program);
 
-  it("schema walker still reports 79 leaf commands", () => {
-    expect(commands.length).toBe(79);
+  it("schema walker still reports 84 leaf commands", () => {
+    expect(commands.length).toBe(84);
   });
 
   it("coverage registry has an entry for every leaf command", () => {

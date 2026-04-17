@@ -44,6 +44,9 @@ const PER_SITE_COMMANDS: string[] = [
   "commune-cli artifact delete",
   // commands/thread.ts — delete-reply without --yes
   "commune-cli thread delete-reply",
+  // commands/message.ts — message delete / unreact without --yes
+  "commune-cli message delete",
+  "commune-cli message unreact",
   // commands/token.ts — token revoke without --yes
   "commune-cli token revoke",
   // commands/webhook.ts — webhook rotate without --yes
