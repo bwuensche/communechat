@@ -1,0 +1,28 @@
+{
+  "eval_id": 1,
+  "run": "with_skill",
+  "expectations": [
+    {
+      "text": "Lists all 5 service images from docker-compose.yml",
+      "passed": true,
+      "evidence": "Lists pgvector/pgvector, redis, livekit/livekit-server, chrislusf/seaweedfs, ollama/ollama — all 5 present"
+    },
+    {
+      "text": "Shows the current version tag for each image",
+      "passed": true,
+      "evidence": "Shows 0.8.2-pg18, 8-alpine, v1.10.1, 4.19, 0.20.5 — all correct current tags"
+    },
+    {
+      "text": "Attempts to check if updates are available",
+      "passed": true,
+      "evidence": "Queried Docker Hub API for each image and reports latest available version"
+    },
+    {
+      "text": "Provides a clear status (current/outdated/unknown) for each image",
+      "passed": true,
+      "evidence": "Each row has UP TO DATE or OUTDATED status. seaweedfs 4.20 and ollama 0.20.7 flagged as outdated"
+    }
+  ],
+  "pass_rate": 1.0,
+  "notes": "Clean structured table with actionable diff block for the 2 outdated images"
+}

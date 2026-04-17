@@ -1,0 +1,20 @@
+{
+  "skill_name": "deps-update",
+  "evals": [
+    {
+      "id": 0,
+      "prompt": "Can you check if our dependencies are up to date? I want to know about npm packages AND the Docker images we use in docker-compose and Dockerfiles.",
+      "expected_output": "A structured report covering npm packages (via pnpm outdated --recursive), Dockerfile base image versions, and docker-compose service image versions. Should show what's outdated and what's current."
+    },
+    {
+      "id": 1,
+      "prompt": "What docker images are we using in docker-compose.yml and are any of them outdated?",
+      "expected_output": "Lists all service images from docker-compose.yml with current tags, checks Docker Hub for newer versions, and reports which have updates available."
+    },
+    {
+      "id": 2,
+      "prompt": "Run pnpm outdated and tell me what needs updating. Also check the Dockerfile base images.",
+      "expected_output": "Runs pnpm outdated --recursive, reports outdated npm packages, then extracts FROM lines from all Dockerfiles and checks if newer versions exist. Provides a consolidated report."
+    }
+  ]
+}

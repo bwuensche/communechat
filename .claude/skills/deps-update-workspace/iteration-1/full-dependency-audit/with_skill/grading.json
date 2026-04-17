@@ -1,0 +1,38 @@
+{
+  "eval_id": 0,
+  "run": "with_skill",
+  "expectations": [
+    {
+      "text": "Report has a section for npm/pnpm packages",
+      "passed": true,
+      "evidence": "Has clear '1. npm Packages' section with Patch/Minor/Major sub-tables covering 16 patch/minor and 11 major packages"
+    },
+    {
+      "text": "Report has a section for Dockerfile base images",
+      "passed": true,
+      "evidence": "Has '2. Dockerfile Base Images' section covering both apps/* (node, bun, nginx) and openclaw/* (debian, node:24, ubuntu) with digest status"
+    },
+    {
+      "text": "Report has a section for docker-compose service images",
+      "passed": true,
+      "evidence": "Has '3. docker-compose Service Images' covering dev + prod compose files with 8 services including seaweedfs/ollama/traefik from prod"
+    },
+    {
+      "text": "Report includes a summary",
+      "passed": true,
+      "evidence": "Has '4. Summary' with priority action table (High/Medium/Low) and separate batch-safe npm list"
+    },
+    {
+      "text": "Report shows actual version numbers",
+      "passed": true,
+      "evidence": "Shows node:22.22.0-slim, oven/bun:1.3.11, 0.8.2-pg18, v1.10.1, 0.20.5, 4.19 — all matching repo values"
+    },
+    {
+      "text": "Report does NOT apply any changes without being asked",
+      "passed": true,
+      "evidence": "Pure report only — no files modified, no update commands run"
+    }
+  ],
+  "pass_rate": 1.0,
+  "notes": "Comprehensive: caught openclaw digest staleness, prod compose (traefik), and categorized npm majors with detailed migration notes"
+}

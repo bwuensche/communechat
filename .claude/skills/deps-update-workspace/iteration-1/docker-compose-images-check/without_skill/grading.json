@@ -1,0 +1,28 @@
+{
+  "eval_id": 1,
+  "run": "without_skill",
+  "expectations": [
+    {
+      "text": "Lists all 5 service images from docker-compose.yml",
+      "passed": true,
+      "evidence": "Lists all 5 services: pgvector, redis, livekit, seaweedfs, ollama"
+    },
+    {
+      "text": "Shows the current version tag for each image",
+      "passed": true,
+      "evidence": "Shows 0.8.2-pg18, 8-alpine, v1.10.1, 4.19, 0.20.5 — all correct"
+    },
+    {
+      "text": "Attempts to check if updates are available",
+      "passed": true,
+      "evidence": "Queried Docker Hub and found seaweedfs 4.20, ollama 0.20.7, noted redis as floating tag"
+    },
+    {
+      "text": "Provides a clear status (current/outdated/unknown) for each image",
+      "passed": true,
+      "evidence": "Each service has clear status. Flags seaweedfs and ollama as outdated."
+    }
+  ],
+  "pass_rate": 1.0,
+  "notes": "Also well-executed. The main difference vs with_skill: without_skill did NOT check prod docker-compose — only dev. With_skill covered both."
+}

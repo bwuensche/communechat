@@ -1,0 +1,23 @@
+{
+  "eval_id": 1,
+  "eval_name": "docker-compose-images-check",
+  "prompt": "What docker images are we using in docker-compose.yml and are any of them outdated?",
+  "assertions": [
+    {
+      "text": "Lists all 5 service images from docker-compose.yml",
+      "check": "Output mentions all five services: pgvector/pgvector (or postgres), redis, livekit/livekit-server, seaweedfs (or chrislusf/seaweedfs), ollama"
+    },
+    {
+      "text": "Shows the current version tag for each image",
+      "check": "Output contains current version tags: 0.8.2-pg18, 8-alpine (or redis:8), v1.10.1, 4.19, 0.20.5"
+    },
+    {
+      "text": "Attempts to check if updates are available",
+      "check": "Output either queries Docker Hub, uses docker manifest inspect, or explicitly states how to check for updates for each image"
+    },
+    {
+      "text": "Provides a clear status (current/outdated/unknown) for each image",
+      "check": "Output has a clear status indication for each image whether it is up to date, outdated, or unable to determine"
+    }
+  ]
+}

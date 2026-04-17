@@ -1,0 +1,31 @@
+{
+  "eval_id": 0,
+  "eval_name": "full-dependency-audit",
+  "prompt": "Can you check if our dependencies are up to date? I want to know about npm packages AND the Docker images we use in docker-compose and Dockerfiles.",
+  "assertions": [
+    {
+      "text": "Report has a section for npm/pnpm packages",
+      "check": "Output contains a section about npm or pnpm packages (e.g., 'npm Packages', 'pnpm outdated', 'Package')"
+    },
+    {
+      "text": "Report has a section for Dockerfile base images",
+      "check": "Output mentions Dockerfile(s) and at least one FROM image (e.g., node, oven/bun, nginxinc/nginx-unprivileged)"
+    },
+    {
+      "text": "Report has a section for docker-compose service images",
+      "check": "Output references docker-compose and at least one service image (redis, pgvector, livekit, seaweedfs, ollama)"
+    },
+    {
+      "text": "Report includes a summary",
+      "check": "Output contains a summary section or summary statements about how many packages/images are outdated"
+    },
+    {
+      "text": "Report shows actual version numbers",
+      "check": "Output contains specific version numbers from the repo (e.g., 1.3.11, 22.22.0, 0.8.2-pg18, v1.10.1, 0.20.5)"
+    },
+    {
+      "text": "Report does NOT apply any changes without being asked",
+      "check": "Output does not modify any files or apply updates — only reports findings"
+    }
+  ]
+}

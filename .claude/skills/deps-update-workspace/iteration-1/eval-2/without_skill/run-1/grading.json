@@ -1,0 +1,26 @@
+{
+  "expectations": [
+    {
+      "text": "Actually ran pnpm outdated --recursive across all workspaces",
+      "passed": false,
+      "evidence": "Ran pnpm outdated WITHOUT --recursive. Found only ~12 root packages. Missed hono (6 workspaces), ioredis, livekit-server-sdk, markdown-to-jsx, nanoid, postgres, react-router-dom, sanitize-html"
+    },
+    {
+      "text": "Identifies Dockerfile base images with version numbers",
+      "passed": true,
+      "evidence": "Correctly identified node:22.22.0-slim, oven/bun:1.3.11, oven/bun:1.3.11-slim, nginx:1.28-alpine with current digests"
+    },
+    {
+      "text": "Attempts to check if Dockerfile images have newer versions",
+      "passed": true,
+      "evidence": "Checked Docker Hub and found node 22.22.2, bun 1.3.12, and stale openclaw digests"
+    },
+    {
+      "text": "Organized and scannable output",
+      "passed": true,
+      "evidence": "Has clear sections for npm and Dockerfiles, action items table at end"
+    }
+  ],
+  "summary": { "passed": 3, "failed": 1, "total": 4, "pass_rate": 0.75 },
+  "timing": { "total_duration_seconds": 240.3 }
+}

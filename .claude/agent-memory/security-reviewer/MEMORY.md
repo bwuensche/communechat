@@ -188,6 +188,10 @@ Reviewed all F053 implementation files fully. Key findings:
   `search: z.string().max(200).optional()` and `serverListSchema` has `search: z.string().max(200).optional()`.
   FIXED (verified Apr 2026) — max-length caps are in place. Prior memory entries were stale.
 
+### commune-cli Security Patterns (Apr 2026)
+
+- [commune-cli security review](project_commune_cli_security_apr2026.md) — Phase 2 findings all closed; new: --trace body redaction gap (M), dev-secret chmod gap (L), --password ps-aux warning missing (L). Core architecture (profile perms, CSRF, route-hash handshake, bootstrap privilege, install.sh SHA-256) all confirmed clean.
+
 ### Gateway API Security Audit (Apr 2026)
 
 - [Gateway API audit](project_gateway_api_audit_apr2026.md) — CORS/CSRF/rate-limit/permission scan of both gateways; key finding: file upload rate limit defined but not called; PATCH agent settings missing requireScope; tokens leaked in login response bodies (TODO migration).
@@ -413,6 +417,54 @@ Comprehensive scan of apps/ and packages/ for code injection, XSS, SQLi, ReDoS, 
 - Auth gate: `AUTH_GATE_MODE` defaults to "enforce" (not "warn") — routes without explicit auth resolution return 403.
 - No tokens in response bodies from public gateway login/refresh (verified: routes.ts returns only `{ user, expiresIn }` and `{ expiresIn }`).
 - WebSocket: 256KB message size limit, Zod validation on all message types, origin check at upgrade, API token `ws:connect` scope enforced.
+
+### Crypto, Privacy & Supply Chain Audit (Apr 2026)
+
+- [Full audit](project_crypto_privacy_supply_chain_apr2026.md) — jose override confirmed effective (6.2.2 only), pnpm audit 0 vulns, Argon2id correct, CSPRNG throughout. Key NEW findings: LiveKit webhook JWT no algorithm restriction (HIGH); verification token stored plaintext (MEDIUM); create-admin.ts broken import (LOW); 8 prod Docker images lack digest pins (MEDIUM); login_history/global_activity_logs unbounded (LOW); no user self-delete/data-export endpoint.
+
+### WebSocket & Real-Time Security Audit (Apr 2026)
+
+Reviewed `ws/websocket-handler.ts`, `ws/connection-manager.ts`, `ws/rate-limiter.ts`, `ws/ws-validation.ts`,
+all `ws/*-handlers.ts`, `platform/pubsub.ts`, `platform/nonceDedup.ts`, `platform/livekit.ts`,
+`platform/livekit-webhook.ts`, `modules/voice/service.ts`, `modules/presence/service.ts`,
+`modules/dms/service.ts`, `platform/redis.ts`, `modules/auth/routes.ts`.
+
+#### High findings (NOT FIXED)
+
+- **WS-001 Per-user eviction DoS**: `connection-manager.ts:210-222` — `addConnection()` unconditionally evicts any existing connection for a `userId`. An authenticated attacker who knows a target `userId` (public from message authors) can repeatedly open connections to keep the victim disconnected. Add a 5s reconnect throttle per `userId` before allowing eviction.
+- **WS-002 Rate limiter is per-connection, not per-user**: `rate-limiter.ts:59` — `WeakMap<ServerWebSocket, RateLimiterState>` is bypassed by multi-connection clients. The single-connection constraint (WS-001) is the current guard. Add a Redis-backed per-`userId` aggregate bucket as a second layer.
+- **RL-001 No rate limit on REST DM send/edit/delete**: `modules/dms/routes.ts` — zero rate limiting on any DM mutation route. WS path has 10/s hard bucket but REST path is unthrottled.
+- **RL-003 No rate limit on public invite lookup**: `modules/invites/routes.ts:26-33` — `GET /api/v1/invites/:code` is fully public and unthrottled; invite codes are enumerable.
+
+#### Medium findings (NOT FIXED)
+
+- **WS-003 typing:start/stop checks server membership only**: `message-handlers.ts:257-259` — no channel-level VIEW_CHANNELS check; a denied user's typing indicator leaks to channel members.
+- **WS-004 DM reaction add/remove skips participant check at handler level**: `dm-handlers.ts:284-290, 326-333` — unlike `handleDMTyping`, reactions call the service directly without explicit participant gate.
+- **WS-005 effect/soundboard rate limit is non-atomic**: `effect-handlers.ts:55-67`, `soundboard-handlers.ts:33-44` — Redis EXISTS+SET is not atomic; use `checkRateLimitGeneric` Lua bucket instead.
+- **WS-007 LiveKit token TTL is 1 hour**: `platform/livekit.ts:19` — banned/kicked users can reconnect to LiveKit directly for up to 1 hour. Reduce to 300s (5 min).
+- **WS-008 componentInteraction fields record unbounded**: `ws-validation.ts:211-213` — no max key count on `fields` record. Add `.max(25)` key cap.
+- **RL-002 No rate limit on message history GET**: `modules/messages/routes.ts` — `GET /channels/:channelId/messages` allows unlimited Postgres pagination.
+- **OBS-003 No server-side logging of WS permission denials**: WS handlers return errors to clients but log nothing server-side; attack probing is invisible.
+- **OBS-005 WS rate-limit violations not tracked in Prometheus**: `ws/rate-limiter.ts:211-215` — `rateLimitHitsTotal` counter not incremented on WS violations.
+- **OBS-006 Server-scope audit logs omit IP address**: Most `createAuditLog` callers don't pass `metadata.ip`; moderation actions (kick, ban) lack IP forensics.
+
+#### Confirmed Safe
+
+- Origin check at WS upgrade; Bearer auth clients exempt (not ambient credential).
+- `ws:connect` scope enforced for API tokens on WS upgrade.
+- 256 KB message size limit before deserialization.
+- Zod discriminated union on all WS message types.
+- Per-connection soft/hard buckets with 5-violation close threshold.
+- `ping` exempt from rate limiting.
+- DM typing checks participant membership (`getConversation` at line 245).
+- LiveKit webhook: JWT+SHA-256 body hash with `timingSafeEqual`.
+- `broadcastToChannel` applies VIEW_CHANNELS and channel-override slow path.
+- PERMISSION_CHANGE_TYPES correctly invalidates both perm and override caches.
+- Presence `allowedUserIds` stripped before forwarding to clients.
+- Audit log WS broadcast checks VIEW_AUDIT_LOG per-recipient.
+- One Redis subscription per server (not per user).
+- Nonce dedup uses unique-constraint DB table with race detection.
+- `getClientIp()` in production returns null (not "unknown") when no valid IP header — callers fail-closed (confirmed fixed from prior audit note).
 
 ## Architecture Notes Relevant to Security Reviews
 

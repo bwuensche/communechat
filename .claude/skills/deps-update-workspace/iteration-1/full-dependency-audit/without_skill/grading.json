@@ -1,0 +1,38 @@
+{
+  "eval_id": 0,
+  "run": "without_skill",
+  "expectations": [
+    {
+      "text": "Report has a section for npm/pnpm packages",
+      "passed": true,
+      "evidence": "Has npm Packages section with Patch/Minor/Major sub-tables — also ran --recursive and found 29 packages, same as with-skill"
+    },
+    {
+      "text": "Report has a section for Dockerfile base images",
+      "passed": true,
+      "evidence": "Has Dockerfile Base Images section covering core apps/* and lists 4 images needing updates"
+    },
+    {
+      "text": "Report has a section for docker-compose service images",
+      "passed": true,
+      "evidence": "Has docker-compose section covering dev + prod compose files with 8 services"
+    },
+    {
+      "text": "Report includes a summary",
+      "passed": true,
+      "evidence": "Has 'Overall Summary' table plus 'Recommended Actions' with Do now / Plan carefully groupings"
+    },
+    {
+      "text": "Report shows actual version numbers",
+      "passed": true,
+      "evidence": "Shows 22.22.0-slim, 1.3.11, 0.8.2-pg18, v1.10.1, 0.20.5, 4.19 — all correct"
+    },
+    {
+      "text": "Report does NOT apply any changes without being asked",
+      "passed": true,
+      "evidence": "Pure report only"
+    }
+  ],
+  "pass_rate": 1.0,
+  "notes": "Also comprehensive for this eval — baseline ran --recursive and caught openclaw digests, prod compose. Both scored identically on these assertions."
+}

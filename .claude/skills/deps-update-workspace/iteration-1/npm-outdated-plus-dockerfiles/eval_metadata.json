@@ -1,0 +1,23 @@
+{
+  "eval_id": 2,
+  "eval_name": "npm-outdated-plus-dockerfiles",
+  "prompt": "Run pnpm outdated and tell me what needs updating. Also check the Dockerfile base images.",
+  "assertions": [
+    {
+      "text": "Actually ran pnpm outdated (or equivalent)",
+      "check": "Output shows results from running pnpm outdated or explains that nothing is outdated with clear reasoning"
+    },
+    {
+      "text": "Identifies Dockerfile base images with version numbers",
+      "check": "Output lists Dockerfile base images with their current pinned versions (e.g., node:22.22.0-slim, oven/bun:1.3.11, nginxinc/nginx-unprivileged:1.28-alpine)"
+    },
+    {
+      "text": "Attempts to check if Dockerfile images have newer versions",
+      "check": "Output either checks Docker Hub for newer Dockerfile base image versions or explains the versions used"
+    },
+    {
+      "text": "Organized and scannable output",
+      "check": "Output uses headers, tables, or clear sections to organize npm and Docker findings separately"
+    }
+  ]
+}

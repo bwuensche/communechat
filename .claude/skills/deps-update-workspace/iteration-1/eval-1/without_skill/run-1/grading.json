@@ -1,0 +1,26 @@
+{
+  "expectations": [
+    {
+      "text": "Lists all 5 service images from docker-compose.yml",
+      "passed": true,
+      "evidence": "Lists all 5 services: pgvector, redis, livekit, seaweedfs, ollama"
+    },
+    {
+      "text": "Shows the current version tag for each image",
+      "passed": true,
+      "evidence": "Shows 0.8.2-pg18, 8-alpine, v1.10.1, 4.19, 0.20.5 — all correct"
+    },
+    {
+      "text": "Attempts to check if updates are available",
+      "passed": true,
+      "evidence": "Queried Docker Hub and found seaweedfs 4.20, ollama 0.20.7"
+    },
+    {
+      "text": "Provides a clear status (current/outdated/unknown) for each image",
+      "passed": true,
+      "evidence": "Each service has clear status; flags seaweedfs and ollama as outdated"
+    }
+  ],
+  "summary": { "passed": 4, "failed": 0, "total": 4, "pass_rate": 1.0 },
+  "timing": { "total_duration_seconds": 52.9 }
+}
