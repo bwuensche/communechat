@@ -7,7 +7,8 @@
 // producing a standalone binary (see .github/workflows/commune-cli-release.yml
 // and tools/commune-cli/install.sh). In dev (`tsx` / `pnpm commune-cli`)
 // they stay "dev", which the runtime drift check treats as an opt-out —
-// dev already gets compile-time P7 via the AppType type-only import.
+// dev drift is covered by the live-gateway integration tests instead (see
+// DESIGN §P7).
 //
 // We expose the values as functions rather than constants so tests can
 // `vi.spyOn(module, "getBuildRouteHash")` without fighting ES module live-

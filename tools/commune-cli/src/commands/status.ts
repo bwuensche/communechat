@@ -29,7 +29,7 @@ export async function getStatus(
   client: CliClient,
   profile: { apiUrl: string; name: string; token?: string },
 ): Promise<StatusResult> {
-  // 1. Gateway health — not in AppType, use raw().
+  // 1. Gateway health — unauthenticated, tolerate network failure.
   let gateway: { reachable: boolean; body?: unknown };
   try {
     const res = await client.raw<unknown>("/health");

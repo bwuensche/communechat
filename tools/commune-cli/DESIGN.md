@@ -144,23 +144,36 @@ different meaning.
   that supersedes an existing one, the old one is revoked in the same operation.
   Idempotent ≠ accumulating cruft.
 
-### P7 — One typed API client
+### P7 — One HTTP surface, drift enforced at the network boundary
 
-- **`hc<AppType>()` from `@hono/client`** against the gateway's exported `AppType`.
-  Type-only import so no runtime code crosses the package boundary.
-- **The CLI build breaks the second a gateway route changes signature.** That is
-  a _feature_. The whole point of putting a CLI inside the monorepo is getting
-  compile-time safety against drift — if you give that up to decouple, you've
-  rebuilt the 17-curl failure mode with extra steps.
-- A raw escape hatch (`client.raw()`, `client.rawResponse()`) exists for the few
-  endpoints not in `AppType` (today: the env-gated `/api/v1/dev/users`). Every
-  raw call is a papercut; minimize them.
-- **Standalone binaries preserve P7 at the network boundary, not at build
-  time.** A compiled `commune-cli` (Phase 4.1) embeds a build-time
-  `BUILD_ROUTE_HASH` that is compared to `GET /api/v1/meta/version` on first
-  use per process. Mismatch ⇒ exit 10 (`E_GATEWAY_VERSION_MISMATCH`). The
-  type-only `AppType` import still protects the in-monorepo dev path; the
-  runtime hash is the out-of-tree substitute.
+- **`CliClient.raw<T>(path, init)` is the default HTTP surface.** Path is a
+  plain string; the response type `<T>` is declared at the call site from
+  the route's expected body. `rawResponse(path, init)` is the sibling for
+  callers that need the raw `Response` (cookie/header extraction, binary
+  streams, multipart uploads).
+- **Route-signature drift is caught at runtime, not at compile time.** Every
+  standalone binary embeds `BUILD_ROUTE_HASH` at bun `--define` time and
+  calls `GET /api/v1/meta/version` on first use per process. Mismatch ⇒
+  exit 10 (`E_GATEWAY_VERSION_MISMATCH`) with a hint pointing at
+  `--allow-version-drift`. See §8 and Phase 4.1.
+- **Why runtime, not compile-time?** An earlier iteration tried `hc<AppType>()`
+  from `hono/client` as the typed surface. Every new command settled on the
+  string-path `raw<T>(path)` for ergonomic reasons (multipart bodies,
+  dynamic path segments, mixed query/body shapes), and after ~100 call
+  sites the typed proxy had zero use. Rather than fight the observed
+  preference, the doctrine follows the code: `raw<T>(path)` is primary and
+  the type-only `AppType` import has been removed. The `hono` runtime dep
+  has been dropped from `package.json` as a consequence.
+- **Dev (`tsx` / in-monorepo) drift protection is integration-test-shaped,
+  not compile-time-shaped.** `__integration__/bootstrap.test.ts` exercises
+  the full noun-graph against a live gateway (`COMMUNE_INTEGRATION=1`)
+  and will fail loudly on a route rename. CI runs both the gateway and
+  CLI off the same commit, so drift is a cross-PR regression detector,
+  not an intra-PR one.
+- **Gate against regression.** Deleting `client.rpc` + `hc` + the
+  `AppType` import makes any reintroduction a typecheck / dep-install
+  failure — that's the lint gate. If a future PR wants a typed client
+  back, it has to rewrite this section first (see §11).
 
 ### P8 — Separation of concerns: "use" vs "maintain"
 
@@ -257,10 +270,11 @@ user invocation
 ┌────────────────────────┐      ┌────────────────────────┐
 │ src/lib/client.ts      │◀─────│ src/lib/profile.ts     │
 │                        │      │                        │
-│ hc<AppType>() proxy +  │      │ .commune-cli/*,        │
-│ customFetch (bearer,   │      │ atomic writes, locks,  │
+│ raw<T>() / rawResponse │      │ .commune-cli/*,        │
+│ + customFetch (bearer, │      │ atomic writes, locks,  │
 │ request id, timeout,   │      │ Zod validation, perms. │
-│ HTTP→exit-code map)    │      │ THE sole state store.  │
+│ HTTP→exit-code map,    │      │ THE sole state store.  │
+│ route-hash handshake)  │      │                        │
 └────────┬───────────────┘      └────────────────────────┘
          │
          ▼
@@ -291,7 +305,7 @@ invariant.
 | **I1**  | No `console.*` or `process.stdout.write` outside `lib/output.ts`.                        | Structured output contract (P2, P3)       |
 | **I2**  | No raw `fetch` outside `lib/client.ts`.                                                  | Typed client + uniform error mapping      |
 | **I3**  | No `@commune/db` import anywhere in the CLI.                                             | CLI is a pure HTTP client                 |
-| **I4**  | `import type { AppType }` only. Never a value import of `@commune/gateway`.              | No gateway runtime in the CLI bundle      |
+| **I4**  | No `@commune/gateway` import (type or value). Route drift caught at runtime (P7).        | No gateway runtime in the CLI bundle      |
 | **I5**  | Every leaf command has `withMeta({summary, examples, exitCodes})`.                       | Schema walker as forcing function (P1)    |
 | **I6**  | Every exit code in a command's `exitCodes` meta must actually be reachable.              | No lying about behavior                   |
 | **I7**  | Profile writes go through `writeProfileFile()` (atomic tmp+rename+lock).                 | No corrupted profile on crash / race      |
@@ -310,9 +324,10 @@ The 5-step playbook is in [CLAUDE.md](./CLAUDE.md). Before following it, ask:
 
 1. **Is this command actually needed?** Or would an existing one plus a `jq`
    pipeline suffice? Every command is a forever-maintained surface.
-2. **Does the route already exist in `AppType`?** If yes, use `client.rpc.*`. If
-   no, ask whether the gateway _should_ expose it — a raw escape hatch is a
-   last resort.
+2. **Does the route already exist on the gateway?** If yes, wire it with
+   `client.raw<T>(path)`; declare `<T>` from the route's expected response
+   shape. If no, the right answer is usually to add the gateway route
+   first, not to invent a CLI-only workaround.
 3. **Is the output a single value, a list, or a stream?** Single ⇒ `emitSuccess`.
    List/stream ⇒ `writeStream`. Don't invent a fourth shape.
 4. **What are the legitimate exit codes?** Write them down first and pick
@@ -393,9 +408,10 @@ Documented so future agents don't rediscover them from scratch.
   `CliClient.customFetch` injects both `Cookie: csrf_token=<value>` and
   `X-CSRF-Token: <value>` on POST/PUT/PATCH/DELETE when using JWT auth.
   `cmc_*` tokens remain CSRF-exempt and skip injection. See ROADMAP Phase 3.1.
-- **FormData routes.** `hc<AppType>()` does not type multipart bodies well.
-  `server create` currently uses `rawResponse()` with a `FormData` body,
-  bypassing typed validation. Not great but not blocking.
+- **FormData routes.** `server create`, `server patch`, and `file upload`
+  use `rawResponse()` with a `FormData` body so fetch auto-sets the
+  multipart boundary. Post-P7-doctrine this is no longer a "bypass" — the
+  CLI has a single HTTP surface and multipart just sits on it naturally.
 - **Binary downloads.** `file get` cannot put raw bytes in the JSON envelope.
   Shipped behavior: the command requires exactly one of `--output <path>`
   (download binary to disk, return a metadata envelope describing the saved
@@ -412,16 +428,17 @@ Documented so future agents don't rediscover them from scratch.
   and `bun build --compile` produces an identically-sized bundle (155
   modules, ~186ms).
 - **Route-hash handshake for standalone binaries.** A compiled CLI embeds
-  `BUILD_ROUTE_HASH` and `BUILD_COMMIT` at bun --define time. The first RPC
-  call per process fetches `GET /api/v1/meta/version` (unauth, no CSRF) and
-  compares the live hash to the embedded one. Mismatch ⇒ `CliError(
-E_GATEWAY_VERSION_MISMATCH, exit 10)` with a hint pointing at
+  `BUILD_ROUTE_HASH` and `BUILD_COMMIT` at bun --define time. The first
+  HTTP call per process fetches `GET /api/v1/meta/version` (unauth, no
+  CSRF) and compares the live hash to the embedded one. Mismatch ⇒
+  `CliError(E_GATEWAY_VERSION_MISMATCH, exit 10)` with a hint pointing at
   `--allow-version-drift`. Route-set coverage only — body-schema drift
-  inside a stable `(METHOD, PATH)` is already caught by the CLI's
-  type-only `AppType` import at gateway-build time (CI builds both from
-  the same commit).
-- **WebSocket streams.** `hc<AppType>()` covers HTTP only. `events tail`
-  (phase 3) will need a native WebSocket client.
+  inside a stable `(METHOD, PATH)` is surfaced by the live-gateway
+  integration tests in `__integration__/`, which CI runs against the same
+  commit that built the CLI.
+- **WebSocket streams.** The route-hash handshake covers HTTP only.
+  `events tail` uses a native WebSocket client (`lib/ws-client.ts`); its
+  contract with the gateway is exercised by the same integration harness.
 - **Admin gateway.** `admin *` commands hit `:3005`, which is VPN-scoped in
   production and needs a different auth flow. Deferred.
 - **`hint` and `nextActions` can diverge.** The envelope carries both
@@ -455,9 +472,14 @@ How to tell if a proposed change is making the CLI better or worse:
 
 Preserved so future agents don't redo the work:
 
-1. **Hand-written request/response types instead of `hc<AppType>()`.** Rejected
-   because `@commune/types` doesn't carry Zod schemas for every route and
-   hand-writing them would duplicate gateway code and rot silently.
+1. **`hc<AppType>()` from `hono/client` as the primary HTTP surface.** Tried
+   first (through Phase 3), and the typed proxy had zero call sites once
+   ~100 commands had shipped. Multipart bodies, dynamic path segments, and
+   mixed query/body shapes all pushed every command to `raw<T>(path)`.
+   Retired in the P7 doctrine PR; the `AppType` import and `hono` runtime
+   dep were removed as the self-enforcing gate against reintroduction.
+   Route drift now surfaces at the network boundary via the
+   `BUILD_ROUTE_HASH` handshake (§8) and live-gateway integration tests.
 2. **Imperative dev route mount after the main chain.** Rejected because the
    `/api/v1` catch-all `.use("*", authMiddleware)` from sibling modules
    intercepted the request before the dev handler could run. Fixed by mounting

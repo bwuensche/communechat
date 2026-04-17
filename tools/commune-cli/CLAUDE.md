@@ -82,11 +82,12 @@ tools/commune-cli/
    `runHandler<OptionsInterface>()` from `_helpers.ts` so errors flow through
    the envelope writer automatically.
 
-2. **Call the gateway via `ctx.client.rpc.*` wherever possible.** That path
-   gives you compile-time safety against gateway drift via `hc<AppType>()`.
-   Only fall back to `ctx.client.raw()` / `ctx.client.rawResponse()` if the
-   route is NOT in `AppType` (the env-gated `/api/v1/dev/users` endpoint is
-   the only such case today).
+2. **Call the gateway via `ctx.client.raw<T>(path, init)`.** Declare `<T>`
+   from the route's expected response body. Use
+   `ctx.client.rawResponse(path, init)` when you need the raw `Response`
+   (cookie/header extraction, binary streams, multipart uploads).
+   Route-signature drift is caught at runtime by the route-hash handshake,
+   not at compile time — see DESIGN §P7 for the rationale.
 
 3. **Register the command in `src/cli.ts`.** Add the import near the top and
    a `xxxCmd.register(program)` line alongside the others.
@@ -127,15 +128,16 @@ These are non-negotiable. If a PR breaks any of them, it is wrong:
 
 - **All HTTP goes through `lib/client.ts`.** `fetch` is called in exactly
   one place — the `CliClient.customFetch` private method. Commands access
-  the network via `ctx.client.rpc.*`, `ctx.client.raw()`, or
-  `ctx.client.rawResponse()`.
+  the network via `ctx.client.raw<T>()` or `ctx.client.rawResponse()`.
 
 - **No direct `@commune/db` imports.** The CLI is a pure HTTP client. If you
   need to query the DB, the right answer is to add a gateway route.
 
-- **Type-only import of `AppType`.** Use
-  `import type { AppType } from "@commune/gateway"`. A value-import would
-  pull the entire gateway runtime into the CLI bundle.
+- **No `@commune/gateway` imports (type or value).** DESIGN §P7 settled on
+  `raw<T>(path)` as the single HTTP surface; the `AppType` type import
+  and the `hono/client` runtime dep were removed as the self-enforcing
+  gate. A PR that re-adds either must rewrite §P7 first. Route drift is
+  caught at runtime via the route-hash handshake + integration tests.
 
 - **Errors always carry a code and (where possible) a hint.** Users who see
   `E_AUTH` should also see "Run `commune-cli auth login`". Hints are the

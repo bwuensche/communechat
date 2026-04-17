@@ -2,9 +2,8 @@
 //
 // The gateway's create-server endpoint takes multipart/form-data so it can
 // accept an icon upload in the same call. The CLI currently sends just
-// name/description and relies on fetch's auto-boundary by passing the
-// FormData through `rawResponse()` — a typed `hc<AppType>()` call would
-// force application/json and corrupt the body.
+// name/description via `rawResponse()` with a FormData body, letting fetch
+// set the boundary automatically.
 
 import type { Command } from "commander";
 import { emitSuccess, runHandler, withMeta } from "./_helpers";

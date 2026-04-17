@@ -6,10 +6,9 @@
 //   GET    /api/v1/files/:fileId/content        (binary stream)
 //   DELETE /api/v1/files/:fileId
 //
-// All four routes live in AppType, but uploads go through `rawResponse()`
-// because `hc<AppType>()` cannot type multipart bodies correctly (see
-// DESIGN.md §8). Downloads also go through `rawResponse()` so we can
-// hand the binary body to the filesystem without re-encoding.
+// Uploads go through `rawResponse()` with a FormData body; downloads also
+// go through `rawResponse()` so we can stream the binary body to disk
+// without re-encoding.
 //
 // CSRF note: state-changing calls on these routes only work when the
 // caller presents a `cmc_*` API token (CSRF-exempt). JWT session tokens

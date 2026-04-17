@@ -48,7 +48,7 @@
   - `CommandSchemaEntry.streaming?: boolean` — on ~8 NDJSON-emitting commands so agents can pre-select `jq -c`.
   - `CommandOption.resolvedFrom?: string[]` — e.g. `["flag", "env:COMMUNE_CHANNEL_ID", "profile:defaults.channelId"]` for defaults-from-profile flags.
 - [x] **DX — doctor false-positive.** `commands/doctor.ts:139-146` returns `status: "fail"` with detail `"skipped (no token)"`, and `:335-337` exits 1. A fresh-clone `doctor` invocation is therefore falsely treated as a readiness-check failure. Add a `skip` status or downgrade to `warn`.
-- [ ] **ARCH — DESIGN §P7 `rpc` vs `raw` drift.** Zero commands use `ctx.client.rpc.*`; all 60+ call sites use `client.raw()`/`rawResponse()`. Either migrate the eligible ones or update DESIGN §P7 to acknowledge that typed-route coverage is enforced at `AppType` compile-time and the ergonomic winner is `raw<T>(path)`. Pick one and make it the doctrine.
+- [x] **ARCH — DESIGN §P7 `rpc` vs `raw` drift.** Resolved: `raw<T>(path)` is the doctrine. `CliClient.rpc` + `handle()` + `hc` import + `AppType` import + `hono` runtime dep all deleted (self-enforcing gate against regression). DESIGN §P7 / §4-I4 / §5 / §8 / §10 rewritten; CLAUDE.md step 2 + output-contract invariants updated. Route drift caught at runtime via the `BUILD_ROUTE_HASH` handshake (standalone binaries) and the live-gateway integration suite (dev).
 - [ ] **ARCH — `dev impersonate` shipped stub.** `commands/dev.ts:120-156` returns a hardcoded "not implemented" template. Either thread a real gateway route or remove the leaf entirely — shipped stubs in an authed CLI invite agents to parse the template as success.
 
 ## P2 — polish

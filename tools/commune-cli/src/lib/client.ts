@@ -4,20 +4,23 @@
 // either receives a CliClient instance (via the command context) or throws
 // a CliError. Nothing else is allowed to reach for `fetch` directly.
 //
-// Two surfaces:
+// Two call shapes, both routing through the same `customFetch`:
 //
-//   1. `client.rpc` — the `hc<AppType>()` proxy from hono/client. Use this
-//      for every route that is part of the gateway's exported AppType. You
-//      get compile-time breakage if a route changes signature, which is
-//      exactly the safety net the plan wants.
+//   1. `client.raw<T>(path, init)` — the default HTTP surface. Fires a
+//      request, parses JSON, throws a `CliError` on non-2xx or network
+//      failure, and returns `{status, ok, data, requestId}`. The `<T>`
+//      generic is declared at the call site based on the expected response
+//      body; paths are plain strings. Route-signature drift is caught at
+//      the _runtime_ boundary via the gateway route-hash handshake (see
+//      DESIGN §P7 / §8), not at compile time.
 //
-//   2. `client.raw(path, init)` — escape hatch for routes that are not in
-//      AppType. Today the only such route is the env-gated `/api/v1/dev/users`
-//      endpoint — it is mounted imperatively in gateway/src/index.ts and
-//      therefore does not contribute to AppType. If you need another raw
-//      call, first ask whether the route SHOULD be in AppType.
+//   2. `client.rawResponse(path, init)` — returns the raw `Response` for
+//      callers that need to inspect headers (Set-Cookie, ETag) or stream
+//      binary bodies. Does NOT throw on non-2xx — the caller decides what
+//      to do with the response. Used by `auth login` (cookie extraction),
+//      `file upload` (multipart), and `file get --output` (binary).
 //
-// Both surfaces go through the same custom fetch, which:
+// Both go through the same custom fetch, which:
 //   - Prepends the configured base URL to relative paths.
 //   - Injects Authorization: Bearer <token>.
 //   - Attaches an X-Request-Id header (generated if the caller did not
@@ -29,8 +32,6 @@
 //   - Translates network failures (ECONNREFUSED, ETIMEDOUT, AbortError) into
 //     E_NETWORK.
 
-import { hc } from "hono/client";
-import type { AppType } from "@commune/gateway";
 import { META_VERSION_PATH, type MetaVersionResponse } from "@commune/types";
 import { customAlphabet } from "nanoid";
 
@@ -124,11 +125,11 @@ export interface WithRequestId<T> {
 
 /**
  * The CliClient is the one-and-only HTTP surface for the rest of the CLI.
- * It wraps hc<AppType>() and exposes a `raw()` escape hatch.
+ * Commands invoke `raw<T>(path, init)` or `rawResponse(path, init)`; route
+ * drift is detected at runtime by the route-hash handshake (DESIGN §P7).
  */
 export class CliClient {
   readonly apiUrl: string;
-  readonly rpc: ReturnType<typeof hc<AppType>>;
   private readonly token?: string;
   private readonly devBootstrapToken?: string;
   private readonly csrfToken?: string;
@@ -172,13 +173,6 @@ export class CliClient {
     this.debug = this.trace || Boolean(opts.debug);
     this.allowVersionDrift = Boolean(opts.allowVersionDrift);
     this.skipVersionCheck = Boolean(opts.skipVersionCheck);
-
-    // hc() uses the base URL and our custom fetch. We bind `customFetch` so
-    // the closure captures `this`.
-    this.rpc = hc<AppType>(this.apiUrl, {
-      fetch: (input: RequestInfo | URL, init?: RequestInit) =>
-        this.customFetch(input, init, false),
-    });
   }
 
   /**
@@ -210,12 +204,12 @@ export class CliClient {
   }
 
   /**
-   * Fire a raw request at the gateway. Returns parsed JSON in a small
-   * envelope with status + requestId. Throws CliError on non-2xx or
-   * network failure.
+   * Fire a request at the gateway. Returns parsed JSON in a small envelope
+   * with status + requestId. Throws CliError on non-2xx or network failure.
    *
-   * Only use this for routes that aren't in AppType. Prefer `client.rpc.*`
-   * wherever possible.
+   * This is the default HTTP surface for commands — route-signature drift
+   * is caught at runtime via `ensureGatewayCompatible()` below, not at
+   * compile time. See DESIGN §P7 for the rationale.
    */
   async raw<T = unknown>(
     path: string,
@@ -253,33 +247,20 @@ export class CliClient {
   }
 
   /**
-   * Convert an `hc<AppType>()` response into the same envelope shape the raw
-   * path returns, translating errors along the way. Most commands invoke
-   * `client.rpc.*` directly and then pass the Response here.
-   */
-  async handle<T = unknown>(
-    response: Response,
-  ): Promise<{ data: T; requestId: string }> {
-    const requestId =
-      response.headers.get("x-request-id") ?? generateRequestId();
-    const parsed = await parseResponseBody(response);
-
-    if (!response.ok) {
-      throw cliErrorFromResponse(response.status, parsed, requestId);
-    }
-    return { data: parsed as T, requestId };
-  }
-
-  /**
    * Run the route-hash handshake against the gateway at most once per
    * process. Standalone binaries embed BUILD_ROUTE_HASH at compile time;
    * if the live gateway reports a different hash, (METHOD, PATH) pairs
-   * have drifted and requests may silently send wrong-shape payloads. To
-   * preserve the P7 "types are the API" guarantee at the network boundary
-   * we refuse the call unless `allowVersionDrift` was set.
+   * have drifted and requests may silently send wrong-shape payloads.
+   *
+   * This is the runtime drift gate that DESIGN §P7 relies on — the CLI
+   * dropped compile-time `AppType` coverage when it standardized on
+   * `raw<T>(path)`, so the hash handshake is what keeps a drifted gateway
+   * from silently corrupting calls. Mismatch ⇒ exit 10 unless
+   * `allowVersionDrift` was set.
    *
    * Noop when:
-   *   - isStandaloneBuild() is false (dev tsx — AppType already protects)
+   *   - isStandaloneBuild() is false (dev tsx — protected by integration
+   *     tests against a live gateway instead)
    *   - allowVersionDrift is true (user opted out; skip the network call)
    *   - skipVersionCheck is true (admin client; hash does not apply)
    */
