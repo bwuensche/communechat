@@ -102,6 +102,34 @@ None. Reuses `artifacts.content` TEXT (5MB cap) and `artifacts.metadata` JSONB (
 | Broadcast           | Gateway + Redis   | `artifact:created` WS event includes new artifact |
 | Frontend round-trip | Web + Gateway     | Drop file → ArtifactBrowser shows new artifact    |
 
+## Observability
+
+### Metrics
+
+Upload outcomes are tracked via the existing `commune_artifact_save_total` counter with three F064-specific label values:
+
+| Label value                   | When                                                    |
+| ----------------------------- | ------------------------------------------------------- |
+| `upload_success`              | `createArtifact` returned ok and artifact was persisted |
+| `upload_rejected_too_large`   | Raw bytes OR base64-encoded content exceeded 5 MB       |
+| `upload_rejected_unsupported` | MIME type / extension not in the allowlist              |
+
+### Structured logs
+
+All upload events are logged at `commune.gateway` (request correlation via AsyncLocalStorage provides requestId + userId automatically):
+
+| Message                                                 | Level | Fields                           |
+| ------------------------------------------------------- | ----- | -------------------------------- |
+| `"Artifact upload rate limited"`                        | warn  | `userId`                         |
+| `"Artifact upload rejected: file too large"`            | warn  | `userId`, `mimeType`, `fileSize` |
+| `"Artifact upload rejected: unsupported type"`          | warn  | `userId`, `mimeType`, `fileName` |
+| `"Artifact upload rejected: encoded content too large"` | warn  | `userId`, `mimeType`, `fileSize` |
+| `"Failed to parse multipart form data"`                 | error | `userId`, `error`                |
+
+### Audit log
+
+A successful upload emits an `ARTIFACT_SAVE` audit entry (visible in the admin Activity page) with `changes.after = { contentChanged: true, titleChanged: false, summaryChanged: false, versionNumber: 1 }`. This ensures file-uploaded artifacts appear alongside editor saves in the audit trail.
+
 ## Dependencies
 
 - **Requires**: F051 (channel-scoped artifacts & UPLOAD_ARTIFACTS permission bit)

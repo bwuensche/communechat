@@ -30,6 +30,7 @@ import {
   inferArtifactType,
 } from "./artifact-upload-helpers";
 import { rateLimit } from "@commune/gateway-shared";
+import { log } from "../../platform/logger";
 
 // ============================================================================
 // Validation Schemas
@@ -137,6 +138,7 @@ export const artifactRoutes = new Hono()
       RATE_LIMITS.fileUpload,
     );
     if (!rl.allowed) {
+      log.warn("Artifact upload rate limited", { userId });
       return c.json(
         {
           code: "RATE_LIMITED",
@@ -149,7 +151,8 @@ export const artifactRoutes = new Hono()
     let formData: FormData;
     try {
       formData = await c.req.formData();
-    } catch {
+    } catch (error) {
+      log.error("Failed to parse multipart form data", { error, userId });
       return c.json(
         { code: "INVALID_INPUT", message: "Invalid multipart body" },
         400,
@@ -198,6 +201,11 @@ export const artifactRoutes = new Hono()
     // pass this check still need a second check after base64 encoding; we
     // do that below post-encoding.
     if (file.size > MAX_UPLOAD_BYTES) {
+      log.warn("Artifact upload rejected: file too large", {
+        userId,
+        mimeType: file.type,
+        fileSize: file.size,
+      });
       reportArtifactUploadOutcome("rejected_too_large");
       return c.json(
         {
@@ -210,6 +218,11 @@ export const artifactRoutes = new Hono()
 
     const artifactType = inferArtifactType(file.type, file.name);
     if (!artifactType) {
+      log.warn("Artifact upload rejected: unsupported type", {
+        userId,
+        mimeType: file.type,
+        fileName: file.name,
+      });
       reportArtifactUploadOutcome("rejected_unsupported");
       return c.json(
         {
@@ -229,6 +242,11 @@ export const artifactRoutes = new Hono()
     const content = await encodeFileToContent(file, artifactType);
     if (Buffer.byteLength(content, "utf8") > MAX_UPLOAD_BYTES) {
       // Base64 image pushed us over the DB cap even though raw bytes fit.
+      log.warn("Artifact upload rejected: encoded content too large", {
+        userId,
+        mimeType: file.type,
+        fileSize: file.size,
+      });
       reportArtifactUploadOutcome("rejected_too_large");
       return c.json(
         {
@@ -692,8 +710,12 @@ export const artifactRoutes = new Hono()
         };
       }
       return c.json(body, 409);
-    } catch {
-      // artifact-lock-redis logs the underlying error; return a generic 500.
+    } catch (error) {
+      log.error("Failed to acquire artifact lock", {
+        error,
+        artifactId: id,
+        userId,
+      });
       return c.json(
         { code: "INTERNAL_ERROR", message: "Failed to acquire lock" },
         500,
@@ -733,8 +755,12 @@ export const artifactRoutes = new Hono()
         },
         403,
       );
-    } catch {
-      // artifact-lock-redis logs the underlying error; return a generic 500.
+    } catch (error) {
+      log.error("Failed to release artifact lock", {
+        error,
+        artifactId: id,
+        userId,
+      });
       return c.json(
         { code: "INTERNAL_ERROR", message: "Failed to release lock" },
         500,

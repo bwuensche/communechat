@@ -307,21 +307,29 @@ Admin gateway exposes the same HTTP metrics and build info with `commune_admin_`
 
 These structured log entries (queryable in Grafana via Loki) are critical for production monitoring:
 
-| Log message                                    | Level | Module                               | When to investigate                                                                                                               |
-| ---------------------------------------------- | ----- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `"Login failed"`                               | warn  | commune.gateway.auth                 | Spike indicates brute-force attempt                                                                                               |
-| `"Password changed"`                           | info  | commune.gateway.auth                 | Unexpected volume may indicate compromise                                                                                         |
-| `"API token created"` / `"API token revoked"`  | info  | commune.gateway.tokens               | Track token lifecycle, spike in creation = potential leak                                                                         |
-| `"Failed to fetch avatar from S3"`             | error | commune.gateway.avatars              | S3 connectivity or permissions issue                                                                                              |
-| `"Failed to parse presence activity data"`     | error | commune.gateway.presence             | Redis data corruption                                                                                                             |
-| `"Failed to parse typing entry in {func}"`     | warn  | commune.gateway.ws.typing            | Redis data corruption                                                                                                             |
-| `"Password verification failed"`               | error | commune.admin-gateway.auth           | Admin auth infrastructure issue                                                                                                   |
-| `"Embedding dimension mismatch"`               | error | commune.gateway.embeddings           | Embedding model output doesn't match DB schema (EMBEDDING_DIMENSIONS)                                                             |
-| `"saveNonce dedup race caught at insert time"` | info  | commune.gateway.agents               | Concurrent retry of a saveNonce — expected under retries, alert if rate climbs (F063)                                             |
-| `"Failed to acquire artifact lock"`            | error | commune.gateway.agents.artifact-lock | Redis Lua CAS error on lock acquire — Redis blip or key corruption (F063)                                                         |
-| `"Artifact heartbeat failed"`                  | warn  | commune.gateway.ws                   | Redis blip while extending lock TTL — non-fatal, but lock may expire earlier than expected (F063)                                 |
-| `"Failed to seed v1 artifact version"`         | error | commune.gateway.agents               | createArtifact seeded artifacts row but v1 version insert failed — history panel will be empty for this artifact (F063, ARCH-011) |
-| `"Failed to prune older artifact versions"`    | error | commune.gateway.agents               | Retention prune query failed — storage may exceed `artifactRetentionCap` for this artifact (F063)                                 |
+| Log message                                             | Level | Module                               | When to investigate                                                                                                               |
+| ------------------------------------------------------- | ----- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `"Login failed"`                                        | warn  | commune.gateway.auth                 | Spike indicates brute-force attempt                                                                                               |
+| `"Password changed"`                                    | info  | commune.gateway.auth                 | Unexpected volume may indicate compromise                                                                                         |
+| `"API token created"` / `"API token revoked"`           | info  | commune.gateway.tokens               | Track token lifecycle, spike in creation = potential leak                                                                         |
+| `"Failed to fetch avatar from S3"`                      | error | commune.gateway.avatars              | S3 connectivity or permissions issue                                                                                              |
+| `"Failed to parse presence activity data"`              | error | commune.gateway.presence             | Redis data corruption                                                                                                             |
+| `"Failed to parse typing entry in {func}"`              | warn  | commune.gateway.ws.typing            | Redis data corruption                                                                                                             |
+| `"Password verification failed"`                        | error | commune.admin-gateway.auth           | Admin auth infrastructure issue                                                                                                   |
+| `"Embedding dimension mismatch"`                        | error | commune.gateway.embeddings           | Embedding model output doesn't match DB schema (EMBEDDING_DIMENSIONS)                                                             |
+| `"saveNonce dedup race caught at insert time"`          | info  | commune.gateway.agents               | Concurrent retry of a saveNonce — expected under retries, alert if rate climbs (F063)                                             |
+| `"Failed to acquire artifact lock"`                     | error | commune.gateway.agents.artifact-lock | Redis Lua CAS error on lock acquire — Redis blip or key corruption (F063)                                                         |
+| `"Failed to acquire artifact lock"`                     | error | commune.gateway                      | Route-level exception on lock acquire (e.g. artifact not found, unexpected throw) — includes artifactId + userId (F063)           |
+| `"Failed to release artifact lock"`                     | error | commune.gateway.agents.artifact-lock | Redis Lua CAS error on lock release — Redis blip or key corruption (F063)                                                         |
+| `"Failed to release artifact lock"`                     | error | commune.gateway                      | Route-level exception on lock release — includes artifactId + userId (F063)                                                       |
+| `"Artifact heartbeat failed"`                           | warn  | commune.gateway.ws                   | Redis blip while extending lock TTL — non-fatal, but lock may expire earlier than expected (F063)                                 |
+| `"Failed to seed v1 artifact version"`                  | error | commune.gateway.agents               | createArtifact seeded artifacts row but v1 version insert failed — history panel will be empty for this artifact (F063, ARCH-011) |
+| `"Failed to prune older artifact versions"`             | error | commune.gateway.agents               | Retention prune query failed — storage may exceed `artifactRetentionCap` for this artifact (F063)                                 |
+| `"Artifact upload rate limited"`                        | warn  | commune.gateway                      | Spike = upload hammering; query by userId in Loki to identify the caller (F064)                                                   |
+| `"Artifact upload rejected: file too large"`            | warn  | commune.gateway                      | Unexpected spike = large-file probing; includes mimeType, fileSize (F064)                                                         |
+| `"Artifact upload rejected: unsupported type"`          | warn  | commune.gateway                      | Client-side validation bypass; includes mimeType, fileName (F064)                                                                 |
+| `"Artifact upload rejected: encoded content too large"` | warn  | commune.gateway                      | Base64 encoding pushed an image past the 5 MB cap; includes mimeType, fileSize (F064)                                             |
+| `"Failed to parse multipart form data"`                 | error | commune.gateway                      | Malformed upload body or network drop mid-stream; includes userId (F064)                                                          |
 
 ### Recommended Loki Alerts
 
@@ -378,11 +386,13 @@ Viewable in the admin UI Activity page and via `GET /api/v1/servers/:serverId/au
 - `AGENT_BINDING_UPDATE` — binding modified (includes before/after diff)
 - `AGENT_BINDING_DELETE` — binding removed (includes prior state)
 
-### Audit log action types (F063)
+### Audit log action types (F063 + F064)
 
-F063 adds two action types for the artifact editor. Target type is `artifact`.
+F063 adds two action types for the artifact editor. F064 extends `ARTIFACT_SAVE` to cover file upload creation. Target type is `artifact`.
 
-- `ARTIFACT_SAVE` — any `PUT /artifacts/:id` that resulted in a DB write. `changes.after` carries `{ contentChanged, titleChanged, summaryChanged, versionNumber? }` so auditors can distinguish content saves (new version row) from metadata-only saves (rename, summary, pinned).
+- `ARTIFACT_SAVE` — any write that persists an artifact to the DB:
+  - `PUT /artifacts/:id` — editor save. `changes.after` carries `{ contentChanged, titleChanged, summaryChanged, versionNumber? }` so auditors can distinguish content saves (new version row) from metadata-only saves.
+  - `POST /artifacts/upload` (F064) — file upload creation. `changes.after` carries `{ contentChanged: true, titleChanged: false, summaryChanged: false, versionNumber: 1 }`. This ensures file-uploaded artifacts appear in the admin Activity log alongside edits.
 - `ARTIFACT_RESTORE` — copy-forward restore via `POST /artifacts/:id/versions/:versionId/restore`. `changes.after` carries `{ restoredFromVersionId, restoredFromVersionNumber }`. A restore emits BOTH an `ARTIFACT_SAVE` (from the underlying save-with-version path) and an `ARTIFACT_RESTORE` — the pair lets auditors see the write and its provenance separately.
 
 ## Related

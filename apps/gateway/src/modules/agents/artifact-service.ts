@@ -479,6 +479,20 @@ export async function createArtifact(
     .then((mod) => mod.queueEmbedding("artifact", record.id))
     .catch(logBackgroundError("artifact-embedding-queue"));
 
+  // F064: Audit creation so uploads appear in the admin Activity log.
+  createAuditLog(record.serverId, authorId, "ARTIFACT_SAVE", {
+    targetType: "artifact",
+    targetId: record.id,
+    changes: {
+      after: {
+        contentChanged: true,
+        titleChanged: false,
+        summaryChanged: false,
+        versionNumber: 1,
+      },
+    },
+  }).catch(logBackgroundError("artifact-audit-create"));
+
   return ok(artifact);
 }
 
