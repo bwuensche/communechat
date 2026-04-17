@@ -109,10 +109,10 @@ describe("checkToken", () => {
     expect(result.detail).not.toContain("abcdef");
   });
 
-  it("fails when no token", () => {
+  it("warns when no token (not a failure — post-install readiness gate)", () => {
     const result = checkToken({ name: "dev", apiUrl: "http://localhost:3000" });
-    expect(result.status).toBe("fail");
-    expect(result.detail).toBe("no token configured");
+    expect(result.status).toBe("warn");
+    expect(result.detail).toContain("no token configured");
   });
 });
 
@@ -165,20 +165,20 @@ describe("checkAuth", () => {
     expect(result.detail).toBe("user: test@local");
   });
 
-  it("fails with 'skipped (no token)' when hasToken=false", async () => {
+  it("skips with 'skipped (no token)' when hasToken=false", async () => {
     const fetchMock = vi.fn();
     const client = makeClient(fetchMock as unknown as typeof fetch);
     const result = await checkAuth(client, false, true);
-    expect(result.status).toBe("fail");
+    expect(result.status).toBe("skip");
     expect(result.detail).toBe("skipped (no token)");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("fails with 'skipped (gateway unreachable)' when gateway down", async () => {
+  it("skips with 'skipped (gateway unreachable)' when gateway down", async () => {
     const fetchMock = vi.fn();
     const client = makeClient(fetchMock as unknown as typeof fetch);
     const result = await checkAuth(client, true, false);
-    expect(result.status).toBe("fail");
+    expect(result.status).toBe("skip");
     expect(result.detail).toBe("skipped (gateway unreachable)");
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -324,7 +324,7 @@ describe("runDoctor", () => {
     });
 
     expect(result.checks).toHaveLength(8);
-    expect(result.summary).toEqual({ pass: 8, warn: 0, fail: 0 });
+    expect(result.summary).toEqual({ pass: 8, warn: 0, skip: 0, fail: 0 });
     for (const c of result.checks) {
       expect(c.status).toBe("pass");
     }
@@ -366,13 +366,19 @@ describe("runDoctor", () => {
       "defaults",
     ]);
 
-    // profile-dir: pass, profile: warn, token: fail, gateway: fail,
-    // auth: fail, dev-token: warn, gitignore: warn, defaults: warn
+    // profile-dir: pass, profile: warn, token: warn, gateway: fail,
+    // auth: skip (no token), dev-token: warn, gitignore: warn, defaults: warn
     expect(result.summary.pass).toBe(1);
-    expect(result.summary.fail + result.summary.warn).toBe(7);
+    expect(result.summary.warn).toBe(5);
+    expect(result.summary.skip).toBe(1);
+    expect(result.summary.fail).toBe(1);
   });
 
-  it("exit code 1 scenario: summary has at least one fail", async () => {
+  it("fresh-clone readiness: exit 0 when gateway is reachable but no token", async () => {
+    // The motivating scenario for the "skip" status: a user who just
+    // installed the CLI and pointed it at a running gateway should be able
+    // to use `doctor` as a post-install smoke test without it falsely
+    // claiming failure.
     const loc = await createTempProfileLocation("doctor-test-");
     const fetchMock = vi.fn(async () => makeJsonResponse(200, { ok: true }));
     const client = makeClient(fetchMock as unknown as typeof fetch);
@@ -382,7 +388,29 @@ describe("runDoctor", () => {
       profileLocation: loc,
       defaults: {},
     });
-    // No token → token fails, auth fails (no token)
+    // No token → token warns, auth skips (precondition missing).
+    expect(result.summary.fail).toBe(0);
+    expect(result.summary.skip).toBeGreaterThan(0);
+  });
+
+  it("exit code 1 scenario: gateway unreachable produces a fail", async () => {
+    const loc = await createTempProfileLocation("doctor-test-");
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch, {
+      token: "cmc_test1234",
+    });
+    const result = await runDoctor({
+      client,
+      profile: {
+        name: "dev",
+        apiUrl: "http://localhost:3000",
+        token: "cmc_test1234",
+      },
+      profileLocation: loc,
+      defaults: {},
+    });
     expect(result.summary.fail).toBeGreaterThan(0);
   });
 });

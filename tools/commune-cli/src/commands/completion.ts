@@ -9,7 +9,7 @@
 // exception to I11 because shell completion scripts must be source-able.
 // No HTTP calls, no profile reads. Local-only.
 
-import type { Command } from "commander";
+import { Argument, type Command } from "commander";
 import { withMeta } from "./_helpers";
 import { CliError } from "../lib/errors";
 import { writeRaw } from "../lib/output";
@@ -43,7 +43,11 @@ export function register(program: Command): void {
   const cmd = program
     .command("completion")
     .description("Generate shell completion scripts for bash, zsh, or fish")
-    .argument("<shell>", "Shell to generate completions for (bash, zsh, fish)")
+    .addArgument(
+      new Argument("<shell>", "Shell to generate completions for").choices([
+        ...SUPPORTED_SHELLS,
+      ]),
+    )
     .action((shell: string, _opts: unknown, command: Command) => {
       // Walk from the root program, not the completion subcommand.
       let root: Command = command;

@@ -242,6 +242,7 @@ export function register(program: Command): void {
       "commune-cli dm list --before conv_xyz",
     ],
     exitCodes: [0, 2, 4, 8, 9],
+    streaming: true,
   });
 
   // -- send ---------------------------------------------------------------
@@ -309,6 +310,7 @@ export function register(program: Command): void {
     summary: "List messages in a DM conversation (NDJSON stream)",
     examples: ["commune-cli dm messages --conversation-id conv_abc --limit 20"],
     exitCodes: [0, 2, 4, 5, 8, 9],
+    streaming: true,
   });
 
   withMeta(dm, {

@@ -14,6 +14,7 @@ import {
   emitSuccess,
   resolveChannelId,
   resolveServerId,
+  resolvedFromDefaults,
   runHandler,
   unwrapResult,
   withMeta,
@@ -134,6 +135,7 @@ export function register(program: Command): void {
       "commune-cli read-state get --channel-id ch_abc",
     ],
     exitCodes: [0, 2, 4, 5, 8, 9],
+    optionResolvedFrom: resolvedFromDefaults(["--channel-id"]),
   });
 
   // -- mark ---------------------------------------------------------------
@@ -167,6 +169,7 @@ export function register(program: Command): void {
       "commune-cli read-state mark --channel-id ch_abc --up-to-message-id msg_xyz",
     ],
     exitCodes: [0, 2, 3, 4, 5, 8, 9],
+    optionResolvedFrom: resolvedFromDefaults(["--channel-id"]),
   });
 
   // -- unread -------------------------------------------------------------
@@ -193,6 +196,8 @@ export function register(program: Command): void {
       "commune-cli read-state unread --server-id srv_abc",
     ],
     exitCodes: [0, 2, 4, 8, 9],
+    streaming: true,
+    optionResolvedFrom: resolvedFromDefaults(["--server-id"]),
   });
 
   withMeta(rs, {

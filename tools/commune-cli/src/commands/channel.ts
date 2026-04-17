@@ -1,7 +1,13 @@
 // `commune-cli channel create` — create a text or voice channel in a server.
 
 import type { Command } from "commander";
-import { emitSuccess, resolveServerId, runHandler, withMeta } from "./_helpers";
+import {
+  emitSuccess,
+  resolveServerId,
+  resolvedFromDefaults,
+  runHandler,
+  withMeta,
+} from "./_helpers";
 import { CliError } from "../lib/errors";
 import type { CliClient, WithRequestId } from "../lib/client";
 
@@ -103,6 +109,7 @@ export function register(program: Command): void {
       "commune-cli channel create --server-id srv_abc --name voice-1 --type voice",
     ],
     exitCodes: [0, 2, 3, 4, 5, 8, 9],
+    optionResolvedFrom: resolvedFromDefaults(["--server-id"]),
   });
 
   withMeta(channel, {

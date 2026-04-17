@@ -4,7 +4,12 @@
 // an entire e2e environment. See lib/bootstrap.ts for the state machine.
 
 import type { Command } from "commander";
-import { emitSuccess, runHandler, withMeta } from "./_helpers";
+import {
+  assertYesOrThrow,
+  emitSuccess,
+  runHandler,
+  withMeta,
+} from "./_helpers";
 import { CliError } from "../lib/errors";
 import type { CliClient } from "../lib/client";
 import { runBootstrap, BOOTSTRAP_TOKEN_NAME } from "../lib/bootstrap";
@@ -24,6 +29,7 @@ interface DevBootstrapOptions {
 
 interface DevResetOptions {
   profile?: string;
+  yes?: boolean;
 }
 
 export function register(program: Command): void {
@@ -99,8 +105,14 @@ export function register(program: Command): void {
       "Tear down the bootstrap state (deletes server, revokes bootstrap token, clears profile)",
     )
     .option("--profile <name>", "Profile to reset (default: active)")
+    .option("--yes", "Confirm destructive operation")
     .action(
       runHandler<DevResetOptions>(async (opts, ctx) => {
+        assertYesOrThrow(opts.yes, {
+          message: "refusing to reset bootstrap state without --yes",
+          hint: "`dev reset` deletes the bootstrap server and revokes tokens — re-run with --yes to confirm. (`dev bootstrap --fresh` is the idempotent alternative.)",
+          commandName: "commune-cli dev reset",
+        });
         const profileName = opts.profile ?? ctx.profile.name ?? "dev";
         const summary = await runResetState(
           ctx.client,
@@ -113,8 +125,8 @@ export function register(program: Command): void {
 
   withMeta(resetCmd, {
     summary: "Tear down the bootstrap state and clear the profile",
-    examples: ["commune-cli dev reset"],
-    exitCodes: [0, 1, 4, 8, 9],
+    examples: ["commune-cli dev reset --yes"],
+    exitCodes: [0, 1, 2, 4, 8, 9],
   });
 
   const impersonateCmd = dev

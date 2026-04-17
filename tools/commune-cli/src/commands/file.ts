@@ -24,6 +24,7 @@ import type { Command } from "commander";
 import {
   emitSuccess,
   resolveChannelId,
+  resolvedFromDefaults,
   runHandler,
   withMeta,
 } from "./_helpers";
@@ -283,6 +284,7 @@ export function register(program: Command): void {
       "commune-cli file upload --channel-id ch_abc --path ./report.pdf --name release-notes.pdf",
     ],
     exitCodes: [0, 2, 3, 4, 5, 7, 8, 9],
+    optionResolvedFrom: resolvedFromDefaults(["--channel-id"]),
   });
 
   // -- get ----------------------------------------------------------------

@@ -454,8 +454,11 @@ export class CliClient {
           // Clone before reading body so downstream consumers still get it.
           const cloned = response.clone();
           const bodyText = await cloned.text();
+          const redacted = redactBodyText(bodyText);
           resData.body =
-            bodyText.length > 2000 ? bodyText.slice(0, 2000) + "..." : bodyText;
+            redacted.length > DEBUG_RESPONSE_BODY_LIMIT
+              ? redacted.slice(0, DEBUG_RESPONSE_BODY_LIMIT) + "..."
+              : redacted;
         }
         emitDebug("debug:response", resData);
       }
@@ -484,6 +487,7 @@ export class CliClient {
 // ---------------------------------------------------------------------------
 
 const DEBUG_BODY_PREVIEW_LENGTH = 200;
+const DEBUG_RESPONSE_BODY_LIMIT = 2000;
 const SENSITIVE_COOKIES = new Set([
   "csrf_token",
   "__secure-csrf_token",
@@ -492,6 +496,64 @@ const SENSITIVE_COOKIES = new Set([
   "refresh_token",
   "__secure-refresh_token",
 ]);
+
+// Field names whose values must be replaced with "<redacted>" before a JSON
+// request or response body is surfaced via --debug / --trace. Covers:
+//   - `password` — SHA-256-hashed plaintext sent on `auth login` (replayable).
+//   - `token`, `rawToken` — `cmc_*` / JWT / webhook tokens in login/refresh
+//      responses, in `token create` responses, and in webhook create/rotate
+//      responses (shown once — never write them to a log file).
+//   - `refreshToken`, `accessToken` — refresh-token endpoint payloads.
+//   - `secret`, `webhookSecret`, `adminKey`, `apiKey` — misc. secret fields
+//      agents may ask the CLI to set or read.
+const SENSITIVE_BODY_FIELDS = new Set([
+  "password",
+  "token",
+  "rawToken",
+  "refreshToken",
+  "accessToken",
+  "secret",
+  "webhookSecret",
+  "adminKey",
+  "apiKey",
+]);
+
+/**
+ * Walk a JSON-parsed body and replace any value under a sensitive field name
+ * with "<redacted>". Recurses into nested objects and arrays so wrapped
+ * envelopes like `{ok: true, value: {token: "cmc_…"}}` are also covered.
+ */
+function redactSensitiveFields(input: unknown): unknown {
+  if (Array.isArray(input)) return input.map(redactSensitiveFields);
+  if (input && typeof input === "object") {
+    const result: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(
+      input as Record<string, unknown>,
+    )) {
+      if (SENSITIVE_BODY_FIELDS.has(key) && value !== null) {
+        result[key] = "<redacted>";
+      } else {
+        result[key] = redactSensitiveFields(value);
+      }
+    }
+    return result;
+  }
+  return input;
+}
+
+/**
+ * Best-effort body redaction for debug/trace output. If the body parses as
+ * JSON, known-sensitive fields are scrubbed; otherwise the text passes
+ * through unchanged (we never log more than what the caller already sent).
+ */
+export function redactBodyText(body: string): string {
+  try {
+    const parsed = JSON.parse(body) as unknown;
+    return JSON.stringify(redactSensitiveFields(parsed));
+  } catch {
+    return body;
+  }
+}
 
 type HeaderRedactor = (value: string) => string;
 
@@ -570,9 +632,10 @@ function formatRequestBody(
   if (typeof FormData !== "undefined" && body instanceof FormData)
     return "[FormData]";
   if (typeof body === "string") {
-    if (trace) return body;
-    if (body.length <= DEBUG_BODY_PREVIEW_LENGTH) return body;
-    return body.slice(0, DEBUG_BODY_PREVIEW_LENGTH) + "...";
+    const redacted = redactBodyText(body);
+    if (trace) return redacted;
+    if (redacted.length <= DEBUG_BODY_PREVIEW_LENGTH) return redacted;
+    return redacted.slice(0, DEBUG_BODY_PREVIEW_LENGTH) + "...";
   }
   return "[binary]";
 }

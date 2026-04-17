@@ -6,7 +6,21 @@
 // the others, so a user running doctor for the first time sees exactly
 // which pieces are missing.
 //
-// Exit code: 0 if all checks pass/warn, 1 if any check fails.
+// Status semantics:
+//   pass  — the check ran and the subsystem is healthy.
+//   warn  — the check ran, found something the user will want to fix,
+//           but it's not a broken state (e.g. "no token configured" on a
+//           freshly-cloned repo).
+//   skip  — the check could not run because a precondition wasn't met
+//           (e.g. auth can't be verified without a token or a reachable
+//           gateway). Skip is not failure — don't break readiness gates
+//           on it.
+//   fail  — the check ran and the subsystem is broken (corrupt profile,
+//           unreachable gateway, rejected token, …).
+//
+// Exit code: 0 if summary.fail === 0, 1 otherwise. pass/warn/skip all
+// contribute to exit 0 so `commune-cli doctor` is a usable post-install
+// readiness gate.
 
 import type { Command } from "commander";
 import { emitSuccess, runHandler, withMeta } from "./_helpers";
@@ -21,7 +35,7 @@ import {
 
 type DoctorOptions = Record<string, never>;
 
-export type CheckStatus = "pass" | "warn" | "fail";
+export type CheckStatus = "pass" | "warn" | "skip" | "fail";
 
 export interface CheckResult {
   name: string;
@@ -31,7 +45,7 @@ export interface CheckResult {
 
 export interface DoctorResult {
   checks: CheckResult[];
-  summary: { pass: number; warn: number; fail: number };
+  summary: { pass: number; warn: number; skip: number; fail: number };
 }
 
 // ---------------------------------------------------------------------------
@@ -84,8 +98,9 @@ export function checkToken(profile: ResolvedProfile): CheckResult {
   if (!profile.token) {
     return {
       name: "token",
-      status: "fail",
-      detail: "no token configured",
+      status: "warn",
+      detail:
+        "no token configured (run `commune-cli dev bootstrap` or `commune-cli auth login`)",
     };
   }
   return {
@@ -142,7 +157,7 @@ export async function checkAuth(
       ? "gateway unreachable"
       : null;
   if (skipReason) {
-    return { name: "auth", status: "fail", detail: `skipped (${skipReason})` };
+    return { name: "auth", status: "skip", detail: `skipped (${skipReason})` };
   }
   try {
     const res = await client.raw<{ data: { email?: string } }>(
@@ -301,7 +316,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
     defaultsCheck,
   ];
 
-  const summary = { pass: 0, warn: 0, fail: 0 };
+  const summary = { pass: 0, warn: 0, skip: 0, fail: 0 };
   for (const c of checks) {
     summary[c.status]++;
   }

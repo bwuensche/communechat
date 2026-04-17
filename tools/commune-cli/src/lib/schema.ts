@@ -22,6 +22,20 @@ export interface CommandOption {
   required: boolean;
   description?: string;
   default?: unknown;
+  /**
+   * Enumerated values when the option was declared with `.choices([...])`
+   * on a commander `Option`. Agents branch on this instead of parsing
+   * "one of a|b|c" out of the description.
+   */
+  choices?: string[];
+  /**
+   * Ordered resolution chain for defaults-from-profile flags, e.g.
+   * `["flag", "env:COMMUNE_CHANNEL_ID", "profile:defaults.channelId"]`.
+   * Highest precedence first; absence of the flag triggers the next tier.
+   * Plumbed through `CommuneCommandMeta.optionResolvedFrom` because
+   * commander doesn't carry the concept natively.
+   */
+  resolvedFrom?: string[];
 }
 
 export interface CommandArg {
@@ -29,6 +43,8 @@ export interface CommandArg {
   required: boolean;
   description?: string;
   variadic: boolean;
+  /** Enumerated values when declared with `.choices([...])` on an Argument. */
+  choices?: string[];
 }
 
 export interface CommandSchemaEntry {
@@ -39,6 +55,13 @@ export interface CommandSchemaEntry {
   options: CommandOption[];
   exitCodes: number[];
   examples: string[];
+  /**
+   * True for commands whose primary stdout is an NDJSON stream
+   * (`writeStream` / `writeAsyncStream`) rather than a single envelope.
+   * Lets agents pre-select `jq -c` / line-based consumers without
+   * re-reading docs (DESIGN §P1, §P3).
+   */
+  streaming?: boolean;
 }
 
 /**
@@ -100,6 +123,14 @@ export interface CommuneCommandMeta {
   summary: string;
   examples: string[];
   exitCodes: number[];
+  /** See `CommandSchemaEntry.streaming`. */
+  streaming?: boolean;
+  /**
+   * Per-option resolution chain, keyed by long-flag name (matches
+   * `optionName()`, e.g. `"--channel-id"`). The walker merges this into
+   * the emitted `CommandOption.resolvedFrom`. See `CommandOption.resolvedFrom`.
+   */
+  optionResolvedFrom?: Record<string, readonly string[]>;
 }
 
 export function setCommuneMeta(cmd: Command, meta: CommuneCommandMeta): void {
@@ -122,6 +153,7 @@ export interface CommanderOption {
   mandatory?: boolean;
   negate?: boolean;
   defaultValue?: unknown;
+  argChoices?: string[];
 }
 
 interface CommanderArg {
@@ -130,6 +162,7 @@ interface CommanderArg {
   required?: boolean;
   variadic?: boolean;
   description?: string;
+  argChoices?: string[];
 }
 
 function optionType(opt: CommanderOption): string {
@@ -162,22 +195,38 @@ function extractArgs(cmd: Command): CommandArg[] {
     required: Boolean(a.required),
     variadic: Boolean(a.variadic),
     ...(a.description ? { description: a.description } : {}),
+    ...(a.argChoices && a.argChoices.length > 0
+      ? { choices: [...a.argChoices] }
+      : {}),
   }));
 }
 
-function extractOptions(cmd: Command): CommandOption[] {
+function extractOptions(
+  cmd: Command,
+  optionResolvedFrom: Record<string, readonly string[]> | undefined,
+): CommandOption[] {
   const raw = (cmd as unknown as { options?: CommanderOption[] }).options ?? [];
-  return raw.map((o) => ({
-    name: optionName(o.flags),
-    type: optionType(o),
-    // commander's `o.required` means "the flag's value is required when the
-    // flag is used" (i.e. `--foo <val>` not `--foo [val]`). `o.mandatory` is
-    // the one set by `.requiredOption(...)` meaning "the caller MUST supply
-    // this flag". For the agent-facing schema, "required" means the latter.
-    required: Boolean(o.mandatory),
-    ...(o.description ? { description: o.description } : {}),
-    ...(o.defaultValue !== undefined ? { default: o.defaultValue } : {}),
-  }));
+  return raw.map((o) => {
+    const name = optionName(o.flags);
+    const resolvedFrom = optionResolvedFrom?.[name];
+    return {
+      name,
+      type: optionType(o),
+      // commander's `o.required` means "the flag's value is required when the
+      // flag is used" (i.e. `--foo <val>` not `--foo [val]`). `o.mandatory` is
+      // the one set by `.requiredOption(...)` meaning "the caller MUST supply
+      // this flag". For the agent-facing schema, "required" means the latter.
+      required: Boolean(o.mandatory),
+      ...(o.description ? { description: o.description } : {}),
+      ...(o.defaultValue !== undefined ? { default: o.defaultValue } : {}),
+      ...(o.argChoices && o.argChoices.length > 0
+        ? { choices: [...o.argChoices] }
+        : {}),
+      ...(resolvedFrom && resolvedFrom.length > 0
+        ? { resolvedFrom: [...resolvedFrom] }
+        : {}),
+    };
+  });
 }
 
 function extractName(cmd: Command, parents: string[]): string {
@@ -249,9 +298,10 @@ function extractEntry(cmd: Command, parents: string[]): CommandSchemaEntry {
     summary,
     description,
     args: extractArgs(cmd),
-    options: extractOptions(cmd),
+    options: extractOptions(cmd, meta?.optionResolvedFrom),
     exitCodes,
     examples,
+    ...(meta?.streaming ? { streaming: true as const } : {}),
   };
 }
 

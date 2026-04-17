@@ -299,6 +299,7 @@ export function register(program: Command): void {
     summary: "List replies in a thread (NDJSON stream)",
     examples: ["commune-cli thread messages --thread-id th_abc --limit 20"],
     exitCodes: [0, 2, 4, 5, 8, 9],
+    streaming: true,
   });
 
   // -- reply --------------------------------------------------------------

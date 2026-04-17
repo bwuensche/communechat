@@ -20,7 +20,7 @@
 
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import type { Command } from "commander";
+import { Option, type Command } from "commander";
 
 import type { ArtifactType } from "@commune/types";
 
@@ -28,6 +28,7 @@ import {
   assertYesOrThrow,
   emitSuccess,
   resolveServerId,
+  resolvedFromDefaults,
   runHandler,
   unwrapResult,
   withMeta,
@@ -47,8 +48,8 @@ import {
 // ---------------------------------------------------------------------------
 
 // Mirror of `ArtifactType` from `@commune/types` — kept as a runtime tuple
-// so `assertArtifactType` can iterate for CLI validation. The `type` is
-// imported from the shared package to stay in sync.
+// so commander's `.choices(...)` on `--type` sees the values. The `type`
+// itself is imported from the shared package to stay in sync.
 const ARTIFACT_TYPES: readonly ArtifactType[] = [
   "html",
   "markdown",
@@ -105,16 +106,6 @@ interface ArtifactUnlockOptions {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-function assertArtifactType(raw: string): ArtifactType {
-  if ((ARTIFACT_TYPES as readonly string[]).includes(raw)) {
-    return raw as ArtifactType;
-  }
-  throw new CliError({
-    code: "E_USAGE",
-    message: `--type must be one of: ${ARTIFACT_TYPES.join(", ")}`,
-  });
-}
 
 /**
  * Resolve artifact content from --content or --content-file, where exactly
@@ -503,9 +494,13 @@ export function register(program: Command): void {
       "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
     )
     .option("--channel-id <id>", "Optional channel scope for the artifact")
-    .requiredOption(
-      "--type <type>",
-      `Artifact type: ${ARTIFACT_TYPES.join(" | ")}`,
+    .addOption(
+      new Option(
+        "--type <type>",
+        `Artifact type: ${ARTIFACT_TYPES.join(" | ")}`,
+      )
+        .choices([...ARTIFACT_TYPES])
+        .makeOptionMandatory(true),
     )
     .requiredOption("--title <title>", "Title (1-255 chars)")
     .option("--summary <text>", "Summary (max 500 chars)")
@@ -524,7 +519,7 @@ export function register(program: Command): void {
           });
         }
         const serverId = resolveServerId(opts.serverId, ctx);
-        const type = assertArtifactType(opts.type);
+        const type = opts.type as ArtifactType;
         const content = await resolveContent(opts, true);
         const metadata = parseJsonOrThrow<Record<string, unknown>>(
           opts.metadata,
@@ -549,6 +544,7 @@ export function register(program: Command): void {
       "commune-cli artifact create --type markdown --title notes --content '# hello'",
     ],
     exitCodes: [0, 2, 3, 4, 5, 8, 9],
+    optionResolvedFrom: resolvedFromDefaults(["--server-id"]),
   });
 
   // -- list ---------------------------------------------------------------
@@ -561,7 +557,12 @@ export function register(program: Command): void {
     )
     .option("--author-id <id>", "Filter by author user ID")
     .option("--channel-id <id>", "Filter by channel")
-    .option("--type <type>", `Filter by type: ${ARTIFACT_TYPES.join(" | ")}`)
+    .addOption(
+      new Option(
+        "--type <type>",
+        `Filter by type: ${ARTIFACT_TYPES.join(" | ")}`,
+      ).choices([...ARTIFACT_TYPES]),
+    )
     .option("--search <q>", "Search term (max 200 chars)")
     .option("--limit <n>", "Max artifacts (default: 20, max 100)", "20")
     .option("--before <cursor>", "Cursor: return artifacts older than this")
@@ -575,7 +576,7 @@ export function register(program: Command): void {
             message: "--limit must be a positive integer",
           });
         }
-        const type = opts.type ? assertArtifactType(opts.type) : undefined;
+        const type = opts.type as ArtifactType | undefined;
         const result = await listArtifacts(ctx.client, {
           serverId,
           ...(opts.authorId ? { authorId: opts.authorId } : {}),
@@ -595,6 +596,8 @@ export function register(program: Command): void {
       "commune-cli artifact list --type html --limit 10",
     ],
     exitCodes: [0, 2, 3, 4, 8, 9],
+    streaming: true,
+    optionResolvedFrom: resolvedFromDefaults(["--server-id"]),
   });
 
   // -- get ----------------------------------------------------------------
@@ -697,6 +700,7 @@ export function register(program: Command): void {
     summary: "List artifact versions",
     examples: ["commune-cli artifact versions art_abc"],
     exitCodes: [0, 2, 4, 5, 7, 8, 9],
+    streaming: true,
   });
 
   // -- version-get --------------------------------------------------------

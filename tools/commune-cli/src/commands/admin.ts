@@ -314,6 +314,7 @@ export function register(program: Command): void {
       "commune-cli admin user list --search alice",
     ],
     exitCodes: [0, 2, 4, 7, 8, 9],
+    streaming: true,
   });
 
   // -- admin user get
@@ -458,6 +459,7 @@ export function register(program: Command): void {
     summary: "List platform servers with member/channel counts (NDJSON stream)",
     examples: ["commune-cli admin server list --search test --limit 10"],
     exitCodes: [0, 2, 4, 7, 8, 9],
+    streaming: true,
   });
 
   withMeta(server, {
@@ -503,6 +505,7 @@ export function register(program: Command): void {
       "commune-cli admin audit list --server-id s_abc --action MEMBER_BAN --limit 50",
     ],
     exitCodes: [0, 2, 3, 4, 5, 7, 8, 9],
+    streaming: true,
   });
 
   withMeta(audit, {

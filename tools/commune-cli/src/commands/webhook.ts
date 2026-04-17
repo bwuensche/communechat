@@ -13,11 +13,13 @@
 // IMPORTANT: `webhook create` and `webhook rotate` return the raw token
 // ONCE. The gateway stores only the hash — the token is never recoverable.
 
-import type { Command } from "commander";
+import { Option, type Command } from "commander";
 import {
+  assertYesOrThrow,
   emitSuccess,
   resolveChannelId,
   resolveServerId,
+  resolvedFromDefaults,
   runHandler,
   withMeta,
 } from "./_helpers";
@@ -43,6 +45,10 @@ interface WebhookListOptions {
 interface WebhookIdOptions {
   serverId?: string;
   webhookId?: string;
+}
+
+interface WebhookRotateOptions extends WebhookIdOptions {
+  yes?: boolean;
 }
 
 interface WebhookDeliveriesOptions {
@@ -175,9 +181,11 @@ export function register(program: Command): void {
       "Channel to post webhook messages to (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)",
     )
     .requiredOption("--name <name>", "Webhook name (1-64 chars)")
-    .option(
-      "--type <type>",
-      `Webhook type: ${VALID_TYPES.join(" | ")} (default: generic)`,
+    .addOption(
+      new Option(
+        "--type <type>",
+        `Webhook type: ${VALID_TYPES.join(" | ")} (default: generic)`,
+      ).choices([...VALID_TYPES]),
     )
     .action(
       runHandler<WebhookCreateOptions>(async (opts, ctx) => {
@@ -185,15 +193,6 @@ export function register(program: Command): void {
           throw new CliError({
             code: "E_USAGE",
             message: "--name is required",
-          });
-        }
-        if (
-          opts.type &&
-          !VALID_TYPES.includes(opts.type as (typeof VALID_TYPES)[number])
-        ) {
-          throw new CliError({
-            code: "E_USAGE",
-            message: `--type must be one of: ${VALID_TYPES.join(", ")}`,
           });
         }
         const serverId = resolveServerId(opts.serverId, ctx);
@@ -219,6 +218,7 @@ export function register(program: Command): void {
       "commune-cli webhook create --server-id srv_abc --channel-id ch_1 --name grafana-hook --type grafana",
     ],
     exitCodes: [0, 2, 3, 4, 5, 7, 8, 9],
+    optionResolvedFrom: resolvedFromDefaults(["--server-id", "--channel-id"]),
   });
 
   // -- list ---------------------------------------------------------------
@@ -240,6 +240,8 @@ export function register(program: Command): void {
     summary: "List all webhooks in a server (NDJSON stream)",
     examples: ["commune-cli webhook list --server-id srv_abc"],
     exitCodes: [0, 2, 4, 8, 9],
+    streaming: true,
+    optionResolvedFrom: resolvedFromDefaults(["--server-id"]),
   });
 
   // -- rotate -------------------------------------------------------------
@@ -253,14 +255,20 @@ export function register(program: Command): void {
       "Server containing the webhook (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
     )
     .requiredOption("--webhook-id <id>", "Webhook to rotate")
+    .option("--yes", "Confirm destructive operation")
     .action(
-      runHandler<WebhookIdOptions>(async (opts, ctx) => {
+      runHandler<WebhookRotateOptions>(async (opts, ctx) => {
         if (!opts.webhookId) {
           throw new CliError({
             code: "E_USAGE",
             message: "--webhook-id is required",
           });
         }
+        assertYesOrThrow(opts.yes, {
+          message: "refusing to rotate the webhook secret without --yes",
+          hint: "`webhook rotate` invalidates the current token immediately — re-run with --yes to confirm.",
+          commandName: "commune-cli webhook rotate",
+        });
         const serverId = resolveServerId(opts.serverId, ctx);
         const result = await rotateWebhook(ctx.client, {
           serverId,
@@ -277,9 +285,10 @@ export function register(program: Command): void {
   withMeta(rotateCmd, {
     summary: "Regenerate the webhook secret (new token shown ONCE)",
     examples: [
-      "commune-cli webhook rotate --server-id srv_abc --webhook-id wh_1",
+      "commune-cli webhook rotate --server-id srv_abc --webhook-id wh_1 --yes",
     ],
     exitCodes: [0, 2, 4, 5, 8, 9],
+    optionResolvedFrom: resolvedFromDefaults(["--server-id"]),
   });
 
   // -- test ---------------------------------------------------------------
@@ -315,6 +324,7 @@ export function register(program: Command): void {
       "commune-cli webhook test --server-id srv_abc --webhook-id wh_1",
     ],
     exitCodes: [0, 2, 4, 5, 8, 9],
+    optionResolvedFrom: resolvedFromDefaults(["--server-id"]),
   });
 
   // -- deliveries ---------------------------------------------------------
@@ -366,6 +376,8 @@ export function register(program: Command): void {
       "commune-cli webhook deliveries --server-id srv_abc --webhook-id wh_1 --limit 10",
     ],
     exitCodes: [0, 2, 4, 5, 8, 9],
+    streaming: true,
+    optionResolvedFrom: resolvedFromDefaults(["--server-id"]),
   });
 
   withMeta(webhook, {

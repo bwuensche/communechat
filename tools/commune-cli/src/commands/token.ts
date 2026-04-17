@@ -6,7 +6,12 @@
 // envelope so agents can capture it with jq.
 
 import type { Command } from "commander";
-import { emitSuccess, runHandler, withMeta } from "./_helpers";
+import {
+  assertYesOrThrow,
+  emitSuccess,
+  runHandler,
+  withMeta,
+} from "./_helpers";
 import { CliError } from "../lib/errors";
 import { writeStream } from "../lib/output";
 import type { CliClient, WithRequestId } from "../lib/client";
@@ -15,6 +20,10 @@ interface TokenCreateOptions {
   name?: string;
   scopes?: string;
   expiresDays?: string;
+}
+
+interface TokenRevokeOptions {
+  yes?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -136,14 +145,16 @@ export function register(program: Command): void {
     summary: "List all active API tokens for the authenticated user",
     examples: ["commune-cli token list", "commune-cli token list --json"],
     exitCodes: [0, 4, 8, 9],
+    streaming: true,
   });
 
   const revokeCmd = token
     .command("revoke")
     .description("Revoke an API token by ID (soft-deletes it)")
     .argument("<tokenId>", "ID of the token to revoke")
+    .option("--yes", "Confirm destructive operation")
     .action(
-      runHandler(async (_opts, ctx, cmd) => {
+      runHandler<TokenRevokeOptions>(async (opts, ctx, cmd) => {
         const tokenId = cmd.args[0];
         if (!tokenId) {
           throw new CliError({
@@ -151,6 +162,11 @@ export function register(program: Command): void {
             message: "Token ID is required",
           });
         }
+        assertYesOrThrow(opts.yes, {
+          message: "refusing to revoke without --yes",
+          hint: "`token revoke` is destructive — re-run with --yes to confirm.",
+          commandName: "commune-cli token revoke",
+        });
         const result = await revokeToken(ctx.client, tokenId);
         emitSuccess(result.data, { requestId: result.requestId });
       }),
@@ -158,7 +174,7 @@ export function register(program: Command): void {
 
   withMeta(revokeCmd, {
     summary: "Revoke an API token by ID",
-    examples: ["commune-cli token revoke tok_abc123"],
+    examples: ["commune-cli token revoke tok_abc123 --yes"],
     exitCodes: [0, 2, 4, 5, 8, 9],
   });
 

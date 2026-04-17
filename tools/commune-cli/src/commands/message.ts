@@ -4,6 +4,7 @@ import type { Command } from "commander";
 import {
   emitSuccess,
   resolveChannelId,
+  resolvedFromDefaults,
   runHandler,
   withMeta,
 } from "./_helpers";
@@ -110,6 +111,7 @@ export function register(program: Command): void {
       "commune-cli message send --channel-id ch_abc --content 'hi' --nonce deadbeef",
     ],
     exitCodes: [0, 2, 3, 4, 5, 7, 8, 9],
+    optionResolvedFrom: resolvedFromDefaults(["--channel-id"]),
   });
 
   const listCmd = message
@@ -147,6 +149,8 @@ export function register(program: Command): void {
       "commune-cli message list --channel-id ch_abc --before msg_xyz",
     ],
     exitCodes: [0, 2, 4, 5, 8, 9],
+    streaming: true,
+    optionResolvedFrom: resolvedFromDefaults(["--channel-id"]),
   });
 
   withMeta(message, {

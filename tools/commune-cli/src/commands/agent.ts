@@ -22,6 +22,7 @@ import {
   assertYesOrThrow,
   emitSuccess,
   resolveChannelId,
+  resolvedFromDefaults,
   runHandler,
   splitCsv,
   unwrapResult,
@@ -386,6 +387,7 @@ export function register(program: Command): void {
       "commune-cli agent context --channel-id ch_abc --include members,pins",
     ],
     exitCodes: [0, 2, 3, 4, 5, 8, 9],
+    optionResolvedFrom: resolvedFromDefaults(["--channel-id"]),
   });
 
   // -- activity -----------------------------------------------------------
@@ -420,6 +422,7 @@ export function register(program: Command): void {
       "commune-cli agent activity --channel-id ch_abc --since 2026-04-17T10:00:00Z",
     ],
     exitCodes: [0, 2, 3, 4, 5, 8, 9],
+    optionResolvedFrom: resolvedFromDefaults(["--channel-id"]),
   });
 
   withMeta(agent, {

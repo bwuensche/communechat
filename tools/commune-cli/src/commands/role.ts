@@ -24,6 +24,7 @@ import type { Command } from "commander";
 import {
   emitSuccess,
   resolveServerId,
+  resolvedFromDefaults,
   runHandler,
   splitCsv,
   withMeta,
@@ -363,6 +364,7 @@ export function register(program: Command): void {
     summary: "List every role in a server",
     examples: ["commune-cli role list --server-id srv_abc"],
     exitCodes: [0, 2, 4, 5, 8, 9],
+    optionResolvedFrom: resolvedFromDefaults(["--server-id"]),
   });
 
   // -- create -------------------------------------------------------------
@@ -406,6 +408,7 @@ export function register(program: Command): void {
       "commune-cli role create --server-id srv_abc --name viewers --permissions 1024",
     ],
     exitCodes: [0, 2, 3, 4, 5, 6, 8, 9],
+    optionResolvedFrom: resolvedFromDefaults(["--server-id"]),
   });
 
   // -- patch --------------------------------------------------------------
@@ -506,6 +509,7 @@ export function register(program: Command): void {
       "commune-cli role assign --server-id srv_abc --user-id u_x --role-ids r_mod,r_writer",
     ],
     exitCodes: [0, 2, 3, 4, 5, 8, 9],
+    optionResolvedFrom: resolvedFromDefaults(["--server-id"]),
   });
 
   // -- add (convenience, read-modify-write) ------------------------------
@@ -548,6 +552,7 @@ export function register(program: Command): void {
       "commune-cli role add --server-id srv_abc --user-id u_x --role-id r_writer",
     ],
     exitCodes: [0, 2, 3, 4, 5, 8, 9],
+    optionResolvedFrom: resolvedFromDefaults(["--server-id"]),
   });
 
   // -- permissions --describe (local) ------------------------------------

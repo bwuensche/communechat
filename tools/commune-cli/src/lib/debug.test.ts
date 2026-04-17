@@ -486,3 +486,145 @@ describe("header redaction (security)", () => {
     expect(setCookie).toContain("HttpOnly"); // attributes preserved
   });
 });
+
+describe("body redaction (security)", () => {
+  it("redacts password field in a request body (debug mode)", async () => {
+    const passwordHash = "a".repeat(64);
+    const fetchMock = vi.fn(async () =>
+      makeResponse(200, { ok: true }, { "x-request-id": "req_pw" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch, {
+      debug: true,
+    });
+
+    const lines = await captureStderr(async () => {
+      await client.raw("/api/v1/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: "u@test.com", password: passwordHash }),
+      });
+    });
+
+    const req = parseLine(lines, 0);
+    expect(req.data.body).not.toContain(passwordHash);
+    expect(req.data.body).toContain('"password":"<redacted>"');
+    expect(req.data.body).toContain("u@test.com"); // non-sensitive preserved
+  });
+
+  it("redacts password field in trace mode (full body, not truncated)", async () => {
+    const passwordHash = "b".repeat(64);
+    const fetchMock = vi.fn(async () =>
+      makeResponse(200, { ok: true }, { "x-request-id": "req_pw_trace" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch, {
+      trace: true,
+    });
+
+    const lines = await captureStderr(async () => {
+      await client.raw("/api/v1/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email: "u@test.com", password: passwordHash }),
+      });
+    });
+
+    const req = parseLine(lines, 0);
+    expect(req.data.body).not.toContain(passwordHash);
+    expect(req.data.body).toContain('"password":"<redacted>"');
+  });
+
+  it("redacts token field in a trace response body", async () => {
+    const rawToken = "cmc_abc123def456ghi789jkl012mno345";
+    const fetchMock = vi.fn(async () =>
+      makeResponse(
+        201,
+        { ok: true, value: { id: "tok_1", name: "ci", token: rawToken } },
+        { "x-request-id": "req_tok" },
+      ),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch, {
+      trace: true,
+    });
+
+    const lines = await captureStderr(async () => {
+      await client.raw("/api/v1/tokens", {
+        method: "POST",
+        body: JSON.stringify({ name: "ci", scopes: ["messages:send"] }),
+      });
+    });
+
+    const res = parseLine(lines, 1);
+    expect(res.data.body).not.toContain(rawToken);
+    expect(res.data.body).toContain('"token":"<redacted>"');
+    expect(res.data.body).toContain('"id":"tok_1"'); // non-sensitive preserved
+  });
+
+  it("redacts nested sensitive fields (wrapped envelopes)", async () => {
+    const webhookSecret = "whsec_" + "x".repeat(40);
+    const fetchMock = vi.fn(async () =>
+      makeResponse(
+        200,
+        {
+          ok: true,
+          value: {
+            webhook: { id: "wh_1", webhookSecret, url: "https://example.com" },
+          },
+        },
+        { "x-request-id": "req_wh" },
+      ),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch, {
+      trace: true,
+    });
+
+    const lines = await captureStderr(async () => {
+      await client.raw("/api/v1/servers/srv_1/webhooks/wh_1/rotate", {
+        method: "POST",
+      });
+    });
+
+    const res = parseLine(lines, 1);
+    expect(res.data.body).not.toContain(webhookSecret);
+    expect(res.data.body).toContain('"webhookSecret":"<redacted>"');
+    expect(res.data.body).toContain("https://example.com");
+  });
+
+  it("passes non-JSON request bodies through unchanged", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeResponse(200, { ok: true }, { "x-request-id": "req_text" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch, {
+      trace: true,
+    });
+
+    const lines = await captureStderr(async () => {
+      await client.raw("/api/v1/webhooks/generic", {
+        method: "POST",
+        body: "plaintext not-json body",
+      });
+    });
+
+    const req = parseLine(lines, 0);
+    expect(req.data.body).toBe("plaintext not-json body");
+  });
+
+  it("preserves null values on sensitive field names", async () => {
+    // A field literally set to null carries no secret; leave it as-is so
+    // agents can tell "present but null" apart from "redacted value".
+    const fetchMock = vi.fn(async () =>
+      makeResponse(200, { ok: true }, { "x-request-id": "req_null" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch, {
+      trace: true,
+    });
+
+    const lines = await captureStderr(async () => {
+      await client.raw("/api/v1/x", {
+        method: "POST",
+        body: JSON.stringify({ token: null, name: "keep" }),
+      });
+    });
+
+    const req = parseLine(lines, 0);
+    expect(req.data.body).toContain('"token":null');
+    expect(req.data.body).toContain('"name":"keep"');
+  });
+});

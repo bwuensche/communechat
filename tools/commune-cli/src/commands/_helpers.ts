@@ -174,6 +174,45 @@ export function assertYesOrThrow(
 }
 
 /**
+ * Canonical resolution chains for the `--server-id` / `--channel-id`
+ * defaults-from-profile flags, surfaced in `schema --json` via
+ * `CommandOption.resolvedFrom` so agents don't have to scrape
+ * descriptions to learn the P10 precedence.
+ *
+ * Kept in one place so every site declares the identical chain. If you
+ * add a new flag that resolves against profile defaults, add its chain
+ * here and thread it through `withMeta({optionResolvedFrom: …})`.
+ */
+const RESOLUTION_CHAINS: Record<
+  "--server-id" | "--channel-id",
+  readonly string[]
+> = {
+  "--server-id": ["flag", "env:COMMUNE_SERVER_ID", "profile:defaults.serverId"],
+  "--channel-id": [
+    "flag",
+    "env:COMMUNE_CHANNEL_ID",
+    "profile:defaults.channelId",
+  ],
+};
+
+/**
+ * Build the `optionResolvedFrom` map for a command's `withMeta` call.
+ * Pass the flag names the command accepts via its `--server-id` /
+ * `--channel-id` options (use both when the command takes both). The
+ * emitted schema walker clones each chain at emit time, so the reference
+ * shared across call sites here is safe.
+ */
+export function resolvedFromDefaults(
+  flags: Array<"--server-id" | "--channel-id">,
+): Record<string, readonly string[]> {
+  const out: Record<string, readonly string[]> = {};
+  for (const flag of flags) {
+    out[flag] = RESOLUTION_CHAINS[flag];
+  }
+  return out;
+}
+
+/**
  * Resolution precedence for `--server-id` / `--channel-id`:
  *   1. Explicit flag value
  *   2. Environment variable (COMMUNE_SERVER_ID / COMMUNE_CHANNEL_ID)

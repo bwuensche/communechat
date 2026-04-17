@@ -1,6 +1,11 @@
 import type { Command } from "commander";
 
-import { resolveChannelIdOptional, runHandler, withMeta } from "./_helpers";
+import {
+  resolveChannelIdOptional,
+  resolvedFromDefaults,
+  runHandler,
+  withMeta,
+} from "./_helpers";
 import { CliError } from "../lib/errors";
 import { WsClient } from "../lib/ws-client";
 import { writeAsyncStream } from "../lib/output";
@@ -197,6 +202,8 @@ export function register(program: Command): void {
       "commune-cli events tail --channel-id ch_abc --type message:new,typing:update",
     ],
     exitCodes: [0, 2, 4, 8],
+    streaming: true,
+    optionResolvedFrom: resolvedFromDefaults(["--channel-id"]),
   });
 
   withMeta(events, {
