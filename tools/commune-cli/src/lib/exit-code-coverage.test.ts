@@ -55,6 +55,11 @@ const COVERED: Record<string, number[]> = {
   "message send": [0, 3, 4, 5, 7, 8, 9], // 2 via (I)
   "message list": [0, 4, 5, 8, 9], // 2 via (I)
 
+  // invite.test.ts
+  "invite preview": [0, 3, 5, 7, 8, 9], // 2 via (I)
+  "invite join": [0, 3, 4, 5, 6, 7, 8, 9], // 2 via (I)
+  "invite create": [0, 3, 4, 5, 7, 8, 9], // 2 via (I)
+
   // file.test.ts
   "file upload": [0, 2, 3, 4, 5, 7, 8, 9],
   "file get": [0, 2, 3, 4, 5, 8, 9],
@@ -157,8 +162,8 @@ describe("exit code coverage meta-test", () => {
   const program = buildFullProgram();
   const commands = walkProgram(program);
 
-  it("schema walker still reports 76 leaf commands", () => {
-    expect(commands.length).toBe(76);
+  it("schema walker still reports 79 leaf commands", () => {
+    expect(commands.length).toBe(79);
   });
 
   it("coverage registry has an entry for every leaf command", () => {

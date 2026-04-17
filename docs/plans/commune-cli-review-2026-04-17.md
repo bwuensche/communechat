@@ -38,7 +38,7 @@
 
 ## P1 — meaningful quality gains
 
-- [ ] **COV — invite commands.** Gateway has `/invites/:code`, `/:code/join`, `/servers/:id/invites`. Without CLI surface, multi-user bootstraps still need curl — and invites are literally part of the DESIGN §1 motivating 17-curl chain. Add `invite preview`, `invite join`, `invite create`.
+- [x] **COV — invite commands.** Gateway has `/invites/:code`, `/:code/join`, `/servers/:id/invites`. Without CLI surface, multi-user bootstraps still need curl — and invites are literally part of the DESIGN §1 motivating 17-curl chain. Add `invite preview`, `invite join`, `invite create`.
 - [ ] **COV — message edit/delete/reactions.** Routes exist at `apps/gateway/src/modules/messages/routes.ts:170,227,265,320`. Agent workflows (`/feature`, `frontend-test`) hit this daily.
 - [ ] **COV — server/channel list + get.** Needed to verify existing state before invoking bootstrap.
 - [x] **DX — schema metadata gaps.** In `src/lib/schema.ts:19-42`, add:

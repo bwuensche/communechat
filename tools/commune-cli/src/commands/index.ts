@@ -15,6 +15,7 @@ import * as userCmd from "./user";
 import * as serverCmd from "./server";
 import * as channelCmd from "./channel";
 import * as messageCmd from "./message";
+import * as inviteCmd from "./invite";
 import * as fileCmd from "./file";
 import * as roleCmd from "./role";
 import * as dmCmd from "./dm";
@@ -43,6 +44,7 @@ export const NOUN_MODULES: readonly CommandModule[] = [
   serverCmd,
   channelCmd,
   messageCmd,
+  inviteCmd,
   fileCmd,
   roleCmd,
   dmCmd,
