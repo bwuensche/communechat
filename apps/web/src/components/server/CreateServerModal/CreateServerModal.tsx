@@ -1,5 +1,3 @@
-// Create server modal component
-
 import { useState, useRef, useEffect, useActionState } from "react";
 import { useServerStore } from "../../../stores/servers";
 import { useFocusTrap } from "../../../hooks/useFocusTrap";
@@ -12,11 +10,39 @@ interface CreateServerModalProps {
 
 type FormState = { error: string | null; success: boolean };
 
+const ALLOWED_ICON_TYPES = ["image/png", "image/jpeg", "image/gif"];
+const MAX_ICON_BYTES = 8 * 1024 * 1024;
+
+function CameraIcon({
+  size,
+  strokeWidth,
+}: {
+  size: number;
+  strokeWidth: number;
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+      <circle cx="12" cy="13" r="4" />
+    </svg>
+  );
+}
+
 export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [iconFile, setIconFile] = useState<File | null>(null);
   const [iconPreview, setIconPreview] = useState<string | null>(null);
+  const [iconError, setIconError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { createServer } = useServerStore();
@@ -42,13 +68,21 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
     { error: null, success: false },
   );
 
-  // Focus trap for accessibility
+  useEffect(() => {
+    if (!iconFile) {
+      setIconPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(iconFile);
+    setIconPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [iconFile]);
+
   const focusTrapRef = useFocusTrap<HTMLDivElement>({
     isActive: isOpen,
     restoreFocus: true,
   });
 
-  // Handle Escape key
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isOpen) {
@@ -57,32 +91,46 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
     };
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  // Close on success
   useEffect(() => {
     if (formState.success) {
       handleClose();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formState.success]);
 
   if (!isOpen) return null;
 
   const handleIconChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setIconFile(file);
-      const reader = new FileReader();
-      reader.onload = () => setIconPreview(reader.result as string);
-      reader.readAsDataURL(file);
+    e.target.value = "";
+    if (!file) return;
+
+    if (!ALLOWED_ICON_TYPES.includes(file.type)) {
+      setIconError("Must be a PNG, JPG, or GIF.");
+      return;
     }
+    if (file.size > MAX_ICON_BYTES) {
+      setIconError("File must be under 8 MB.");
+      return;
+    }
+
+    setIconError(null);
+    setIconFile(file);
+  };
+
+  const handleRemoveIcon = () => {
+    setIconFile(null);
+    setIconError(null);
   };
 
   const handleClose = () => {
     setName("");
     setDescription("");
     setIconFile(null);
-    setIconPreview(null);
+    setIconError(null);
     onClose();
   };
 
@@ -120,32 +168,58 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
         </p>
 
         <form action={submitAction}>
-          <div className={styles.iconUpload}>
+          <div className={styles.iconSection}>
             <button
               type="button"
               className={styles.iconButton}
               onClick={() => fileInputRef.current?.click()}
+              disabled={isPending}
+              aria-label={
+                iconPreview ? "Change server logo" : "Upload server logo"
+              }
             >
               {iconPreview ? (
-                <img
-                  src={iconPreview}
-                  alt="Server icon"
-                  className={styles.iconPreview}
-                />
+                <>
+                  <img
+                    src={iconPreview}
+                    alt="Server icon preview"
+                    className={styles.iconPreview}
+                  />
+                  <div className={styles.iconOverlay} aria-hidden="true">
+                    <CameraIcon size={18} strokeWidth={2} />
+                    <span className={styles.overlayLabel}>Change</span>
+                  </div>
+                </>
               ) : (
-                <div className={styles.iconPlaceholder}>
-                  <span className={styles.cameraIcon}>+</span>
-                  <span className={styles.uploadText}>Upload</span>
+                <div className={styles.iconPlaceholder} aria-hidden="true">
+                  <CameraIcon size={22} strokeWidth={1.5} />
+                  <span className={styles.placeholderLabel}>Upload logo</span>
                 </div>
               )}
             </button>
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/png,image/jpeg,image/gif"
+              accept="image/png,image/jpeg,image/gif,.png,.jpg,.jpeg,.gif"
               onChange={handleIconChange}
               className={styles.fileInput}
+              tabIndex={-1}
+              aria-hidden="true"
             />
+            {iconPreview && !isPending && (
+              <button
+                type="button"
+                className={styles.removeButton}
+                onClick={handleRemoveIcon}
+              >
+                Remove
+              </button>
+            )}
+            {iconError && (
+              <p className={styles.iconError} role="alert">
+                {iconError}
+              </p>
+            )}
           </div>
 
           <label className={styles.label}>
