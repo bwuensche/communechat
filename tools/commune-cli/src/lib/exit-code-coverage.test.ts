@@ -47,6 +47,8 @@ const COVERED: Record<string, number[]> = {
 
   // server.test.ts
   "server create": [0, 3, 4, 5, 6, 7, 8, 9], // 2 via (I)
+  "server list": [0, 4, 8, 9],
+  "server get": [0, 4, 5, 8, 9], // 2 via (I) + positional guard
 
   // channel.test.ts
   "channel create": [0, 3, 4, 5, 8, 9], // 2 via (I)
@@ -167,8 +169,8 @@ describe("exit code coverage meta-test", () => {
   const program = buildFullProgram();
   const commands = walkProgram(program);
 
-  it("schema walker still reports 84 leaf commands", () => {
-    expect(commands.length).toBe(84);
+  it("schema walker still reports 86 leaf commands", () => {
+    expect(commands.length).toBe(86);
   });
 
   it("coverage registry has an entry for every leaf command", () => {
