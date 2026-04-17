@@ -267,6 +267,19 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
       "Enforced in service layer via self/owner or session-bound checks (with membership checks where applicable).",
   },
   {
+    // F064: multipart file upload — same UPLOAD_ARTIFACTS gate as the JSON
+    // create route, with channel-level dispatch when `channelId` is set.
+    method: "POST",
+    path: "/api/v1/artifacts/upload",
+    visibility: "authenticated",
+    auth: "jwt",
+    authorization: "permission",
+    requiredPermissions: ["UPLOAD_ARTIFACTS"],
+    requiredScopes: ["server"],
+    rationale:
+      "F064: create an artifact from an uploaded file. Reuses UPLOAD_ARTIFACTS permission (server-level, or channel-level when channelId is provided).",
+  },
+  {
     method: "DELETE",
     path: "/api/v1/artifacts/:id",
     visibility: "authenticated",

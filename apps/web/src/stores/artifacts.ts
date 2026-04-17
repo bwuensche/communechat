@@ -14,7 +14,12 @@ import type {
   ArtifactLockReleasedEvent,
 } from "@commune/types";
 import { api } from "../lib/rpc";
-import { apiCall, ApiError, withLoading } from "../lib/api-helpers";
+import {
+  apiCall,
+  ApiError,
+  formDataFetch,
+  withLoading,
+} from "../lib/api-helpers";
 import { useWebSocketStore } from "./websocket";
 
 /**
@@ -118,6 +123,22 @@ interface ArtifactState {
     content: string;
     metadata?: Record<string, unknown>;
   }) => Promise<Artifact>;
+  /**
+   * F064: Create an artifact from an uploaded file. Posts multipart to
+   * `POST /api/v1/artifacts/upload`; the gateway infers `ArtifactType`
+   * from MIME/extension and defaults `title` to the filename when not
+   * provided. FormData uploads bypass the typed RPC client (same
+   * established pattern as avatar/file uploads).
+   */
+  uploadArtifactFile: (
+    file: File,
+    opts: {
+      serverId: string;
+      channelId?: string;
+      title?: string;
+      summary?: string;
+    },
+  ) => Promise<Artifact>;
   updateArtifact: (
     id: string,
     data: {
@@ -276,6 +297,29 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
         );
         // WS broadcast will add it to the list
         return result.value;
+      },
+      { rethrow: true },
+    ) as Promise<Artifact>;
+  },
+
+  uploadArtifactFile: async (file, opts) => {
+    return withLoading(
+      set as (partial: Record<string, unknown>) => void,
+      async () => {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("serverId", opts.serverId);
+        if (opts.channelId) fd.append("channelId", opts.channelId);
+        if (opts.title) fd.append("title", opts.title);
+        if (opts.summary) fd.append("summary", opts.summary);
+        const body = await formDataFetch<{ ok: boolean; value: Artifact }>(
+          "/api/v1/artifacts/upload",
+          "POST",
+          fd,
+          "Failed to upload artifact",
+        );
+        // WS broadcast will add it to the list (handleArtifactCreated).
+        return body.value;
       },
       { rethrow: true },
     ) as Promise<Artifact>;

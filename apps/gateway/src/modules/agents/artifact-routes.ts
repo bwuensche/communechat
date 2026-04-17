@@ -12,6 +12,7 @@ import {
   checkChannelEditArtifacts,
 } from "../../platform/permissions";
 import { serviceError } from "../../platform/route-helpers";
+import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
 import * as artifactService from "./artifact-service";
 import {
   acquireArtifactLock,
@@ -20,7 +21,14 @@ import {
 import {
   broadcastArtifactEvent,
   fetchEditorIdentity,
+  reportArtifactUploadOutcome,
 } from "./artifact-service";
+import {
+  MAX_UPLOAD_BYTES,
+  encodeFileToContent,
+  filenameToTitle,
+  inferArtifactType,
+} from "./artifact-upload-helpers";
 import { rateLimit } from "@commune/gateway-shared";
 
 // ============================================================================
@@ -104,6 +112,179 @@ export const artifactRoutes = new Hono()
       return c.json(result, 201);
     },
   )
+  /**
+   * F064: Create an artifact by uploading a file (multipart/form-data).
+   *
+   * Fields: file (required), serverId (required), channelId?, title?, summary?.
+   * Server infers artifactType from MIME / extension (5 types: markdown /
+   * html / json / text / image). Text types are stored as UTF-8 in
+   * `artifacts.content`; images are stored as `data:<mime>;base64,...`
+   * matching the rendering path in `ArtifactViewer`. Title defaults to
+   * the filename without extension when not provided.
+   *
+   * Reuses the `UPLOAD_ARTIFACTS` permission gate (channel-level when
+   * `channelId` is set, else server-level) and the existing `fileUpload`
+   * rate-limit bucket (30/min/user).
+   */
+  .post("/artifacts/upload", authMiddleware, async (c) => {
+    const userId = c.get("userId")!;
+
+    // Rate limit BEFORE parsing multipart — cheap Redis roundtrip vs
+    // buffering up to 5 MB.
+    const rl = await checkRateLimitGeneric(
+      userId,
+      "artifactUpload",
+      RATE_LIMITS.fileUpload,
+    );
+    if (!rl.allowed) {
+      return c.json(
+        {
+          code: "RATE_LIMITED",
+          message: "Too many artifact uploads. Try again shortly.",
+        },
+        429,
+      );
+    }
+
+    let formData: FormData;
+    try {
+      formData = await c.req.formData();
+    } catch {
+      return c.json(
+        { code: "INVALID_INPUT", message: "Invalid multipart body" },
+        400,
+      );
+    }
+
+    const file = formData.get("file");
+    if (!file || !(file instanceof File)) {
+      return c.json(
+        { code: "INVALID_INPUT", message: "No file provided" },
+        400,
+      );
+    }
+
+    const serverIdRaw = formData.get("serverId");
+    const serverId =
+      typeof serverIdRaw === "string" && serverIdRaw.length > 0
+        ? serverIdRaw
+        : null;
+    if (!serverId) {
+      return c.json(
+        { code: "INVALID_INPUT", message: "serverId is required" },
+        400,
+      );
+    }
+    if (!z.string().uuid().safeParse(serverId).success) {
+      return c.json(
+        { code: "INVALID_INPUT", message: "serverId must be a UUID" },
+        400,
+      );
+    }
+
+    const channelIdRaw = formData.get("channelId");
+    const channelId =
+      typeof channelIdRaw === "string" && channelIdRaw.length > 0
+        ? channelIdRaw
+        : undefined;
+    if (channelId && !z.string().uuid().safeParse(channelId).success) {
+      return c.json(
+        { code: "INVALID_INPUT", message: "channelId must be a UUID" },
+        400,
+      );
+    }
+
+    // Enforce raw-bytes cap BEFORE inferring type / encoding. Images that
+    // pass this check still need a second check after base64 encoding; we
+    // do that below post-encoding.
+    if (file.size > MAX_UPLOAD_BYTES) {
+      reportArtifactUploadOutcome("rejected_too_large");
+      return c.json(
+        {
+          code: "TOO_LARGE",
+          message: `File exceeds the ${MAX_UPLOAD_BYTES / (1024 * 1024)}MB artifact size limit`,
+        },
+        413,
+      );
+    }
+
+    const artifactType = inferArtifactType(file.type, file.name);
+    if (!artifactType) {
+      reportArtifactUploadOutcome("rejected_unsupported");
+      return c.json(
+        {
+          code: "UNSUPPORTED_TYPE",
+          message:
+            "Unsupported file type. Upload a markdown, html, json, text, or image file.",
+        },
+        400,
+      );
+    }
+
+    const permCheck = channelId
+      ? await checkChannelUploadArtifacts(userId, channelId)
+      : await checkUploadArtifactsPermission(userId, serverId);
+    if (!permCheck.ok) return serviceError(c, permCheck.error);
+
+    const content = await encodeFileToContent(file, artifactType);
+    if (Buffer.byteLength(content, "utf8") > MAX_UPLOAD_BYTES) {
+      // Base64 image pushed us over the DB cap even though raw bytes fit.
+      reportArtifactUploadOutcome("rejected_too_large");
+      return c.json(
+        {
+          code: "TOO_LARGE",
+          message:
+            "Encoded artifact content exceeds the 5MB limit. Try a smaller image.",
+        },
+        413,
+      );
+    }
+
+    const titleRaw = formData.get("title");
+    const title =
+      typeof titleRaw === "string" && titleRaw.trim().length > 0
+        ? titleRaw.trim()
+        : filenameToTitle(file.name);
+    if (title.length > 255) {
+      return c.json(
+        { code: "INVALID_INPUT", message: "title exceeds 255 characters" },
+        400,
+      );
+    }
+
+    const summaryRaw = formData.get("summary");
+    const summary =
+      typeof summaryRaw === "string" && summaryRaw.length > 0
+        ? summaryRaw
+        : undefined;
+    if (summary && summary.length > 500) {
+      return c.json(
+        { code: "INVALID_INPUT", message: "summary exceeds 500 characters" },
+        400,
+      );
+    }
+
+    const result = await artifactService.createArtifact(userId, {
+      serverId,
+      ...(channelId ? { channelId } : {}),
+      type: artifactType,
+      title,
+      ...(summary ? { summary } : {}),
+      content,
+      metadata: {
+        // Persist source-file details for future auditability / display.
+        upload: {
+          filename: file.name,
+          contentType: file.type || "application/octet-stream",
+          size: file.size,
+        },
+      },
+    });
+    if (!result.ok) return serviceError(c, result.error);
+
+    reportArtifactUploadOutcome("success");
+    return c.json(result, 201);
+  })
   /**
    * List artifacts with optional filters, search, and cursor-based pagination.
    * Requires VIEW_ARTIFACTS permission.

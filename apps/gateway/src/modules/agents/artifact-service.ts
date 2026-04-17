@@ -52,6 +52,18 @@ export function setArtifactSaveMetrics(c: MetricsCounter): void {
 }
 
 /**
+ * F064: report an artifact-upload outcome on the existing
+ * `artifact_save_total` counter. Reuses the `type` label with three new
+ * values (`upload_success`, `upload_rejected_unsupported`,
+ * `upload_rejected_too_large`) instead of adding a parallel counter.
+ */
+export function reportArtifactUploadOutcome(
+  outcome: "success" | "rejected_unsupported" | "rejected_too_large",
+): void {
+  artifactSaveCounter?.inc({ type: `upload_${outcome}` });
+}
+
+/**
  * Label shape for `artifact_content_bytes` histogram (ARCH-012).
  *   - `type` — save lifecycle stage: "create" | "save" | "restore"
  *   - `artifact_type` — the artifact's content type (markdown/json/text/...)

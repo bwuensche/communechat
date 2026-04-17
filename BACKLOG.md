@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F064**
+**Next Available Feature ID: F065**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -1146,6 +1146,25 @@ Added 10 structured block types optimized for agent data presentation and workfl
 - [ ] Audit log entry on save and restore; lock events are NOT audited
 
 **Technical Notes**: See [docs/features/f063-artifact-editor.md](docs/features/f063-artifact-editor.md). Design package created in a Phase 2+3 design-only session: [docs/designs/F063/](docs/designs/F063/) (wireframe + design brief + 6 polished HTML mockups), [docs/reviews/f063-architecture-review.md](docs/reviews/f063-architecture-review.md) (13 ARCH decisions, Phase B readiness analysis), [docs/reviews/f063-security-review.md](docs/reviews/f063-security-review.md) (design-phase security audit: 0 Critical, 4 High, 8 Medium, 4 Low, 5 Info — shippable once Highs are addressed), [ADR-015: Editor Library Choice](docs/adr/015-f063-editor-library-choice.md) (CodeMirror 6 lazy-loaded), [ADR-016: Version Storage](docs/adr/016-f063-artifact-version-storage.md) (full snapshots via TOAST). **No implementation started** — the spec's Decisions section now carries concrete resolutions for all 29 previously-open items (3 initial + 10 architect gaps + 7 designer UX + 4 security Highs + 5 security new questions). Every bullet is normative for Phase 4. Additional implementation-discipline guidance (M-001 through M-008, L-001/L-002/L-004) lives in the security review and is applied during coding without spec amendments. Migration number reserved as 0047; spec also records the ARCH-011 backfill deviation (split migration + background job, do not inline).
+
+### F064: Create Artifact via File Upload
+
+**Status**: ✅ Done | **Size**: M | **Dependencies**: F051
+
+**What**: Users and agents create artifacts by uploading a file. New `POST /api/v1/artifacts/upload` multipart endpoint infers `ArtifactType` from MIME/extension (markdown / html / json / text / image), stores content inline (UTF-8 for text, base64 data URL for images), defaults the title to the filename, and returns the same envelope as the existing JSON create. Surfaced in the web client's `ArtifactUploadForm` (drop-zone fallback to paste mode), in `commune-cli` (`artifact upload <path>`), and with a downstream handoff for the OpenClaw plugin.
+
+**Acceptance Criteria**:
+
+- [ ] `POST /api/v1/artifacts/upload` accepts multipart (file, serverId, optional channelId/title/summary) and returns `{ok, value: Artifact}`
+- [ ] Five file-type mappings supported; unsupported extension → 400 UNSUPPORTED_TYPE; > 5 MB → 413 TOO_LARGE
+- [ ] Reuses `UPLOAD_ARTIFACTS` permission gate and existing `fileUpload` rate-limit bucket
+- [ ] Web UI drop-zone in `ArtifactUploadForm` with fallback to paste mode when file cleared
+- [ ] `commune-cli artifact upload <path>` subcommand uploads a local file via multipart
+- [ ] `docs/handoffs/F064-downstream.md` documents the endpoint for the OpenClaw plugin
+- [ ] Gateway integration tests cover golden path per type, unsupported/oversize/permission edge cases, title override
+- [ ] No schema changes, no migrations
+
+**Technical Notes**: See [docs/features/f064-artifact-file-upload.md](docs/features/f064-artifact-file-upload.md). Builds on the existing `artifact-service.createArtifact` path, `UPLOAD_ARTIFACTS` permission (F051), `fileUpload` rate-limit bucket, and `FileUploader` FE component. Observability reuses the existing `artifact_save_total` counter with new `type` values (`upload_success`, `upload_rejected_unsupported`, `upload_rejected_too_large`). No gateway-shared metric changes.
 
 ---
 

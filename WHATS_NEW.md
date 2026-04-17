@@ -12,6 +12,25 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-17: F064 — Create artifact via file upload
+
+New `POST /api/v1/artifacts/upload` multipart endpoint lets users and agents turn a file on disk into an artifact in one step. The server infers `ArtifactType` from MIME/extension (markdown / html / json / text / image), stores content inline (UTF-8 for text types; `data:<mime>;base64,...` for images), and defaults the title to the filename without extension. Same `UPLOAD_ARTIFACTS` permission gate as the existing JSON create, same `fileUpload` rate-limit bucket. 5 MB content cap preserved.
+
+**Surfaces**:
+
+- Web: `ArtifactUploadForm` now opens with a drop-zone. Drop a file → title prefills, type/content fields hide, `Upload Artifact` submits multipart. Clearing the file reveals the existing paste mode.
+- CLI: `commune-cli artifact upload <path>` (optional `--title`, `--summary`, `--channel-id`). Mirrors the `file upload` FormData pattern.
+- Gateway: new route + pure helpers in `apps/gateway/src/modules/agents/artifact-upload-helpers.ts`. Uploaded source details (`filename`, `contentType`, `size`) persist under `artifacts.metadata.upload` for future auditability.
+- Shared types: `SUPPORTED_UPLOAD_MIME_TYPES` + `inferArtifactTypeFromMime()` exported from `@commune/types` so the UI validator and the server agree on what's uploadable.
+
+**Observability**: reuses the existing `artifact_save_total` counter with new `type` values (`upload_success`, `upload_rejected_unsupported`, `upload_rejected_too_large`). No new metric registration, no gateway-shared changes.
+
+**Downstream handoff**: `docs/handoffs/F064-downstream.md` captures the contract for the OpenClaw Commune plugin — the plugin's `commune_upload_artifact` tool still sends `content` as a UTF-8 string and should be extended in a follow-up session to route through the new multipart endpoint when given binary input.
+
+**Verified**: 998 gateway unit tests, 782 CLI tests (776 + 6 new `uploadArtifactFile` handler tests), 1033 web tests, all typecheck + lint clean. Integration tests live in `apps/gateway/src/__integration__/artifact-upload.test.ts` (8 scenarios); run via `pnpm --filter @commune/gateway test:integration` against a live gateway on :3333.
+
+**Files**: `apps/gateway/src/modules/agents/{artifact-routes.ts, artifact-service.ts, artifact-upload-helpers.ts (new)}`, `apps/gateway/src/platform/route-security.ts`, `apps/gateway/src/__integration__/artifact-upload.test.ts` (new), `packages/types/src/agent.ts`, `apps/web/src/components/ai/ArtifactUploadForm/{ArtifactUploadForm.tsx, ArtifactUploadForm.module.css}`, `apps/web/src/stores/artifacts.ts`, `tools/commune-cli/src/commands/{artifact.ts, artifact.test.ts}`, `tools/commune-cli/src/lib/exit-code-coverage.test.ts`, `docs/features/f064-artifact-file-upload.md`, `docs/handoffs/F064-downstream.md`, `BACKLOG.md`.
+
 ### 2026-04-17: commune-cli Phase 7.0 — Tier 1 gateway surface expansion
 
 Closed the biggest agent-facing gaps between the gateway's ~140 REST routes and commune-cli's coverage. Schema walker grows 50 → 76 leaf commands across 4 new nouns: **`artifact`** (11 commands), **`agent`** (6), **`thread`** (6), **`read-state`** (3).

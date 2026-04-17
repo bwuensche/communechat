@@ -290,6 +290,10 @@ GET    /agents/:userId/activity              → { events: ActivityEvent[], hasM
 // Artifacts (F045)
 POST   /artifacts                            → Artifact
        // Token auth, scope: agent:artifacts. Body: { serverId, channelId?, type, title, summary?, content, metadata? }
+POST   /artifacts/upload                     → Artifact
+       // F064: multipart/form-data. Fields: file (File), serverId, channelId?, title?, summary?.
+       // Server infers artifactType from MIME/extension (markdown/html/json/text/image).
+       // Title defaults to filename without extension. Reuses UPLOAD_ARTIFACTS + fileUpload rate-limit bucket.
 GET    /artifacts                            → { artifacts: Artifact[], hasMore: boolean }
        // Query: serverId?, channelId?, authorId?, type?, limit?
 GET    /artifacts/:id                        → Artifact

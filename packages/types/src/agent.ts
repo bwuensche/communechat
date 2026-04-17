@@ -230,6 +230,70 @@ export interface ApiTokenCreateResponse {
 /** Artifact types */
 export type ArtifactType = "html" | "markdown" | "json" | "image" | "text";
 
+/**
+ * F064: MIME types accepted by `POST /api/v1/artifacts/upload`. Shared
+ * between the gateway route validator and the web client's drop-zone so
+ * UI and server agree on what's uploadable.
+ */
+export const SUPPORTED_UPLOAD_MIME_TYPES: readonly string[] = [
+  "text/markdown",
+  "text/html",
+  "application/json",
+  "text/plain",
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/svg+xml",
+];
+
+/**
+ * F064: Infer an `ArtifactType` from a file's reported MIME type and
+ * filename. Returns `null` when the file is not a supported artifact source.
+ *
+ * MIME is consulted first; extension is the fallback when the browser
+ * reports a generic type (e.g. `application/octet-stream`). This mirrors
+ * the pattern used by the channel-files route (`modules/files/service.ts`).
+ */
+export function inferArtifactTypeFromMime(
+  mime: string | null | undefined,
+  filename: string,
+): ArtifactType | null {
+  const normalizedMime = (mime ?? "").trim().toLowerCase().split(";")[0] ?? "";
+  const ext = filename.includes(".")
+    ? "." + filename.split(".").pop()!.toLowerCase()
+    : "";
+
+  if (
+    normalizedMime === "text/markdown" ||
+    ext === ".md" ||
+    ext === ".markdown"
+  ) {
+    return "markdown";
+  }
+  if (normalizedMime === "text/html" || ext === ".html" || ext === ".htm") {
+    return "html";
+  }
+  if (normalizedMime === "application/json" || ext === ".json") {
+    return "json";
+  }
+  if (normalizedMime === "text/plain" || ext === ".txt") {
+    return "text";
+  }
+  if (
+    normalizedMime.startsWith("image/") ||
+    ext === ".png" ||
+    ext === ".jpg" ||
+    ext === ".jpeg" ||
+    ext === ".gif" ||
+    ext === ".webp" ||
+    ext === ".svg"
+  ) {
+    return "image";
+  }
+  return null;
+}
+
 /** Compact artifact reference for message display (F058) */
 export interface ArtifactRef {
   id: string;

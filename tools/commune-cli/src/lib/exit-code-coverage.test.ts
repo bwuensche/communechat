@@ -109,6 +109,7 @@ const COVERED: Record<string, number[]> = {
 
   // artifact.test.ts
   "artifact create": [0, 3, 4, 5, 8, 9], // 2 via (I)
+  "artifact upload": [0, 3, 4, 5, 7, 8, 9], // F064; 2 via fs-missing handler guard
   "artifact list": [0, 3, 4, 8, 9], // 2 via (I)
   "artifact get": [0, 4, 5, 8, 9], // 2 via (I)
   "artifact save": [0, 3, 4, 5, 6, 7, 8, 9], // 2 via (I)
@@ -171,8 +172,8 @@ describe("exit code coverage meta-test", () => {
   const program = buildFullProgram();
   const commands = walkProgram(program);
 
-  it("schema walker still reports 88 leaf commands", () => {
-    expect(commands.length).toBe(88);
+  it("schema walker still reports 89 leaf commands", () => {
+    expect(commands.length).toBe(89);
   });
 
   it("coverage registry has an entry for every leaf command", () => {

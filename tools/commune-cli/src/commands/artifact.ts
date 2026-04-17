@@ -1,7 +1,8 @@
-// `commune-cli artifact {create,list,get,save,versions,version-get,restore,lock,unlock,delete,render}`
+// `commune-cli artifact {create,upload,list,get,save,versions,version-get,restore,lock,unlock,delete,render}`
 //
 // Gateway routes (see apps/gateway/src/modules/agents/artifact-routes.ts):
 //   POST   /api/v1/artifacts                                 create
+//   POST   /api/v1/artifacts/upload                          create via file upload (F064, multipart)
 //   GET    /api/v1/artifacts?serverId=…                      list
 //   GET    /api/v1/artifacts/:id                             get (metadata + content)
 //   PUT    /api/v1/artifacts/:id                             save (optimistic concurrency)
@@ -15,8 +16,9 @@
 //
 // Auth: JWT with the appropriate permission (VIEW_ARTIFACTS /
 // EDIT_ARTIFACTS / UPLOAD_ARTIFACTS / MANAGE_ARTIFACTS) on the artifact's
-// server or channel. Artifact content up to 5 MB on create/save; the wire
-// body is JSON (no multipart). Response envelope is `{ok: true, value: T}`.
+// server or channel. Artifact content up to 5 MB on create/save. The JSON
+// create route uses a string `content`; `upload` uses multipart (field
+// "file"). Response envelope is `{ok: true, value: T}`.
 
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -67,6 +69,13 @@ interface ArtifactCreateOptions {
   content?: string;
   contentFile?: string;
   metadata?: string;
+}
+
+interface ArtifactUploadOptions {
+  serverId?: string;
+  channelId?: string;
+  title?: string;
+  summary?: string;
 }
 
 interface ArtifactListOptions {
@@ -190,6 +199,68 @@ export async function createArtifact(
     data: { artifact: unwrapResult<unknown>(res.data) },
     requestId: res.requestId,
   };
+}
+
+/**
+ * F064: Upload a local file as a new artifact via multipart POST. The
+ * gateway infers the artifact type from the file's MIME / extension and
+ * defaults the title to the filename (minus extension) when not provided.
+ */
+export async function uploadArtifactFile(
+  client: CliClient,
+  opts: {
+    serverId: string;
+    channelId?: string;
+    path: string;
+    title?: string;
+    summary?: string;
+  },
+): Promise<WithRequestId<{ artifact: unknown }>> {
+  let bytes: Buffer;
+  try {
+    bytes = await fs.readFile(opts.path);
+  } catch (err) {
+    throw new CliError({
+      code: "E_USAGE",
+      message: `Could not read file: ${opts.path}`,
+      hint: "Check the path exists and is readable.",
+      cause: err,
+    });
+  }
+
+  const filename = path.basename(opts.path);
+  const form = new FormData();
+  form.set("file", new Blob([bytes as unknown as BlobPart]), filename);
+  form.set("serverId", opts.serverId);
+  if (opts.channelId) form.set("channelId", opts.channelId);
+  if (opts.title) form.set("title", opts.title);
+  if (opts.summary) form.set("summary", opts.summary);
+
+  // rawResponse + noTimeout mirrors the `file.ts` upload path — large
+  // files on slow links shouldn't hit the 15 s default transport timeout.
+  const response = await client.rawResponse("/api/v1/artifacts/upload", {
+    method: "POST",
+    body: form,
+    headers: {},
+    noTimeout: true,
+  });
+
+  const requestId = requestIdFromResponse(response);
+  const body = await parseResponseBody(response);
+  if (!response.ok) {
+    throw cliErrorFromResponse(response.status, body, requestId);
+  }
+
+  const envelope = body as { ok?: boolean; value?: unknown } | null;
+  const artifact = envelope?.value;
+  if (!artifact) {
+    throw new CliError({
+      code: "E_SERVER",
+      message: "Upload succeeded but response body had no `value` field",
+      requestId,
+    });
+  }
+  return { data: { artifact }, requestId };
 }
 
 export async function listArtifacts(
@@ -544,6 +615,53 @@ export function register(program: Command): void {
       "commune-cli artifact create --type markdown --title notes --content '# hello'",
     ],
     exitCodes: [0, 2, 3, 4, 5, 8, 9],
+    optionResolvedFrom: resolvedFromDefaults(["--server-id"]),
+  });
+
+  // -- upload (F064) ------------------------------------------------------
+  const uploadCmd = artifact
+    .command("upload")
+    .description(
+      "Create an artifact by uploading a local file (multipart). Server infers type from MIME/extension.",
+    )
+    .argument("<path>", "Local path to the file to upload")
+    .option(
+      "--server-id <id>",
+      "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+    )
+    .option("--channel-id <id>", "Optional channel scope for the artifact")
+    .option(
+      "--title <title>",
+      "Title (1-255 chars). Defaults to the filename without extension.",
+    )
+    .option("--summary <text>", "Summary (max 500 chars)")
+    .action(
+      runHandler<ArtifactUploadOptions>(async (opts, ctx, cmd) => {
+        const filePath = cmd.args[0];
+        if (!filePath) {
+          throw new CliError({
+            code: "E_USAGE",
+            message: "<path> is required",
+          });
+        }
+        const serverId = resolveServerId(opts.serverId, ctx);
+        const result = await uploadArtifactFile(ctx.client, {
+          serverId,
+          ...(opts.channelId ? { channelId: opts.channelId } : {}),
+          path: filePath,
+          ...(opts.title ? { title: opts.title } : {}),
+          ...(opts.summary ? { summary: opts.summary } : {}),
+        });
+        emitSuccess(result.data, { requestId: result.requestId });
+      }),
+    );
+  withMeta(uploadCmd, {
+    summary: "Upload a local file as a new artifact",
+    examples: [
+      "commune-cli artifact upload ./notes.md",
+      "commune-cli artifact upload ./diagram.png --title 'System Diagram'",
+    ],
+    exitCodes: [0, 2, 3, 4, 5, 7, 8, 9],
     optionResolvedFrom: resolvedFromDefaults(["--server-id"]),
   });
 

@@ -1,7 +1,10 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import path from "node:path";
+import os from "node:os";
 
 import {
   createArtifact,
@@ -15,6 +18,7 @@ import {
   restoreArtifactVersion,
   saveArtifact,
   unlockArtifact,
+  uploadArtifactFile,
 } from "./artifact";
 import { makeClient, makeJsonResponse } from "./_test-helpers";
 
@@ -375,5 +379,185 @@ describe("artifact.renderArtifact", () => {
     await expect(
       renderArtifact(client, "art_1", { kind: "metadata" }),
     ).rejects.toMatchObject({ code: "E_NOT_FOUND", exitCode: 5 });
+  });
+});
+
+// ===========================================================================
+// uploadArtifactFile (F064)
+// ===========================================================================
+
+describe("artifact.uploadArtifactFile", () => {
+  let uploadTmpDir: string;
+
+  beforeEach(async () => {
+    uploadTmpDir = await fs.mkdtemp(
+      path.join(os.tmpdir(), "commune-cli-artifact-upload-"),
+    );
+  });
+  afterEach(async () => {
+    await fs.rm(uploadTmpDir, { recursive: true, force: true });
+  });
+
+  it("POSTs multipart form data to /api/v1/artifacts/upload and unwraps the envelope (exit 0)", async () => {
+    const fixture = path.join(uploadTmpDir, "hello.md");
+    await fs.writeFile(fixture, "# Hi");
+
+    const captured: { url?: string; method?: string; body?: BodyInit | null } =
+      {};
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        captured.url = String(input);
+        captured.method = init?.method;
+        captured.body = init?.body ?? null;
+        return makeJsonResponse(
+          201,
+          {
+            ok: true,
+            value: {
+              id: "art_1",
+              type: "markdown",
+              title: "hello",
+              content: "# Hi",
+            },
+          },
+          { "x-request-id": "req_upload" },
+        );
+      },
+    );
+
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const result = await uploadArtifactFile(client, {
+      serverId: "srv_1",
+      path: fixture,
+    });
+
+    expect(result.data.artifact).toMatchObject({
+      id: "art_1",
+      type: "markdown",
+    });
+    expect(result.requestId).toBe("req_upload");
+    expect(captured.url).toContain("/api/v1/artifacts/upload");
+    expect(captured.method).toBe("POST");
+    expect(captured.body).toBeInstanceOf(FormData);
+    const form = captured.body as FormData;
+    expect((form.get("file") as File).name).toBe("hello.md");
+    expect(form.get("serverId")).toBe("srv_1");
+  });
+
+  it("forwards channelId, title, and summary when provided", async () => {
+    const fixture = path.join(uploadTmpDir, "raw.json");
+    await fs.writeFile(fixture, '{"k":1}');
+
+    let form: FormData | undefined;
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        form = init?.body as FormData;
+        return makeJsonResponse(201, {
+          ok: true,
+          value: { id: "art_2" },
+        });
+      },
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await uploadArtifactFile(client, {
+      serverId: "srv_1",
+      channelId: "ch_1",
+      path: fixture,
+      title: "Custom",
+      summary: "blurb",
+    });
+
+    expect(form?.get("channelId")).toBe("ch_1");
+    expect(form?.get("title")).toBe("Custom");
+    expect(form?.get("summary")).toBe("blurb");
+  });
+
+  it("throws E_USAGE when the local file is missing (exit 2)", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, { message: "should not reach here" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      uploadArtifactFile(client, {
+        serverId: "srv_1",
+        path: path.join(uploadTmpDir, "missing.md"),
+      }),
+    ).rejects.toMatchObject({ code: "E_USAGE", exitCode: 2 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("maps a 400 UNSUPPORTED_TYPE to E_VALIDATION (exit 3)", async () => {
+    const fixture = path.join(uploadTmpDir, "mystery.pdf");
+    await fs.writeFile(fixture, "nope");
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(400, {
+        code: "UNSUPPORTED_TYPE",
+        message: "Unsupported file type",
+      }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      uploadArtifactFile(client, { serverId: "srv_1", path: fixture }),
+    ).rejects.toMatchObject({ code: "E_VALIDATION", exitCode: 3 });
+  });
+
+  it("maps a 403 response to E_AUTH (exit 4)", async () => {
+    const fixture = path.join(uploadTmpDir, "r.md");
+    await fs.writeFile(fixture, "x");
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(403, { code: "FORBIDDEN", message: "no perms" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      uploadArtifactFile(client, { serverId: "srv_1", path: fixture }),
+    ).rejects.toMatchObject({ code: "E_AUTH", exitCode: 4 });
+  });
+
+  it("maps a 404 response to E_NOT_FOUND (exit 5)", async () => {
+    const fixture = path.join(uploadTmpDir, "r.md");
+    await fs.writeFile(fixture, "x");
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(404, { code: "NOT_FOUND", message: "no server" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      uploadArtifactFile(client, { serverId: "srv_1", path: fixture }),
+    ).rejects.toMatchObject({ code: "E_NOT_FOUND", exitCode: 5 });
+  });
+
+  it("maps a 429 response to E_RATE_LIMITED (exit 7)", async () => {
+    const fixture = path.join(uploadTmpDir, "r.md");
+    await fs.writeFile(fixture, "x");
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(429, { code: "RATE_LIMITED", message: "slow down" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      uploadArtifactFile(client, { serverId: "srv_1", path: fixture }),
+    ).rejects.toMatchObject({ code: "E_RATE_LIMITED", exitCode: 7 });
+  });
+
+  it("maps a 500 response to E_SERVER (exit 9)", async () => {
+    const fixture = path.join(uploadTmpDir, "r.md");
+    await fs.writeFile(fixture, "x");
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, { message: "boom" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      uploadArtifactFile(client, { serverId: "srv_1", path: fixture }),
+    ).rejects.toMatchObject({ code: "E_SERVER", exitCode: 9 });
+  });
+
+  it("throws E_NETWORK on fetch failure (exit 8)", async () => {
+    const fixture = path.join(uploadTmpDir, "r.md");
+    await fs.writeFile(fixture, "x");
+    const fetchMock = vi.fn(async () => {
+      throw new Error("ECONNREFUSED");
+    });
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      uploadArtifactFile(client, { serverId: "srv_1", path: fixture }),
+    ).rejects.toMatchObject({ code: "E_NETWORK", exitCode: 8 });
   });
 });
