@@ -15,12 +15,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   updateArtifact,
+  uploadArtifactFile,
   ArtifactApiError,
   ArtifactLockHeldError,
   ArtifactLockExpiringError,
   ArtifactVersionConflictError,
   ArtifactUnsupportedTypeError,
   ArtifactContentTooLargeError,
+  ArtifactTooLargeError,
   ArtifactNotFoundError,
   ArtifactForbiddenError,
   ArtifactRateLimitedError,
@@ -350,5 +352,269 @@ describe("updateArtifact — typed error decoding", () => {
       expect((err as ArtifactApiError).code).toBe("TEAPOT");
       expect((err as ArtifactApiError).status).toBe(418);
     }
+  });
+});
+
+// ─── F064: uploadArtifactFile ─────────────────────────────────────────
+
+/**
+ * Helper: base64-encode a UTF-8 string using only web-standard APIs
+ * (matches the helper's decode path in artifacts.ts).
+ */
+function b64encode(s: string): string {
+  const bytes = new TextEncoder().encode(s);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
+  return btoa(bin);
+}
+
+function uploadOkResponse(artifact: Partial<Artifact>): Response {
+  return {
+    ok: true,
+    status: 201,
+    json: () =>
+      Promise.resolve({
+        ok: true,
+        value: {
+          id: "art-upload-1",
+          type: "markdown",
+          title: "README",
+          content: "# Hello",
+          createdAt: "2026-04-17T00:00:00.000Z",
+          updatedAt: "2026-04-17T00:00:00.000Z",
+          ...artifact,
+        },
+      }),
+    text: () => Promise.resolve(""),
+  } as unknown as Response;
+}
+
+function parseFormDataCall(
+  calls: unknown[][],
+  callIndex: number,
+): { path: string; form: FormData } {
+  const call = calls[callIndex]!;
+  const path = call[1] as string;
+  const form = call[2] as FormData;
+  return { path, form };
+}
+
+describe("uploadArtifactFile — happy path", () => {
+  let runtime: CommuneRuntime;
+  let uploadFn: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    uploadFn = vi.fn().mockResolvedValue(uploadOkResponse({}));
+    runtime = createMockRuntime(vi.fn());
+    runtime.http.upload = uploadFn;
+  });
+
+  it("POSTs multipart to artifacts/upload with the decoded file", async () => {
+    const result = await uploadArtifactFile(runtime, {
+      serverId: "11111111-1111-1111-1111-111111111111",
+      channelId: "22222222-2222-2222-2222-222222222222",
+      title: "README",
+      file: {
+        mimeType: "text/markdown",
+        base64EncodedContent: b64encode("# Hello"),
+        filename: "README.md",
+      },
+    });
+
+    expect(uploadFn).toHaveBeenCalledTimes(1);
+    const { path, form } = parseFormDataCall(uploadFn.mock.calls, 0);
+    expect(path).toBe("artifacts/upload");
+    expect(form).toBeInstanceOf(FormData);
+    expect(form.get("serverId")).toBe("11111111-1111-1111-1111-111111111111");
+    expect(form.get("channelId")).toBe("22222222-2222-2222-2222-222222222222");
+    expect(form.get("title")).toBe("README");
+
+    const file = form.get("file") as File;
+    expect(file).toBeInstanceOf(Blob);
+    expect(file.type).toBe("text/markdown");
+    const fileText = await file.text();
+    expect(fileText).toBe("# Hello");
+
+    // Envelope unwrapped
+    expect(result.id).toBe("art-upload-1");
+    expect(result.type).toBe("markdown");
+  });
+
+  it("uploads a binary image (PNG) preserving bytes and MIME", async () => {
+    // A tiny 4-byte PNG-ish binary payload
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    let bin = "";
+    for (const b of bytes) bin += String.fromCharCode(b);
+    const base64 = btoa(bin);
+
+    uploadFn.mockResolvedValueOnce(
+      uploadOkResponse({ id: "art-png-1", type: "image" }),
+    );
+
+    const result = await uploadArtifactFile(runtime, {
+      serverId: "11111111-1111-1111-1111-111111111111",
+      file: {
+        mimeType: "image/png",
+        base64EncodedContent: base64,
+        filename: "pixel.png",
+      },
+    });
+
+    expect(result.type).toBe("image");
+    const { form } = parseFormDataCall(uploadFn.mock.calls, 0);
+    const file = form.get("file") as File;
+    expect(file.type).toBe("image/png");
+    const roundtrip = new Uint8Array(await file.arrayBuffer());
+    expect(Array.from(roundtrip)).toEqual([0x89, 0x50, 0x4e, 0x47]);
+  });
+
+  it("omits optional fields when not provided", async () => {
+    await uploadArtifactFile(runtime, {
+      serverId: "11111111-1111-1111-1111-111111111111",
+      file: {
+        mimeType: "text/markdown",
+        base64EncodedContent: b64encode("# Hello"),
+        filename: "README.md",
+      },
+    });
+    const { form } = parseFormDataCall(uploadFn.mock.calls, 0);
+    expect(form.get("channelId")).toBeNull();
+    expect(form.get("title")).toBeNull();
+    expect(form.get("summary")).toBeNull();
+  });
+});
+
+describe("uploadArtifactFile — client-side rejects (no network)", () => {
+  let runtime: CommuneRuntime;
+  let uploadFn: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    uploadFn = vi.fn();
+    runtime = createMockRuntime(vi.fn());
+    runtime.http.upload = uploadFn;
+  });
+
+  it("rejects an unsupported MIME before calling upload", async () => {
+    await expect(
+      uploadArtifactFile(runtime, {
+        serverId: "11111111-1111-1111-1111-111111111111",
+        file: {
+          mimeType: "application/x-msdownload",
+          base64EncodedContent: b64encode("MZ"),
+          filename: "evil.exe",
+        },
+      }),
+    ).rejects.toBeInstanceOf(ArtifactUnsupportedTypeError);
+    expect(uploadFn).not.toHaveBeenCalled();
+  });
+
+  it("rejects decoded payloads over 5 MB before calling upload", async () => {
+    // 5 MB + 1 byte of 'x' → decoded length > MAX_CONTENT_SIZE
+    const payload = "x".repeat(5 * 1024 * 1024 + 1);
+    await expect(
+      uploadArtifactFile(runtime, {
+        serverId: "11111111-1111-1111-1111-111111111111",
+        file: {
+          mimeType: "text/plain",
+          base64EncodedContent: b64encode(payload),
+          filename: "huge.txt",
+        },
+      }),
+    ).rejects.toBeInstanceOf(ArtifactTooLargeError);
+    expect(uploadFn).not.toHaveBeenCalled();
+  });
+
+  it("rejects missing required file fields before calling upload", async () => {
+    await expect(
+      uploadArtifactFile(runtime, {
+        serverId: "11111111-1111-1111-1111-111111111111",
+        file: {
+          mimeType: "",
+          base64EncodedContent: "IyBIaQ==",
+          filename: "README.md",
+        },
+      }),
+    ).rejects.toThrow(/mimeType.*base64EncodedContent.*filename/);
+    expect(uploadFn).not.toHaveBeenCalled();
+  });
+
+  it("rejects title > 255 characters before calling upload", async () => {
+    await expect(
+      uploadArtifactFile(runtime, {
+        serverId: "11111111-1111-1111-1111-111111111111",
+        title: "x".repeat(256),
+        file: {
+          mimeType: "text/markdown",
+          base64EncodedContent: b64encode("# Hi"),
+          filename: "README.md",
+        },
+      }),
+    ).rejects.toThrow(/title must be 1-255/);
+    expect(uploadFn).not.toHaveBeenCalled();
+  });
+});
+
+describe("uploadArtifactFile — server error mapping", () => {
+  let runtime: CommuneRuntime;
+  let uploadFn: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    uploadFn = vi.fn();
+    runtime = createMockRuntime(vi.fn());
+    runtime.http.upload = uploadFn;
+  });
+
+  async function callOnce(): Promise<void> {
+    await uploadArtifactFile(runtime, {
+      serverId: "11111111-1111-1111-1111-111111111111",
+      file: {
+        mimeType: "text/markdown",
+        base64EncodedContent: b64encode("# Hi"),
+        filename: "README.md",
+      },
+    });
+  }
+
+  it("maps 400 UNSUPPORTED_TYPE to ArtifactUnsupportedTypeError", async () => {
+    uploadFn.mockResolvedValueOnce(
+      errorResponse(400, { code: "UNSUPPORTED_TYPE", message: "bad mime" }),
+    );
+    await expect(callOnce()).rejects.toBeInstanceOf(
+      ArtifactUnsupportedTypeError,
+    );
+  });
+
+  it("maps 413 TOO_LARGE to ArtifactTooLargeError", async () => {
+    uploadFn.mockResolvedValueOnce(
+      errorResponse(413, { code: "TOO_LARGE", message: "over 5 MB" }),
+    );
+    await expect(callOnce()).rejects.toBeInstanceOf(ArtifactTooLargeError);
+  });
+
+  it("maps 429 RATE_LIMITED to ArtifactRateLimitedError", async () => {
+    uploadFn.mockResolvedValueOnce(
+      errorResponse(429, { code: "RATE_LIMITED", message: "slow down" }),
+    );
+    await expect(callOnce()).rejects.toBeInstanceOf(ArtifactRateLimitedError);
+  });
+
+  it("maps 403 to ArtifactForbiddenError", async () => {
+    uploadFn.mockResolvedValueOnce(
+      errorResponse(403, {
+        code: "PERMISSION_DENIED",
+        message: "no UPLOAD_ARTIFACTS",
+      }),
+    );
+    await expect(callOnce()).rejects.toBeInstanceOf(ArtifactForbiddenError);
+  });
+
+  it("wraps 5xx in HttpStatusError (not ArtifactApiError)", async () => {
+    uploadFn.mockResolvedValueOnce(
+      errorResponse(503, { message: "gateway down" }),
+    );
+    await expect(callOnce()).rejects.not.toBeInstanceOf(ArtifactApiError);
   });
 });

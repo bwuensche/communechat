@@ -30,6 +30,32 @@ Nothing else on the plugin side. F060 added **API token scopes and REST routes**
 
 ---
 
+## 2026-04-17 — F064 Artifact file-upload input
+
+**Headline**: The `commune_upload_artifact` tool now accepts a binary file via an optional `file` input (`{ mimeType, base64EncodedContent, filename }`). Agents can create image artifacts and upload pre-existing markdown/html/json/text files without hand-crafting base64 into the `content` string. Existing callers passing `content` + `contentType` keep working unchanged.
+
+**Operator action**: `none`. Same config, same permission, same tool name. The plugin reuses the existing `enableArtifacts` flag and the bot's existing `UPLOAD_ARTIFACTS` permission.
+
+**Config changes**: `none`.
+
+**Minimum Commune gateway**: a build containing the F064 multipart upload endpoint (`POST /api/v1/artifacts/upload`). Older gateways return 404 for the new path; the plugin's inline-content path still works against them, so a mixed rollout only means file-upload attempts fail with a 404 error.
+
+**What changed in the plugin**:
+
+- `openclaw-commune/src/artifacts.ts` — new `uploadArtifactFile(runtime, options)` helper POSTs `multipart/form-data` to `/api/v1/artifacts/upload` via `runtime.http.upload`. Pre-validates MIME + decoded size client-side so unsupported/oversized inputs fail fast. New `ArtifactTooLargeError` class maps to the gateway's 413 `TOO_LARGE` response (distinct from the existing 400 `CONTENT_TOO_LARGE`).
+- `openclaw-commune/src/tools/commune-artifacts.ts` — tool schema gains an optional `file` input. `content` / `contentType` are now optional; exactly one of (`content` + `contentType`) or (`file`) must be present. Typed errors (`ArtifactUnsupportedTypeError`, `ArtifactTooLargeError`, `ArtifactForbiddenError`, `ArtifactRateLimitedError`) surface as agent-friendly text results.
+- `openclaw-commune/src/types/plugin-sdk.ts` — local mirror of `SUPPORTED_UPLOAD_MIME_TYPES` and `inferArtifactTypeFromMime` (kept standalone per the plugin's "do not import `@commune/types`" contract — see `meta-version.ts`).
+
+**MIME allowlist** (must match exactly; checked client-side before the network call):
+
+`text/markdown`, `text/html`, `application/json`, `text/plain`, `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `image/svg+xml`.
+
+**Rollback**: safe in both directions. Downgrading the plugin while the gateway keeps the upload endpoint is fine (the endpoint just stops being used from this plugin). Upgrading the plugin while an older gateway lacks the endpoint produces a clean 404 for file-mode calls; inline-content calls are unaffected.
+
+**Details**: see `docs/handoffs/F064-downstream.md` and `docs/handoffs/F064-openclaw-admin.md` in the `better-chat` repo.
+
+---
+
 ## 2026-04-15 — F063 Artifact editing support (opt-in)
 
 **Headline**: Bot agents can now edit existing artifacts via a new `commune_update_artifact` tool, guarded by optimistic concurrency and the existing F063 soft-lock. Default off — operators opt in deliberately because it also requires granting the `EDIT_ARTIFACTS` permission to the bot's role on the target server.

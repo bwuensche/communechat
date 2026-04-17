@@ -884,6 +884,94 @@ export interface CreateArtifactOptions {
   metadata?: Record<string, unknown>;
 }
 
+// ─── F064: file-upload artifact path ────────────────────────────────
+//
+// Mirrored from packages/types/src/agent.ts per the plugin's
+// standalone-compile contract (see meta-version.ts header). Keep this
+// block in sync with that file when F064 evolves (new MIME types, etc.).
+
+/** F064: MIME types accepted by `POST /api/v1/artifacts/upload`. */
+export const SUPPORTED_UPLOAD_MIME_TYPES: readonly string[] = [
+  "text/markdown",
+  "text/html",
+  "application/json",
+  "text/plain",
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/svg+xml",
+];
+
+/**
+ * F064: lower-case, strip parameters, trim. Shared between MIME lookup
+ * and the client-side allowlist check in `uploadArtifactFile`.
+ */
+export function normalizeMimeType(raw: string | null | undefined): string {
+  return (raw ?? "").trim().toLowerCase().split(";")[0] ?? "";
+}
+
+/**
+ * F064: infer an `ArtifactType` from a file's reported MIME and filename.
+ * Returns `null` for unsupported inputs. MIME is consulted first; filename
+ * extension is the fallback when the runtime reports a generic MIME.
+ */
+export function inferArtifactTypeFromMime(
+  mime: string | null | undefined,
+  filename: string,
+): ArtifactType | null {
+  const normalizedMime = normalizeMimeType(mime);
+  const ext = filename.includes(".")
+    ? "." + filename.split(".").pop()!.toLowerCase()
+    : "";
+
+  if (
+    normalizedMime === "text/markdown" ||
+    ext === ".md" ||
+    ext === ".markdown"
+  ) {
+    return "markdown";
+  }
+  if (normalizedMime === "text/html" || ext === ".html" || ext === ".htm") {
+    return "html";
+  }
+  if (normalizedMime === "application/json" || ext === ".json") {
+    return "json";
+  }
+  if (normalizedMime === "text/plain" || ext === ".txt") {
+    return "text";
+  }
+  if (
+    normalizedMime.startsWith("image/") ||
+    ext === ".png" ||
+    ext === ".jpg" ||
+    ext === ".jpeg" ||
+    ext === ".gif" ||
+    ext === ".webp" ||
+    ext === ".svg"
+  ) {
+    return "image";
+  }
+  return null;
+}
+
+/**
+ * F064: OpenClaw-native file-input shape carried into the plugin. The
+ * runtime decodes `base64EncodedContent` into bytes, wraps in a Blob, and
+ * posts to `/api/v1/artifacts/upload` as multipart form data.
+ */
+export interface UploadArtifactFileOptions {
+  serverId: string;
+  channelId?: string;
+  title?: string;
+  summary?: string;
+  file: {
+    mimeType: string;
+    base64EncodedContent: string;
+    filename: string;
+  };
+}
+
 export interface Artifact {
   id: string;
   type: ArtifactType;

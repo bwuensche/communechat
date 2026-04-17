@@ -20,6 +20,11 @@ import type {
   ListArtifactsOptions,
   ArtifactSummary,
   UpdateArtifactChanges,
+  UploadArtifactFileOptions,
+} from "./types/plugin-sdk.js";
+import {
+  SUPPORTED_UPLOAD_MIME_TYPES,
+  normalizeMimeType,
 } from "./types/plugin-sdk.js";
 import { getDefaultAccountId } from "./threading.js";
 import { sendWithRetry } from "./send-retry.js";
@@ -115,6 +120,19 @@ export class ArtifactContentTooLargeError extends ArtifactApiError {
   }
 }
 
+/**
+ * F064: 413 response from `POST /api/v1/artifacts/upload`. Distinct from
+ * `ArtifactContentTooLargeError` (400 / `CONTENT_TOO_LARGE`) — the gateway
+ * emits `TOO_LARGE` when the raw file or its base64-expanded encoding
+ * exceeds the 5 MB cap on the upload path.
+ */
+export class ArtifactTooLargeError extends ArtifactApiError {
+  override readonly name = "ArtifactTooLargeError";
+  constructor(message: string, body?: Record<string, unknown>) {
+    super("TOO_LARGE", 413, message, body);
+  }
+}
+
 export class ArtifactNotFoundError extends ArtifactApiError {
   override readonly name = "ArtifactNotFoundError";
   constructor(message: string, body?: Record<string, unknown>) {
@@ -176,6 +194,8 @@ function decodeArtifactError(
       return new ArtifactUnsupportedTypeError(message, body);
     case "CONTENT_TOO_LARGE":
       return new ArtifactContentTooLargeError(message, body);
+    case "TOO_LARGE":
+      return new ArtifactTooLargeError(message, body);
     case "NOT_FOUND":
       return new ArtifactNotFoundError(message, body);
     case "RATE_LIMITED":
@@ -192,6 +212,9 @@ function decodeArtifactError(
       }
       if (status === 429) {
         return new ArtifactRateLimitedError(message, body);
+      }
+      if (status === 413) {
+        return new ArtifactTooLargeError(message, body);
       }
       return new ArtifactApiError(
         code ?? `HTTP_${status}`,
@@ -235,6 +258,115 @@ export async function createArtifact(
   }
 
   return (await res.json()) as Artifact;
+}
+
+/**
+ * F064: Upload a binary/text file as a new artifact.
+ * POST artifacts/upload (multipart/form-data)
+ *
+ * Takes an OpenClaw-native file input (base64) and routes through the
+ * gateway's multipart endpoint, which server-side-infers the artifact
+ * `type` from MIME + filename. Performs client-side pre-validation (MIME
+ * allowlist, 5 MB raw-bytes cap, title/summary lengths) so unsupported or
+ * oversized inputs fail fast without a round-trip.
+ *
+ * Not wrapped in `sendWithRetry`: binary uploads have no idempotency key,
+ * so retrying on 5xx would risk orphan artifacts + rate-limit burn.
+ * Matches `createArtifact`'s no-retry stance.
+ */
+export async function uploadArtifactFile(
+  runtime: CommuneRuntime,
+  options: UploadArtifactFileOptions,
+): Promise<Artifact> {
+  const { serverId, channelId, title, summary, file } = options;
+
+  if (!file || !file.base64EncodedContent || !file.mimeType || !file.filename) {
+    throw new Error(
+      "file must include mimeType, base64EncodedContent, and filename",
+    );
+  }
+
+  // Client-side MIME allowlist — fail fast before the multipart round-trip.
+  // The gateway re-validates; this is purely for faster failure + a clearer
+  // agent-facing error than the generic UNSUPPORTED_TYPE text.
+  const normalizedMime = normalizeMimeType(file.mimeType);
+  if (!SUPPORTED_UPLOAD_MIME_TYPES.includes(normalizedMime)) {
+    throw new ArtifactUnsupportedTypeError(
+      `Unsupported file MIME type: ${file.mimeType}. ` +
+        `Supported: ${SUPPORTED_UPLOAD_MIME_TYPES.join(", ")}`,
+    );
+  }
+
+  if (
+    title !== undefined &&
+    (title.length === 0 || title.length > MAX_TITLE_LENGTH)
+  ) {
+    throw new Error(`Artifact title must be 1-${MAX_TITLE_LENGTH} characters`);
+  }
+  if (summary !== undefined && summary.length > 500) {
+    throw new Error("Artifact summary must be 0-500 characters");
+  }
+
+  // Decode base64 using web-standard `atob`. The plugin avoids Node's
+  // `Buffer` elsewhere (see TextEncoder usage in this file and
+  // streaming.ts), keep the pattern consistent.
+  let bytes: Uint8Array;
+  try {
+    const binaryString = atob(file.base64EncodedContent);
+    bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+  } catch {
+    throw new Error("base64EncodedContent is not valid base64");
+  }
+
+  if (bytes.byteLength > MAX_CONTENT_SIZE) {
+    throw new ArtifactTooLargeError(
+      `File exceeds maximum upload size of ${MAX_CONTENT_SIZE} bytes`,
+    );
+  }
+
+  const accountId = getDefaultAccountId(runtime);
+
+  const formData = new FormData();
+  formData.append(
+    "file",
+    new Blob([bytes as BlobPart], { type: normalizedMime }),
+    file.filename,
+  );
+  formData.append("serverId", serverId);
+  if (channelId) formData.append("channelId", channelId);
+  if (title !== undefined) formData.append("title", title);
+  if (summary !== undefined) formData.append("summary", summary);
+
+  const res = await runtime.http.upload(
+    accountId,
+    "artifacts/upload",
+    formData,
+  );
+
+  if (!res.ok) {
+    const rawBody = await res.text();
+    if (res.status >= 400 && res.status < 500) {
+      throw decodeArtifactError(res.status, rawBody);
+    }
+    throw httpError("Failed to upload artifact", res.status, rawBody);
+  }
+
+  // Gateway wraps the artifact in a `{ ok: true, value: Artifact }` envelope
+  // (see apps/gateway/src/modules/agents/artifact-routes.ts — `c.json(result, 201)`
+  // where `result` is the service's Result<Artifact>). Unwrap defensively.
+  const parsed = (await res.json()) as { ok: true; value: Artifact } | Artifact;
+  if (
+    parsed &&
+    typeof parsed === "object" &&
+    "ok" in parsed &&
+    "value" in parsed
+  ) {
+    return (parsed as { ok: true; value: Artifact }).value;
+  }
+  return parsed as Artifact;
 }
 
 /**

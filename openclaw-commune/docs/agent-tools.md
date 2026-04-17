@@ -6,19 +6,35 @@ Tools, hooks, and services are only registered in `full` registration mode. The 
 
 ## commune_upload_artifact
 
-Create a rich content artifact (HTML, Markdown, JSON, or text) in a Commune channel. The artifact renders in Commune's artifact viewer and persists in the artifact list.
+Create a rich content artifact (HTML, Markdown, JSON, text, or image) in a Commune channel. The artifact renders in Commune's artifact viewer and persists in the artifact list.
+
+Two input modes, mutually exclusive per invocation:
+
+1. **Inline content** — provide `content` + `contentType` for a string artifact (existing behaviour).
+2. **File upload (F064)** — provide `file` with a base64-encoded payload; the gateway infers the artifact type from MIME + filename and supports images.
 
 ### Parameters
 
-| Parameter     | Type   | Required | Description                                   |
-| ------------- | ------ | -------- | --------------------------------------------- |
-| `target`      | object | Yes      | `{ channelId: string, serverId: string }`     |
-| `title`       | string | Yes      | Artifact title (max 255 characters)           |
-| `content`     | string | Yes      | Artifact content (max 5MB)                    |
-| `contentType` | enum   | Yes      | `"html"`, `"markdown"`, `"json"`, or `"text"` |
-| `summary`     | string | No       | Short summary of the artifact                 |
+| Parameter     | Type   | Required       | Description                                                                                       |
+| ------------- | ------ | -------------- | ------------------------------------------------------------------------------------------------- |
+| `target`      | object | Yes            | `{ channelId: string, serverId: string }`                                                         |
+| `title`       | string | Inline: yes    | Artifact title (max 255 characters). File mode: optional, defaults to filename without extension. |
+| `content`     | string | Inline: yes    | Artifact content (max 5 MB). Mutually exclusive with `file`.                                      |
+| `contentType` | enum   | Inline: yes    | `"html"`, `"markdown"`, `"json"`, or `"text"`                                                     |
+| `file`        | object | File mode: yes | `{ mimeType, base64EncodedContent, filename }` — see below                                        |
+| `summary`     | string | No             | Short summary of the artifact                                                                     |
 
-### Example
+### File input (F064)
+
+| Field                  | Description                                                                                                                                   |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mimeType`             | One of: `text/markdown`, `text/html`, `application/json`, `text/plain`, `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `image/svg+xml` |
+| `base64EncodedContent` | Base64-encoded file bytes (raw — not a `data:` URL). Max 5 MB after decoding.                                                                 |
+| `filename`             | Original filename. Used as a type-inference fallback and as the default title.                                                                |
+
+### Examples
+
+**Inline (existing):**
 
 ```json
 {
@@ -30,14 +46,30 @@ Create a rich content artifact (HTML, Markdown, JSON, or text) in a Commune chan
 }
 ```
 
+**File upload:**
+
+```json
+{
+  "target": { "channelId": "ch_123", "serverId": "srv_456" },
+  "file": {
+    "mimeType": "image/png",
+    "base64EncodedContent": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB...",
+    "filename": "diagram.png"
+  },
+  "summary": "System architecture overview"
+}
+```
+
 ### Response
+
+Both modes return the created artifact's id, render URL, title, and type:
 
 ```json
 {
   "content": [
     {
       "type": "text",
-      "text": "Artifact created: Q1 Analysis Report (html) — https://commune.example.com/artifacts/art_789/render"
+      "text": "{\"id\":\"art_789\",\"url\":\"https://commune.example.com/api/v1/artifacts/art_789/render\",\"title\":\"diagram\",\"type\":\"image\",\"hint\":\"Use the artifact id in artifactIds when sending a message to attach a preview card\"}"
     }
   ]
 }
@@ -45,9 +77,12 @@ Create a rich content artifact (HTML, Markdown, JSON, or text) in a Commune chan
 
 ### Validation
 
-- Title: 1-255 characters
-- Content: max 5MB (checked via `TextEncoder.encode().byteLength`)
-- Content type: must be one of the four valid types
+- Exactly one of `content` or `file` must be provided (mutually exclusive).
+- Title: 1–255 characters.
+- Summary: 0–500 characters.
+- Content: max 5 MB (inline: `TextEncoder.encode().byteLength`; file: decoded `Uint8Array.byteLength`).
+- File MIME: must be in the supported list (checked client-side before the network call).
+- File mode: server infers `ArtifactType` from MIME + filename; providing `contentType` in file mode is ignored.
 
 ---
 

@@ -1,8 +1,14 @@
 /**
  * Tool: commune_upload_artifact
  *
- * Creates a rich content artifact (HTML, Markdown, JSON, text) in a channel
- * and returns a render URL.
+ * Creates a rich content artifact in a channel and returns a render URL.
+ * Two input modes:
+ *   1. `content` + `contentType` — inline string (html / markdown / json / text).
+ *   2. `file` — OpenClaw-native base64 file, type inferred server-side from
+ *      MIME + filename. Added in F064; routes through the multipart
+ *      `POST /api/v1/artifacts/upload` endpoint and supports images.
+ *
+ * Exactly one input mode must be provided per invocation.
  */
 import { Type } from "@sinclair/typebox";
 import type {
@@ -10,12 +16,25 @@ import type {
   AgentToolDefinition,
   AgentToolResult,
   ArtifactType,
+  UploadArtifactFileOptions,
 } from "../types/plugin-sdk.js";
+import { SUPPORTED_UPLOAD_MIME_TYPES } from "../types/plugin-sdk.js";
 import { buildUrl, getCommuneRuntime } from "../runtime.js";
 import { resolveConfig } from "../config.js";
-import { createArtifact } from "../artifacts.js";
+import {
+  createArtifact,
+  uploadArtifactFile,
+  ArtifactUnsupportedTypeError,
+  ArtifactTooLargeError,
+  ArtifactForbiddenError,
+  ArtifactRateLimitedError,
+} from "../artifacts.js";
 
 const VALID_TYPES = ["html", "markdown", "json", "text"] as const;
+
+function errorResult(text: string): AgentToolResult {
+  return { content: [{ type: "text", text }] };
+}
 
 export function communeUploadArtifact(api: PluginAPI): AgentToolDefinition {
   const pluginConfig = resolveConfig(api.config);
@@ -23,8 +42,10 @@ export function communeUploadArtifact(api: PluginAPI): AgentToolDefinition {
   return {
     name: "commune_upload_artifact",
     description:
-      "Create a rich content artifact (HTML, Markdown, JSON, or text) " +
-      "in a Commune channel. Returns a URL to the rendered artifact.",
+      "Create a rich content artifact (HTML, Markdown, JSON, text, or " +
+      "image) in a Commune channel. Returns a URL to the rendered " +
+      "artifact. Provide either `content` + `contentType` for inline " +
+      "strings, or `file` for a base64-encoded file (type is inferred).",
     parameters: Type.Object({
       target: Type.Object(
         {
@@ -33,18 +54,62 @@ export function communeUploadArtifact(api: PluginAPI): AgentToolDefinition {
         },
         { description: "Target location with channelId and serverId" },
       ),
-      title: Type.String({
-        description: "Artifact title (max 255 characters)",
-      }),
-      content: Type.String({ description: "Artifact content (max 5MB)" }),
-      contentType: Type.Union(
-        [
-          Type.Literal("html"),
-          Type.Literal("markdown"),
-          Type.Literal("json"),
-          Type.Literal("text"),
-        ],
-        { description: "Content type of the artifact" },
+      title: Type.Optional(
+        Type.String({
+          description:
+            "Artifact title (max 255 characters). Required for inline " +
+            "content; optional for file uploads (defaults to the filename " +
+            "without extension).",
+        }),
+      ),
+      content: Type.Optional(
+        Type.String({
+          description:
+            "Inline artifact content (max 5 MB). Use with `contentType`. " +
+            "Mutually exclusive with `file`.",
+        }),
+      ),
+      contentType: Type.Optional(
+        Type.Union(
+          [
+            Type.Literal("html"),
+            Type.Literal("markdown"),
+            Type.Literal("json"),
+            Type.Literal("text"),
+          ],
+          {
+            description:
+              "Content type for inline `content`. Required when `content` " +
+              "is provided; ignored when `file` is provided.",
+          },
+        ),
+      ),
+      file: Type.Optional(
+        Type.Object(
+          {
+            mimeType: Type.String({
+              description:
+                "MIME type of the file (e.g. image/png, text/markdown). " +
+                "Supported: " +
+                SUPPORTED_UPLOAD_MIME_TYPES.join(", "),
+            }),
+            base64EncodedContent: Type.String({
+              description:
+                "Base64-encoded file contents (raw bytes, not a data URL). " +
+                "Max 5 MB decoded.",
+            }),
+            filename: Type.String({
+              description:
+                "Source filename. Used as a fallback for title and for " +
+                "type inference when MIME is generic.",
+            }),
+          },
+          {
+            description:
+              "Upload a file as an artifact. Type is inferred server-side " +
+              "from MIME + filename. Mutually exclusive with `content`.",
+          },
+        ),
       ),
       summary: Type.Optional(
         Type.String({ description: "Optional short summary of the artifact" }),
@@ -56,59 +121,76 @@ export function communeUploadArtifact(api: PluginAPI): AgentToolDefinition {
       params: Record<string, unknown>,
     ): Promise<AgentToolResult> {
       try {
-        const target = params.target as {
-          channelId: string;
-          serverId: string;
-        };
-        const title = params.title as string;
-        const content = params.content as string;
-        const contentType = params.contentType as string;
+        const target = params.target as
+          | { channelId?: string; serverId?: string }
+          | undefined;
+        const title = params.title as string | undefined;
+        const content = params.content as string | undefined;
+        const contentType = params.contentType as string | undefined;
         const summary = params.summary as string | undefined;
+        const file = params.file as
+          | {
+              mimeType?: string;
+              base64EncodedContent?: string;
+              filename?: string;
+            }
+          | undefined;
 
         if (!target?.channelId || !target?.serverId) {
-          return {
-            content: [
-              {
-                type: "text",
-                text: "Error: target must include channelId and serverId",
-              },
-            ],
-          };
+          return errorResult(
+            "Error: target must include channelId and serverId",
+          );
         }
 
-        if (!title || !content || !contentType) {
-          return {
-            content: [
-              {
-                type: "text",
-                text: "Error: title, content, and contentType are required",
-              },
-            ],
-          };
+        // Mutual exclusion: exactly one input mode.
+        const hasContent = content !== undefined && content !== "";
+        const hasFile = file !== undefined;
+        if (hasContent && hasFile) {
+          return errorResult(
+            "Error: provide either `content` + `contentType` OR `file`, not both",
+          );
         }
-
-        if (
-          !VALID_TYPES.includes(contentType as (typeof VALID_TYPES)[number])
-        ) {
-          return {
-            content: [
-              {
-                type: "text",
-                text: `Error: Invalid contentType. Must be one of: ${VALID_TYPES.join(", ")}`,
-              },
-            ],
-          };
+        if (!hasContent && !hasFile) {
+          return errorResult(
+            "Error: provide either `content` + `contentType` (inline) or `file` (upload)",
+          );
         }
 
         const runtime = getCommuneRuntime();
-        const artifact = await createArtifact(runtime, {
-          serverId: target.serverId,
-          channelId: target.channelId,
-          type: contentType as ArtifactType,
-          title,
-          content,
-          summary,
-        });
+        let artifact: { id: string; title: string; type: ArtifactType };
+
+        if (hasFile) {
+          // Helper validates required fields and throws a clear message;
+          // the try/catch surfaces it to the agent.
+          artifact = await uploadArtifactFile(runtime, {
+            serverId: target.serverId,
+            channelId: target.channelId,
+            title,
+            summary,
+            file: file as UploadArtifactFileOptions["file"],
+          });
+        } else {
+          if (!title || !content || !contentType) {
+            return errorResult(
+              "Error: title, content, and contentType are required for inline content",
+            );
+          }
+          if (
+            !VALID_TYPES.includes(contentType as (typeof VALID_TYPES)[number])
+          ) {
+            return errorResult(
+              `Error: Invalid contentType. Must be one of: ${VALID_TYPES.join(", ")}`,
+            );
+          }
+          artifact = await createArtifact(runtime, {
+            serverId: target.serverId,
+            channelId: target.channelId,
+            type: contentType as ArtifactType,
+            title,
+            content,
+            summary,
+          });
+        }
 
         const renderUrl = buildUrl(
           pluginConfig.baseUrl,
@@ -130,14 +212,31 @@ export function communeUploadArtifact(api: PluginAPI): AgentToolDefinition {
           ],
         };
       } catch (err) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: `Error: ${err instanceof Error ? err.message : String(err)}`,
-            },
-          ],
-        };
+        // Map F063/F064 typed errors to agent-friendly messages. Anything
+        // else falls through to the generic Error formatter.
+        if (err instanceof ArtifactUnsupportedTypeError) {
+          return errorResult(
+            `Error: Unsupported file type. Supported: ${SUPPORTED_UPLOAD_MIME_TYPES.join(", ")}`,
+          );
+        }
+        if (err instanceof ArtifactTooLargeError) {
+          return errorResult(
+            "Error: File exceeds the 5 MB artifact size limit",
+          );
+        }
+        if (err instanceof ArtifactForbiddenError) {
+          return errorResult(
+            "Error: Missing permission to upload artifacts in this server/channel",
+          );
+        }
+        if (err instanceof ArtifactRateLimitedError) {
+          return errorResult(
+            "Error: Rate limited — too many artifact uploads. Try again shortly.",
+          );
+        }
+        return errorResult(
+          `Error: ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
     },
   };

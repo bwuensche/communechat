@@ -1,6 +1,6 @@
 # Downstream Handoff: F064 — Create Artifact via File Upload
 
-**Status**: 📋 Pending (openclaw-commune) · ✅ Done (commune-cli — landed with F064)
+**Status**: ✅ Done (openclaw-commune — landed 2026-04-17) · ✅ Done (commune-cli — landed with F064)
 **Gateway PR / Commit**: (set on merge)
 **Written**: 2026-04-17
 
@@ -46,17 +46,12 @@
 
 **Action checklist**:
 
-- [ ] Decide on the tool surface. Recommended: **extend the existing `commune_upload_artifact` tool** with an optional OpenClaw-native file input (`{ mimeType, base64EncodedContent, filename }`) that, when present, routes through the new multipart endpoint. Fall back to the current string-content path otherwise. This keeps the tool name stable for agents already using it.
-  - Alternative: a brand-new `commune_upload_artifact_file` tool. Cleaner boundary, but doubles the surface an agent has to learn.
-- [ ] In `openclaw-commune/src/artifacts.ts`, add a `uploadArtifactFile(runtime, { serverId, channelId?, title?, summary?, file: { mimeType, base64EncodedContent, filename } })` helper that:
-  1. Decodes the base64 content into a `Uint8Array` / `Buffer`.
-  2. Builds a `FormData` with a `Blob([bytes], { type: mimeType })`, `filename`.
-  3. POSTs to `/api/v1/artifacts/upload` with `rawResponse`-equivalent semantics (no auto JSON-encode, no content-type override — let the browser/runtime set the multipart boundary).
-  4. Maps errors the same way the existing tool does; surface `UNSUPPORTED_TYPE` and `TOO_LARGE` distinctly.
-- [ ] Use `SUPPORTED_UPLOAD_MIME_TYPES` from `@commune/types` to precheck the requested MIME on the plugin side and fail fast with a friendly message before the multipart roundtrip.
-- [ ] Update `openclaw.plugin.json` tool schema to describe the new optional input (or the new tool, per the decision above).
-- [ ] Add tests mirroring the CLI: happy path per type (markdown / html / json / text / png), unsupported type → error, oversize → error.
-- [ ] `scripts/validate-plugin-api-calls.ts` already checks that every plugin-side fetch path matches a gateway route — the new upload call should appear as `PASS POST /api/v1/artifacts/upload` once added.
+- [x] Extended the existing `commune_upload_artifact` tool with an optional `file` input (`{ mimeType, base64EncodedContent, filename }`). When present, routes through the multipart endpoint; otherwise keeps the string-content path. Tool name preserved for existing agents.
+- [x] Added `uploadArtifactFile(runtime, { serverId, channelId?, title?, summary?, file })` in `openclaw-commune/src/artifacts.ts`. Decodes base64 via `atob` (web-standard, consistent with plugin conventions — no Node `Buffer`), wraps in a `Blob`, builds `FormData`, posts via `runtime.http.upload` (which omits `Content-Type` so the runtime sets the multipart boundary). Reuses the F063 `decodeArtifactError` machinery plus a new `ArtifactTooLargeError` class for the 413 `TOO_LARGE` code.
+- [x] Client-side MIME + 5 MB pre-check fails fast before the multipart round-trip. The MIME allowlist (`SUPPORTED_UPLOAD_MIME_TYPES`) and `inferArtifactTypeFromMime` are **mirrored locally** in `openclaw-commune/src/types/plugin-sdk.ts` rather than imported from `@commune/types` — the plugin is intentionally standalone (see `openclaw-commune/src/meta-version.ts` header). The mirror carries a "keep in sync" comment.
+- [x] `openclaw.plugin.json` unchanged — `enableArtifacts` gates both paths; no new config flag introduced.
+- [x] Tests: 14 new `uploadArtifactFile` cases in `tests/artifacts.test.ts` (happy path for markdown + PNG, client-side rejects for bad MIME / oversize / title-too-long, server error mapping for `UNSUPPORTED_TYPE` / `TOO_LARGE` / `RATE_LIMITED` / `FORBIDDEN` / 5xx) plus a new `tests/commune-upload-artifact.test.ts` (11 cases) covering tool-layer routing between the two input modes and typed-error formatting.
+- [x] `node --import tsx scripts/validate-plugin-api-calls.ts` — `POST /api/v1/artifacts/upload` shows as `PASS` (28/28 routes reconciled).
 
 ## commune-cli (`tools/commune-cli/`)
 
