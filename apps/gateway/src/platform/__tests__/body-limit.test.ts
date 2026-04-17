@@ -95,4 +95,49 @@ describe("bodyLimit middleware", () => {
     // OPTIONS may return 404 from Hono (no handler), but not 413
     expect(res.status).not.toBe(413);
   });
+
+  // Multipart uploads must not be blocked at the default 1MB — per-route
+  // handlers enforce feature-specific limits (5MB artifact, 8MB icon, 25MB
+  // channel file) and return route-specific error codes.
+  it("raises the effective limit for multipart/form-data to 25MB", async () => {
+    const app = createApp(); // default 1MB
+    const res = await app.request("/test", {
+      method: "POST",
+      headers: {
+        "Content-Type": "multipart/form-data; boundary=----test",
+        "Content-Length": String(5 * 1024 * 1024), // 5MB multipart
+      },
+      body: "x",
+    });
+    expect(res.status).toBe(200);
+  });
+
+  it("still rejects multipart bodies that exceed 25MB", async () => {
+    const app = createApp(); // default 1MB
+    const res = await app.request("/test", {
+      method: "POST",
+      headers: {
+        "Content-Type": "multipart/form-data; boundary=----test",
+        "Content-Length": String(26 * 1024 * 1024), // 26MB multipart
+      },
+      body: "x",
+    });
+    expect(res.status).toBe(413);
+    const body = (await res.json()) as { code: string; message: string };
+    expect(body.code).toBe("PAYLOAD_TOO_LARGE");
+    expect(body.message).toContain("25MB");
+  });
+
+  it("honors a higher explicit limit for JSON bodies over 1MB", async () => {
+    const app = createApp(5 * 1024 * 1024); // 5MB
+    const res = await app.request("/test", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Length": String(3 * 1024 * 1024),
+      },
+      body: "x",
+    });
+    expect(res.status).toBe(200);
+  });
 });
