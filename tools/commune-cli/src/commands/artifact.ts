@@ -233,8 +233,7 @@ export async function listArtifacts(
     : Array.isArray(unwrapped?.artifacts)
       ? unwrapped.artifacts
       : [];
-  const hasMore =
-    !Array.isArray(unwrapped) && unwrapped?.hasMore === true ? true : false;
+  const hasMore = !Array.isArray(unwrapped) && unwrapped?.hasMore === true;
   return { data: { items, hasMore }, requestId: res.requestId };
 }
 
@@ -289,23 +288,19 @@ export async function saveArtifact(
 export async function listArtifactVersions(
   client: CliClient,
   id: string,
-): Promise<WithRequestId<{ items: unknown[]; retentionCap: number | null }>> {
+): Promise<WithRequestId<{ items: unknown[] }>> {
   const res = await client.raw<
-    ResultEnvelope<{ versions?: unknown[]; retentionCap?: number } | unknown[]>
+    ResultEnvelope<{ versions?: unknown[] } | unknown[]>
   >(`/api/v1/artifacts/${encodeURIComponent(id)}/versions`);
-  const unwrapped = unwrapResult<
-    { versions?: unknown[]; retentionCap?: number } | unknown[]
-  >(res.data);
+  const unwrapped = unwrapResult<{ versions?: unknown[] } | unknown[]>(
+    res.data,
+  );
   const items = Array.isArray(unwrapped)
     ? unwrapped
     : Array.isArray(unwrapped?.versions)
       ? unwrapped.versions
       : [];
-  const retentionCap =
-    !Array.isArray(unwrapped) && typeof unwrapped?.retentionCap === "number"
-      ? unwrapped.retentionCap
-      : null;
-  return { data: { items, retentionCap }, requestId: res.requestId };
+  return { data: { items }, requestId: res.requestId };
 }
 
 export async function getArtifactVersion(
@@ -445,29 +440,36 @@ export async function renderArtifact(
     response.headers.get("content-type") ?? "application/octet-stream";
 
   if (mode.kind === "metadata") {
-    // Drain the body so the socket can be reused cleanly, but don't persist it.
-    await response.arrayBuffer();
+    // Release the connection without decoding the body (potentially 5 MB).
+    await response.body?.cancel();
     return {
       data: { id, metadataOnly: true, contentType },
       requestId,
     };
   }
 
-  // Non-HTML types come back as `{ok: true, value: {content, type}}`. For
-  // those we extract `.value.content` so the on-disk artifact is the raw
-  // payload, not the JSON envelope. HTML types arrive as text/html already.
-  const body = contentType.includes("application/json")
-    ? await (async () => {
-        const parsed = (await response.json()) as {
-          ok?: boolean;
-          value?: { content?: string; type?: string };
-        };
-        const content = parsed?.value?.content;
-        return typeof content === "string"
-          ? Buffer.from(content, "utf-8")
-          : Buffer.from(JSON.stringify(parsed), "utf-8");
-      })()
-    : Buffer.from(await response.arrayBuffer());
+  // Non-HTML types come back as `{ok: true, value: {content, type}}` — we
+  // extract `.value.content` so the on-disk artifact is the raw payload,
+  // not the JSON envelope. HTML types arrive as text/html already.
+  let body: Buffer;
+  if (contentType.includes("application/json")) {
+    const parsed = (await response.json()) as {
+      ok?: boolean;
+      value?: { content?: string; type?: string };
+    };
+    const content = parsed?.value?.content;
+    if (typeof content !== "string") {
+      throw new CliError({
+        code: "E_SERVER",
+        message:
+          "Gateway render response was JSON but missing `value.content` — refusing to write the envelope to disk.",
+        requestId,
+      });
+    }
+    body = Buffer.from(content, "utf-8");
+  } else {
+    body = Buffer.from(await response.arrayBuffer());
+  }
 
   await fs.writeFile(mode.outputPath, body);
   return {

@@ -64,7 +64,7 @@ describe("artifact.createArtifact", () => {
         value: { id: "art_1", type: "html", title: "demo" },
       }),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const result = await createArtifact(client, {
       serverId: "srv_1",
@@ -90,7 +90,7 @@ describe("artifact.createArtifact", () => {
       .mockResolvedValue(
         makeJsonResponse(403, { code: "FORBIDDEN", message: "no permission" }),
       );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await expect(
       createArtifact(client, {
@@ -111,7 +111,7 @@ describe("artifact.listArtifacts", () => {
         value: { artifacts: [], hasMore: false },
       }),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await listArtifacts(client, {
       serverId: "srv_1",
@@ -135,7 +135,7 @@ describe("artifact.listArtifacts", () => {
         value: { artifacts, hasMore: true },
       }),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const result = await listArtifacts(client, {
       serverId: "srv_1",
@@ -149,7 +149,7 @@ describe("artifact.listArtifacts", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(makeJsonResponse(200, { ok: true }));
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const result = await listArtifacts(client, {
       serverId: "srv_1",
@@ -167,7 +167,7 @@ describe("artifact.getArtifact / deleteArtifact", () => {
       .mockResolvedValue(
         makeJsonResponse(200, { ok: true, value: { id: "art_1" } }),
       );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
     const result = await getArtifact(client, "art_1");
     expect(result.data.artifact).toEqual({ id: "art_1" });
   });
@@ -176,7 +176,7 @@ describe("artifact.getArtifact / deleteArtifact", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(makeJsonResponse(200, { ok: true }));
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
     const result = await deleteArtifact(client, "art_1");
     expect(result.data).toEqual({ id: "art_1", deleted: true });
   });
@@ -187,7 +187,7 @@ describe("artifact.saveArtifact", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(makeJsonResponse(200, { ok: true, value: {} }));
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await saveArtifact(client, "art_1", {
       title: "new",
@@ -212,7 +212,7 @@ describe("artifact.saveArtifact", () => {
         data: { currentUpdatedAt: "2026-04-17T00:00:01Z" },
       }),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await expect(
       saveArtifact(client, "art_1", { title: "x" }),
@@ -229,18 +229,17 @@ describe("artifact.listArtifactVersions", () => {
         value: { versions, retentionCap: 50 },
       }),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const result = await listArtifactVersions(client, "art_1");
     expect(result.data.items).toEqual(versions);
-    expect(result.data.retentionCap).toBe(50);
   });
 
   it("maps a 429 to E_RATE_LIMITED (exit 7)", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(makeJsonResponse(429, { code: "RATE_LIMIT" }));
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await expect(listArtifactVersions(client, "art_1")).rejects.toMatchObject({
       code: "E_RATE_LIMITED",
@@ -254,7 +253,7 @@ describe("artifact.restoreArtifactVersion / lock / unlock", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(makeJsonResponse(200, { ok: true, value: {} }));
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await restoreArtifactVersion(client, "art_1", "v_1");
     expect(fetchMock.mock.calls[0]![0]).toContain(
@@ -271,7 +270,7 @@ describe("artifact.restoreArtifactVersion / lock / unlock", () => {
         data: { holder: { editorId: "u_1" } },
       }),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await expect(lockArtifact(client, "art_1")).rejects.toMatchObject({
       code: "E_CONFLICT",
@@ -285,7 +284,7 @@ describe("artifact.restoreArtifactVersion / lock / unlock", () => {
       .mockResolvedValue(
         makeJsonResponse(200, { ok: true, value: { released: true } }),
       );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const result = await unlockArtifact(client, "art_1");
     expect(result.data).toEqual({ id: "art_1", released: true });
@@ -300,7 +299,7 @@ describe("artifact.renderArtifact", () => {
         headers: { "content-type": "text/html; charset=utf-8" },
       }),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const result = await renderArtifact(client, "art_1", { kind: "metadata" });
     expect(result.data).toMatchObject({
@@ -317,7 +316,7 @@ describe("artifact.renderArtifact", () => {
         headers: { "content-type": "text/html; charset=utf-8" },
       }),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const dir = mkdtempSync(join(tmpdir(), "artifact-render-"));
     const outPath = join(dir, "art.html");
@@ -349,7 +348,7 @@ describe("artifact.renderArtifact", () => {
         },
       ),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const dir = mkdtempSync(join(tmpdir(), "artifact-render-"));
     const outPath = join(dir, "art.md");
@@ -371,7 +370,7 @@ describe("artifact.renderArtifact", () => {
         headers: { "content-type": "application/json" },
       }),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await expect(
       renderArtifact(client, "art_1", { kind: "metadata" }),

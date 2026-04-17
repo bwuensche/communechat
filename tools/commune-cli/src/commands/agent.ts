@@ -122,9 +122,8 @@ export async function listMemory(
 ): Promise<WithRequestId<{ keys: string[] }>> {
   const params = new URLSearchParams();
   if (opts.prefix) params.set("prefix", opts.prefix);
-  const query = params.toString();
   const res = await client.raw<ResultEnvelope<{ keys: string[] }>>(
-    `/api/v1/agents/memory${query ? `?${query}` : ""}`,
+    `/api/v1/agents/memory?${params.toString()}`,
   );
   const value = unwrapResult<{ keys: string[] }>(res.data);
   return { data: { keys: value.keys ?? [] }, requestId: res.requestId };
@@ -185,9 +184,8 @@ export async function getChannelContext(
   if (opts.limit !== undefined) params.set("limit", String(opts.limit));
   if (opts.since) params.set("since", opts.since);
   for (const inc of opts.include ?? []) params.append("include[]", inc);
-  const query = params.toString();
   const res = await client.raw<ResultEnvelope<unknown>>(
-    `/api/v1/channels/${encodeURIComponent(opts.channelId)}/context${query ? `?${query}` : ""}`,
+    `/api/v1/channels/${encodeURIComponent(opts.channelId)}/context?${params.toString()}`,
   );
   return {
     data: { context: unwrapResult<unknown>(res.data) },

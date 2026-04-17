@@ -7,28 +7,7 @@
 import { Command } from "commander";
 import { CliClient } from "../lib/client";
 
-import * as authCmd from "./auth";
-import * as tokenCmd from "./token";
-import * as userCmd from "./user";
-import * as serverCmd from "./server";
-import * as channelCmd from "./channel";
-import * as messageCmd from "./message";
-import * as fileCmd from "./file";
-import * as roleCmd from "./role";
-import * as dmCmd from "./dm";
-import * as webhookCmd from "./webhook";
-import * as eventsCmd from "./events";
-import * as adminCmd from "./admin";
-import * as agentCmd from "./agent";
-import * as artifactCmd from "./artifact";
-import * as threadCmd from "./thread";
-import * as readStateCmd from "./read-state";
-import * as devCmd from "./dev";
-import * as completionCmd from "./completion";
-import * as schemaCmd from "./schema";
-import * as doctorCmd from "./doctor";
-import * as statusCmd from "./status";
-import * as configCmd from "./config";
+import { registerAllNouns } from "./index";
 
 /**
  * Build the full CLI program tree (mirrors cli.ts but without the runtime
@@ -38,30 +17,7 @@ import * as configCmd from "./config";
 export function buildFullProgram(): Command {
   const program = new Command("commune-cli");
   program.description("commune-cli");
-
-  authCmd.register(program);
-  tokenCmd.register(program);
-  userCmd.register(program);
-  serverCmd.register(program);
-  channelCmd.register(program);
-  messageCmd.register(program);
-  fileCmd.register(program);
-  roleCmd.register(program);
-  dmCmd.register(program);
-  webhookCmd.register(program);
-  eventsCmd.register(program);
-  adminCmd.register(program);
-  agentCmd.register(program);
-  artifactCmd.register(program);
-  threadCmd.register(program);
-  readStateCmd.register(program);
-  devCmd.register(program);
-  doctorCmd.register(program);
-  statusCmd.register(program);
-  configCmd.register(program);
-  completionCmd.register(program);
-  schemaCmd.register(program);
-
+  registerAllNouns(program);
   return program;
 }
 
@@ -76,26 +32,36 @@ export function makeJsonResponse(
   });
 }
 
+/**
+ * Test-only signature — accepts vitest mocks (whose `Mock<...>` type isn't
+ * structurally identical to `typeof fetch`). Callers pass `vi.fn()` or any
+ * minimally-fetch-shaped function without a `as unknown as typeof fetch`
+ * double-cast at each site.
+ */
+type TestFetch = (
+  ...args: Parameters<typeof fetch>
+) => ReturnType<typeof fetch>;
+
 export function makeClient(
-  fetchMock: typeof fetch,
+  fetchMock: TestFetch,
   opts: { token?: string; devBootstrapToken?: string; csrfToken?: string } = {},
 ): CliClient {
   return new CliClient({
     apiUrl: "http://localhost:3000",
     token: opts.token ?? "cmc_test",
-    fetch: fetchMock,
+    fetch: fetchMock as typeof fetch,
     devBootstrapToken: opts.devBootstrapToken,
     csrfToken: opts.csrfToken,
   });
 }
 
 export function makeAdminClient(
-  fetchMock: typeof fetch,
+  fetchMock: TestFetch,
   opts: { token?: string } = {},
 ): CliClient {
   return new CliClient({
     apiUrl: "http://localhost:3005",
     token: opts.token ?? "adminkey_test-key-that-is-at-least-32-chars-long",
-    fetch: fetchMock,
+    fetch: fetchMock as typeof fetch,
   });
 }

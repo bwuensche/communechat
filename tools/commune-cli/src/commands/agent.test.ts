@@ -52,7 +52,7 @@ describe("agent.listMemory", () => {
       .mockResolvedValue(
         makeJsonResponse(200, { ok: true, value: { keys: ["a", "b"] } }),
       );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const result = await listMemory(client, {});
     expect(result.data.keys).toEqual(["a", "b"]);
@@ -64,7 +64,7 @@ describe("agent.listMemory", () => {
       .mockResolvedValue(
         makeJsonResponse(200, { ok: true, value: { keys: [] } }),
       );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await listMemory(client, { prefix: "task:" });
     expect(fetchMock.mock.calls[0]![0]).toContain("prefix=task%3A");
@@ -76,7 +76,7 @@ describe("agent.listMemory", () => {
       .mockResolvedValue(
         makeJsonResponse(429, { code: "RATE_LIMIT", message: "slow down" }),
       );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await expect(listMemory(client, {})).rejects.toMatchObject({
       code: "E_RATE_LIMITED",
@@ -96,7 +96,7 @@ describe("agent.getMemory", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(makeJsonResponse(200, { ok: true, value: entry }));
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const result = await getMemory(client, "foo");
     expect(result.data.entry).toEqual(entry);
@@ -108,7 +108,7 @@ describe("agent.getMemory", () => {
       .mockResolvedValue(
         makeJsonResponse(404, { code: "NOT_FOUND", message: "nope" }),
       );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await expect(getMemory(client, "foo")).rejects.toMatchObject({
       code: "E_NOT_FOUND",
@@ -130,7 +130,7 @@ describe("agent.setMemory", () => {
         },
       }),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await setMemory(client, "foo", 42);
 
@@ -145,7 +145,7 @@ describe("agent.setMemory", () => {
       .mockResolvedValue(
         makeJsonResponse(403, { code: "NOT_AN_AGENT", message: "human JWT" }),
       );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await expect(setMemory(client, "foo", 42)).rejects.toMatchObject({
       code: "E_AUTH",
@@ -159,7 +159,7 @@ describe("agent.deleteMemory", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(makeJsonResponse(200, { ok: true, value: {} }));
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const result = await deleteMemory(client, "foo");
     expect(result.data).toEqual({ key: "foo", deleted: true });
@@ -171,15 +171,13 @@ describe("agent.deleteMemory", () => {
 
 describe("agent.getChannelContext", () => {
   it("serializes include[] as repeated query params", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(
-        makeJsonResponse(200, {
-          ok: true,
-          value: { channel: {}, messages: [] },
-        }),
-      );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const fetchMock = vi.fn().mockResolvedValue(
+      makeJsonResponse(200, {
+        ok: true,
+        value: { channel: {}, messages: [] },
+      }),
+    );
+    const client = makeClient(fetchMock);
 
     await getChannelContext(client, {
       channelId: "ch_1",
@@ -201,7 +199,7 @@ describe("agent.getChannelActivity", () => {
         value: { messageCount: 0, participants: [], hasMentions: false },
       }),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await getChannelActivity(client, {
       channelId: "ch_1",

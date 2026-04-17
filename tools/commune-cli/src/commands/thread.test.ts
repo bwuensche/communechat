@@ -18,7 +18,7 @@ describe("thread.createThread", () => {
         firstReply: { id: "msg_1" },
       }),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const result = await createThread(client, {
       messageId: "msg_parent",
@@ -46,7 +46,7 @@ describe("thread.createThread", () => {
         message: "parent already has a thread",
       }),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await expect(
       createThread(client, { messageId: "m", content: "c" }),
@@ -59,7 +59,7 @@ describe("thread.getThread", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(makeJsonResponse(200, { thread: { id: "th_1" } }));
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const result = await getThread(client, "th_1");
     expect(result.data.thread).toEqual({ id: "th_1" });
@@ -69,7 +69,7 @@ describe("thread.getThread", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(makeJsonResponse(404, { code: "NOT_FOUND" }));
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await expect(getThread(client, "th_1")).rejects.toMatchObject({
       code: "E_NOT_FOUND",
@@ -86,7 +86,7 @@ describe("thread.listThreadMessages", () => {
         hasMore: true,
       }),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const result = await listThreadMessages(client, {
       threadId: "th_1",
@@ -109,7 +109,7 @@ describe("thread.replyToThread", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(makeJsonResponse(201, { message: {}, replyCount: 1 }));
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await replyToThread(client, {
       threadId: "th_1",
@@ -130,7 +130,7 @@ describe("thread.patchThreadReply", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(makeJsonResponse(200, { message: {} }));
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await patchThreadReply(client, {
       threadId: "th_1",
@@ -149,7 +149,7 @@ describe("thread.deleteThreadReply", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(makeJsonResponse(200, { success: true }));
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const result = await deleteThreadReply(client, {
       threadId: "th_1",

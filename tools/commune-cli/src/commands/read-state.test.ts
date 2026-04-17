@@ -15,7 +15,7 @@ describe("read-state.getReadState", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(makeJsonResponse(200, { ok: true, value }));
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const result = await getReadState(client, { channelId: "ch_1" });
 
@@ -31,7 +31,7 @@ describe("read-state.getReadState", () => {
       .mockResolvedValue(
         makeJsonResponse(403, { code: "FORBIDDEN", message: "nope" }),
       );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await expect(
       getReadState(client, { channelId: "ch_1" }),
@@ -42,15 +42,13 @@ describe("read-state.getReadState", () => {
   });
 
   it("maps a 404 to E_NOT_FOUND (exit 5)", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(
-        makeJsonResponse(404, {
-          code: "CHANNEL_NOT_FOUND",
-          message: "missing",
-        }),
-      );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const fetchMock = vi.fn().mockResolvedValue(
+      makeJsonResponse(404, {
+        code: "CHANNEL_NOT_FOUND",
+        message: "missing",
+      }),
+    );
+    const client = makeClient(fetchMock);
 
     await expect(
       getReadState(client, { channelId: "ch_1" }),
@@ -74,7 +72,7 @@ describe("read-state.markRead", () => {
         },
       }),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await markRead(client, { channelId: "ch_1" });
 
@@ -95,7 +93,7 @@ describe("read-state.markRead", () => {
         },
       }),
     );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const result = await markRead(client, {
       channelId: "ch_1",
@@ -115,7 +113,7 @@ describe("read-state.markRead", () => {
       .mockResolvedValue(
         makeJsonResponse(503, { code: "DB_DOWN", message: "unavailable" }),
       );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await expect(
       markRead(client, { channelId: "ch_1" }),
@@ -144,7 +142,7 @@ describe("read-state.listUnreadCounts", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(makeJsonResponse(200, { ok: true, value: items }));
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     const result = await listUnreadCounts(client, { serverId: "srv_1" });
 
@@ -157,7 +155,7 @@ describe("read-state.listUnreadCounts", () => {
       .mockResolvedValue(
         makeJsonResponse(403, { code: "NOT_A_MEMBER", message: "nope" }),
       );
-    const client = makeClient(fetchMock as unknown as typeof fetch);
+    const client = makeClient(fetchMock);
 
     await expect(
       listUnreadCounts(client, { serverId: "srv_1" }),

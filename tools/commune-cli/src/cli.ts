@@ -13,28 +13,7 @@ import { CLI_VERSION } from "./lib/version";
 import { setOutputPreferences, writeError } from "./lib/output";
 import { CliError } from "./lib/errors";
 
-import * as authCmd from "./commands/auth";
-import * as tokenCmd from "./commands/token";
-import * as userCmd from "./commands/user";
-import * as serverCmd from "./commands/server";
-import * as channelCmd from "./commands/channel";
-import * as messageCmd from "./commands/message";
-import * as fileCmd from "./commands/file";
-import * as roleCmd from "./commands/role";
-import * as dmCmd from "./commands/dm";
-import * as webhookCmd from "./commands/webhook";
-import * as eventsCmd from "./commands/events";
-import * as adminCmd from "./commands/admin";
-import * as agentCmd from "./commands/agent";
-import * as artifactCmd from "./commands/artifact";
-import * as threadCmd from "./commands/thread";
-import * as readStateCmd from "./commands/read-state";
-import * as devCmd from "./commands/dev";
-import * as completionCmd from "./commands/completion";
-import * as schemaCmd from "./commands/schema";
-import * as doctorCmd from "./commands/doctor";
-import * as statusCmd from "./commands/status";
-import * as configCmd from "./commands/config";
+import { registerAllNouns } from "./commands";
 
 const program = new Command("commune-cli");
 
@@ -134,29 +113,7 @@ program.hook("preAction", (thisCommand) => {
   });
 });
 
-// Order determines help text grouping.
-authCmd.register(program);
-tokenCmd.register(program);
-userCmd.register(program);
-serverCmd.register(program);
-channelCmd.register(program);
-messageCmd.register(program);
-fileCmd.register(program);
-roleCmd.register(program);
-dmCmd.register(program);
-webhookCmd.register(program);
-eventsCmd.register(program);
-adminCmd.register(program);
-agentCmd.register(program);
-artifactCmd.register(program);
-threadCmd.register(program);
-readStateCmd.register(program);
-devCmd.register(program);
-doctorCmd.register(program);
-statusCmd.register(program);
-configCmd.register(program);
-completionCmd.register(program);
-schemaCmd.register(program);
+registerAllNouns(program);
 
 async function main(): Promise<void> {
   try {
