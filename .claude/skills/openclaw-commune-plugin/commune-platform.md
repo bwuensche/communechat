@@ -272,8 +272,9 @@ rich content documents (HTML, Markdown) that:
 // POST /api/v1/artifacts
 {
   "serverId": "server_789",       // Required: server scope
-  "channelId": "channel_123",     // Optional: channel scope
-  "type": "html",                 // html | markdown | json | text
+  "channelId": "channel_123",     // Optional: channel scope (F065: exclusive with categoryId)
+  "categoryId": "cat_456",        // Optional: F065 category scope (exclusive with channelId)
+  "type": "html",                 // html | markdown | json | text | image
   "title": "Analysis Report",
   "content": "<html>...</html>",
   "summary": "Q1 analysis",       // optional
@@ -285,12 +286,19 @@ rich content documents (HTML, Markdown) that:
   "id": "art_456",
   "title": "Analysis Report",
   "type": "html",
+  "channelId": null,
+  "categoryId": "cat_456",
   "createdAt": "2026-03-15T10:00:00Z"
 }
 ```
 
 CRUD: `GET /api/v1/artifacts/{id}`, `PUT /api/v1/artifacts/{id}`,
 `DELETE /api/v1/artifacts/{id}`, `GET /api/v1/artifacts/{id}/render`.
+
+`GET /api/v1/artifacts?serverId=...&categoryId=...` (or `channelId=...`) filters by
+scope. Only one of `channelId` / `categoryId` may be supplied per request — the
+gateway rejects both-set with 400 and enforces the same rule at the DB layer via
+`CHECK artifacts_scope_exclusive`.
 
 Messages can reference artifacts via `artifactIds` field (F058, max 10 per message).
 

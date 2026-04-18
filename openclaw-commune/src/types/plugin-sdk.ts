@@ -876,7 +876,10 @@ export type ArtifactType = "html" | "markdown" | "json" | "image" | "text";
 
 export interface CreateArtifactOptions {
   serverId: string;
-  channelId: string;
+  /** F065: channel scope. Mutually exclusive with `categoryId`. */
+  channelId?: string;
+  /** F065: category scope. Mutually exclusive with `channelId`. */
+  categoryId?: string;
   type: ArtifactType;
   title: string;
   content: string;
@@ -962,7 +965,10 @@ export function inferArtifactTypeFromMime(
  */
 export interface UploadArtifactFileOptions {
   serverId: string;
+  /** F065: channel scope. Mutually exclusive with `categoryId`. */
   channelId?: string;
+  /** F065: category scope. Mutually exclusive with `channelId`. */
+  categoryId?: string;
   title?: string;
   summary?: string;
   file: {
@@ -978,6 +984,10 @@ export interface Artifact {
   title: string;
   content: string;
   summary?: string;
+  /** F065: channel scope. Exactly one of `channelId`/`categoryId` may be set; both null = server-wide. */
+  channelId?: string | null;
+  /** F065: category scope. Mutually exclusive with `channelId`. */
+  categoryId?: string | null;
   createdAt: string;
   updatedAt: string;
   /** F063: monotonically-increasing version count (undefined for pre-F063 reads). */
@@ -988,7 +998,10 @@ export interface Artifact {
 
 export interface ListArtifactsOptions {
   serverId: string;
+  /** F065: filter by channel scope. Mutually exclusive with `categoryId`. */
   channelId?: string;
+  /** F065: filter by category scope. Mutually exclusive with `channelId`. */
+  categoryId?: string;
   search?: string;
   type?: ArtifactType;
   limit?: number;
@@ -1001,6 +1014,8 @@ export interface ArtifactSummary {
   summary?: string;
   authorId: string;
   channelId: string | null;
+  /** F065: category scope. Mutually exclusive with `channelId`. */
+  categoryId: string | null;
   createdAt: string;
 }
 
@@ -1062,6 +1077,8 @@ export interface ArtifactLockAcquiredEvent {
   artifactId: string;
   serverId?: string;
   channelId?: string | null;
+  /** F065: category scope if the artifact is category-scoped. Mutually exclusive with `channelId`. */
+  categoryId?: string | null;
   editorId: string;
   acquiredAt: string;
   pttl: number;
@@ -1072,6 +1089,8 @@ export interface ArtifactLockReleasedEvent {
   artifactId: string;
   serverId?: string;
   channelId?: string | null;
+  /** F065: category scope if the artifact is category-scoped. Mutually exclusive with `channelId`. */
+  categoryId?: string | null;
   editorId: string;
 }
 
@@ -1080,6 +1099,8 @@ export interface ArtifactUpdatedEvent {
   artifactId: string;
   serverId?: string;
   channelId?: string | null;
+  /** F065: category scope if the artifact is category-scoped. Mutually exclusive with `channelId`. */
+  categoryId?: string | null;
   versionNumber: number;
   updatedAt: string;
   editorId: string;

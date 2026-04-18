@@ -178,16 +178,39 @@ describe("commune_upload_artifact — routing", () => {
     expect(getToolText(result)).toMatch(/not both/i);
   });
 
-  it("rejects when target is missing channelId or serverId", async () => {
+  it("rejects when target is missing serverId", async () => {
     const tool = communeUploadArtifact(createApi());
     const result = await tool.execute("id-1", {
-      target: { serverId: target.serverId },
+      target: { channelId: target.channelId },
       content: "# Hi",
       contentType: "markdown",
       title: "T",
     });
     expect(createArtifact).not.toHaveBeenCalled();
-    expect(getToolText(result)).toMatch(/channelId.*serverId/);
+    expect(getToolText(result)).toMatch(/serverId/);
+  });
+
+  it("accepts server-wide scope (only serverId, no channel or category)", async () => {
+    // F065: operators can now create server-wide artifacts via the tool.
+    // Previously this was blocked by the tool requiring channelId.
+    (createArtifact as any).mockResolvedValueOnce({
+      id: "art-srv",
+      type: "markdown",
+      title: "T",
+    });
+    const tool = communeUploadArtifact(createApi());
+    const result = await tool.execute("id-1", {
+      target: { serverId: target.serverId },
+      title: "T",
+      content: "# Hi",
+      contentType: "markdown",
+    });
+    expect(createArtifact).toHaveBeenCalledTimes(1);
+    const callArgs = (createArtifact as any).mock.calls[0][1];
+    expect(callArgs.serverId).toBe(target.serverId);
+    expect(callArgs.channelId).toBeUndefined();
+    expect(callArgs.categoryId).toBeUndefined();
+    expect(parseToolResult(result).id).toBe("art-srv");
   });
 
   it("surfaces helper-thrown validation errors to the agent", async () => {
@@ -277,5 +300,69 @@ describe("commune_upload_artifact — error mapping", () => {
       },
     });
     expect(getToolText(result)).toMatch(/rate limited/i);
+  });
+});
+
+describe("commune_upload_artifact — F065 category scope", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("forwards categoryId to createArtifact for inline content", async () => {
+    (createArtifact as any).mockResolvedValueOnce({
+      id: "art-cat-1",
+      type: "markdown",
+      title: "Playbook",
+    });
+    const tool = communeUploadArtifact(createApi());
+    const result = await tool.execute("id-1", {
+      target: { serverId: target.serverId, categoryId: "cat-1" },
+      title: "Playbook",
+      content: "# Plays",
+      contentType: "markdown",
+    });
+    expect(createArtifact).toHaveBeenCalledTimes(1);
+    const callArgs = (createArtifact as any).mock.calls[0][1];
+    expect(callArgs.categoryId).toBe("cat-1");
+    expect(callArgs.channelId).toBeUndefined();
+    expect(parseToolResult(result).id).toBe("art-cat-1");
+  });
+
+  it("forwards categoryId to uploadArtifactFile for file upload", async () => {
+    (uploadArtifactFile as any).mockResolvedValueOnce({
+      id: "art-cat-file",
+      type: "image",
+      title: "pixel",
+    });
+    const tool = communeUploadArtifact(createApi());
+    await tool.execute("id-1", {
+      target: { serverId: target.serverId, categoryId: "cat-1" },
+      file: {
+        mimeType: "image/png",
+        base64EncodedContent: "iVBOR",
+        filename: "pixel.png",
+      },
+    });
+    expect(uploadArtifactFile).toHaveBeenCalledTimes(1);
+    const callArgs = (uploadArtifactFile as any).mock.calls[0][1];
+    expect(callArgs.categoryId).toBe("cat-1");
+    expect(callArgs.channelId).toBeUndefined();
+  });
+
+  it("rejects when both channelId and categoryId are set in target", async () => {
+    const tool = communeUploadArtifact(createApi());
+    const result = await tool.execute("id-1", {
+      target: {
+        serverId: target.serverId,
+        channelId: target.channelId,
+        categoryId: "cat-1",
+      },
+      title: "T",
+      content: "# Hi",
+      contentType: "markdown",
+    });
+    expect(createArtifact).not.toHaveBeenCalled();
+    expect(uploadArtifactFile).not.toHaveBeenCalled();
+    expect(getToolText(result)).toMatch(/at most one.*channelId.*categoryId/i);
   });
 });

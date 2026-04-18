@@ -98,7 +98,7 @@ The plugin registers three core agent tools (plus `commune_update_artifact` when
 
 | Tool                      | Description                                                                                                                                                                                           |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `commune_upload_artifact` | Create an HTML/Markdown/JSON artifact in a channel                                                                                                                                                    |
+| `commune_upload_artifact` | Create an HTML/Markdown/JSON/text/image artifact scoped to a channel, category (**F065**), or server-wide                                                                                             |
 | `commune_update_artifact` | **F063 (opt-in)** — edit an existing artifact with optimistic-concurrency and soft-lock awareness. Requires `enableArtifactEditing: true` AND the bot's role to hold the `EDIT_ARTIFACTS` permission. |
 | `commune_trigger_effect`  | Trigger visual effects (fireworks, confetti, etc.) on a server                                                                                                                                        |
 | `commune_play_sound`      | Play or upload a sound to a server's soundboard                                                                                                                                                       |

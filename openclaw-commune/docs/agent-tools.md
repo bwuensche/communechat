@@ -17,12 +17,22 @@ Two input modes, mutually exclusive per invocation:
 
 | Parameter     | Type   | Required       | Description                                                                                       |
 | ------------- | ------ | -------------- | ------------------------------------------------------------------------------------------------- |
-| `target`      | object | Yes            | `{ channelId: string, serverId: string }`                                                         |
+| `target`      | object | Yes            | `{ serverId: string, channelId?: string, categoryId?: string }` — see scope rules below           |
 | `title`       | string | Inline: yes    | Artifact title (max 255 characters). File mode: optional, defaults to filename without extension. |
 | `content`     | string | Inline: yes    | Artifact content (max 5 MB). Mutually exclusive with `file`.                                      |
 | `contentType` | enum   | Inline: yes    | `"html"`, `"markdown"`, `"json"`, or `"text"`                                                     |
 | `file`        | object | File mode: yes | `{ mimeType, base64EncodedContent, filename }` — see below                                        |
 | `summary`     | string | No             | Short summary of the artifact                                                                     |
+
+#### Target scope (F065)
+
+`serverId` is required. Scope is selected by **exactly one** of:
+
+- `channelId` set → artifact is scoped to that channel (existing behaviour)
+- `categoryId` set → artifact is scoped to that category (all channels under it share read/write permissions via category permission overrides)
+- neither set → artifact is server-wide
+
+Supplying **both** `channelId` and `categoryId` is rejected client-side before the HTTP round trip (the gateway's `artifacts_scope_exclusive` DB CHECK also enforces this).
 
 ### File input (F064)
 
@@ -88,17 +98,18 @@ Both modes return the created artifact's id, render URL, title, and type:
 
 ## commune_list_artifacts
 
-Search and list artifacts in a Commune server or channel. Supports full-text search across title and summary. Artifacts are channel-scoped when a `channelId` is provided.
+Search and list artifacts in a Commune server, channel, or category. Supports full-text search across title and summary. Filter results by scope using `channelId` or `categoryId` (not both).
 
 ### Parameters
 
-| Parameter   | Type   | Required | Description                                                 |
-| ----------- | ------ | -------- | ----------------------------------------------------------- |
-| `serverId`  | string | Yes      | Server ID to search in                                      |
-| `channelId` | string | No       | Channel ID to scope results (omit for server-wide)          |
-| `search`    | string | No       | Full-text search query (matches title and summary)          |
-| `type`      | enum   | No       | Filter by type: `html`, `markdown`, `json`, `image`, `text` |
-| `limit`     | number | No       | Max results (default 10, max 100)                           |
+| Parameter    | Type   | Required | Description                                                              |
+| ------------ | ------ | -------- | ------------------------------------------------------------------------ |
+| `serverId`   | string | Yes      | Server ID to search in                                                   |
+| `channelId`  | string | No       | Channel ID to scope results. Mutually exclusive with `categoryId`.       |
+| `categoryId` | string | No       | F065: category ID to scope results. Mutually exclusive with `channelId`. |
+| `search`     | string | No       | Full-text search query (matches title and summary)                       |
+| `type`       | enum   | No       | Filter by type: `html`, `markdown`, `json`, `image`, `text`              |
+| `limit`      | number | No       | Max results (default 10, max 100)                                        |
 
 ### Example
 
@@ -119,7 +130,7 @@ Search and list artifacts in a Commune server or channel. Supports full-text sea
   "content": [
     {
       "type": "text",
-      "text": "{\"artifacts\":[{\"id\":\"art_789\",\"title\":\"Sprint Retro\",\"type\":\"html\",\"authorId\":\"usr_abc\",\"channelId\":\"ch_123\",\"createdAt\":\"2026-03-15T...\"}],\"hasMore\":false,\"count\":1}"
+      "text": "{\"artifacts\":[{\"id\":\"art_789\",\"title\":\"Sprint Retro\",\"type\":\"html\",\"authorId\":\"usr_abc\",\"channelId\":\"ch_123\",\"categoryId\":null,\"createdAt\":\"2026-03-15T...\"}],\"hasMore\":false,\"count\":1}"
     }
   ]
 }

@@ -22,7 +22,14 @@ export function communeListArtifacts(api: PluginAPI): AgentToolDefinition {
       serverId: Type.String({ description: "The server ID to search in" }),
       channelId: Type.Optional(
         Type.String({
-          description: "Optional channel ID to scope the search",
+          description:
+            "Optional channel ID to scope the search. Mutually exclusive with categoryId.",
+        }),
+      ),
+      categoryId: Type.Optional(
+        Type.String({
+          description:
+            "F065: optional category ID to scope the search. Mutually exclusive with channelId.",
         }),
       ),
       search: Type.Optional(
@@ -58,6 +65,7 @@ export function communeListArtifacts(api: PluginAPI): AgentToolDefinition {
       try {
         const serverId = params.serverId as string;
         const channelId = params.channelId as string | undefined;
+        const categoryId = params.categoryId as string | undefined;
         const search = params.search as string | undefined;
         const type = params.type as string | undefined;
         const limit = params.limit as number | undefined;
@@ -68,10 +76,24 @@ export function communeListArtifacts(api: PluginAPI): AgentToolDefinition {
           };
         }
 
+        // F065: scope is exclusive. Fail fast on impossible combo instead
+        // of burning a round trip against the gateway's 400.
+        if (channelId && categoryId) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: "Error: specify at most one of channelId or categoryId",
+              },
+            ],
+          };
+        }
+
         const runtime = getCommuneRuntime();
         const result = await listArtifacts(runtime, {
           serverId,
           channelId,
+          categoryId,
           search,
           type: type as
             | "html"
@@ -95,6 +117,7 @@ export function communeListArtifacts(api: PluginAPI): AgentToolDefinition {
                   summary: a.summary,
                   authorId: a.authorId,
                   channelId: a.channelId,
+                  categoryId: a.categoryId,
                   createdAt: a.createdAt,
                 })),
                 hasMore: result.hasMore,

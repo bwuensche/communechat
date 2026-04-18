@@ -14,6 +14,8 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
+  createArtifact,
+  listArtifacts,
   updateArtifact,
   uploadArtifactFile,
   ArtifactApiError,
@@ -616,5 +618,201 @@ describe("uploadArtifactFile — server error mapping", () => {
       errorResponse(503, { message: "gateway down" }),
     );
     await expect(callOnce()).rejects.not.toBeInstanceOf(ArtifactApiError);
+  });
+});
+
+// ─── F065: category-scoped artifacts ─────────────────────────────────
+//
+// The gateway's DB enforces (categoryId IS NULL OR channelId IS NULL) and
+// its Zod route validator rejects both-set with 400. These tests confirm
+// the plugin mirrors the rule client-side (defense in depth) so we never
+// burn a round trip on an impossible scope combo, and that categoryId is
+// forwarded on every scope-aware helper.
+
+function listOkResponse(
+  artifacts: Array<Partial<Artifact>>,
+  hasMore = false,
+): Response {
+  return {
+    ok: true,
+    status: 200,
+    json: () =>
+      Promise.resolve({
+        ok: true,
+        value: {
+          artifacts: artifacts.map((a, i) => ({
+            id: `art-${i}`,
+            type: "markdown",
+            title: "T",
+            authorId: "user-1",
+            channelId: null,
+            categoryId: null,
+            createdAt: "2026-04-18T00:00:00.000Z",
+            ...a,
+          })),
+          hasMore,
+        },
+      }),
+    text: () => Promise.resolve(""),
+  } as unknown as Response;
+}
+
+function createOkResponse(artifact: Partial<Artifact>): Response {
+  return {
+    ok: true,
+    status: 201,
+    json: () =>
+      Promise.resolve({
+        id: "art-create-1",
+        type: "markdown",
+        title: "New",
+        content: "# Hi",
+        channelId: null,
+        categoryId: null,
+        createdAt: "2026-04-18T00:00:00.000Z",
+        updatedAt: "2026-04-18T00:00:00.000Z",
+        ...artifact,
+      }),
+    text: () => Promise.resolve(""),
+  } as unknown as Response;
+}
+
+describe("createArtifact — F065 scope", () => {
+  let runtime: CommuneRuntime;
+  let fetchFn: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fetchFn = vi
+      .fn()
+      .mockResolvedValue(createOkResponse({ categoryId: "cat-1" }));
+    runtime = createMockRuntime(fetchFn);
+  });
+
+  it("POSTs categoryId in the body and omits channelId", async () => {
+    await createArtifact(runtime, {
+      serverId: "srv-1",
+      categoryId: "cat-1",
+      type: "markdown",
+      title: "Playbook",
+      content: "# Plays",
+    });
+
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    const body = parseRequestBody(fetchFn.mock.calls, 0);
+    expect(body.categoryId).toBe("cat-1");
+    expect(body.channelId).toBeUndefined();
+    expect(body.serverId).toBe("srv-1");
+  });
+
+  it("POSTs channelId unchanged when categoryId is absent (back-compat)", async () => {
+    await createArtifact(runtime, {
+      serverId: "srv-1",
+      channelId: "ch-1",
+      type: "markdown",
+      title: "Playbook",
+      content: "# Plays",
+    });
+
+    const body = parseRequestBody(fetchFn.mock.calls, 0);
+    expect(body.channelId).toBe("ch-1");
+    expect(body.categoryId).toBeUndefined();
+  });
+
+  it("rejects when both channelId and categoryId are set, before any fetch", async () => {
+    await expect(
+      createArtifact(runtime, {
+        serverId: "srv-1",
+        channelId: "ch-1",
+        categoryId: "cat-1",
+        type: "markdown",
+        title: "Playbook",
+        content: "# Plays",
+      }),
+    ).rejects.toThrow(/exclusive/i);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
+describe("listArtifacts — F065 scope", () => {
+  let runtime: CommuneRuntime;
+  let fetchFn: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fetchFn = vi
+      .fn()
+      .mockResolvedValue(listOkResponse([{ categoryId: "cat-1" }]));
+    runtime = createMockRuntime(fetchFn);
+  });
+
+  it("forwards categoryId as a query parameter", async () => {
+    await listArtifacts(runtime, {
+      serverId: "srv-1",
+      categoryId: "cat-1",
+    });
+
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    const path = fetchFn.mock.calls[0]![1] as string;
+    expect(path).toMatch(/^artifacts\?/);
+    expect(path).toContain("serverId=srv-1");
+    expect(path).toContain("categoryId=cat-1");
+    expect(path).not.toContain("channelId=");
+  });
+
+  it("returns categoryId on every ArtifactSummary row", async () => {
+    const result = await listArtifacts(runtime, {
+      serverId: "srv-1",
+      categoryId: "cat-1",
+    });
+    expect(result.artifacts).toHaveLength(1);
+    expect(result.artifacts[0]!.categoryId).toBe("cat-1");
+  });
+});
+
+describe("uploadArtifactFile — F065 category scope", () => {
+  let runtime: CommuneRuntime;
+  let uploadFn: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    uploadFn = vi
+      .fn()
+      .mockResolvedValue(uploadOkResponse({ categoryId: "cat-1" }));
+    runtime = createMockRuntime(vi.fn());
+    runtime.http.upload = uploadFn;
+  });
+
+  it("appends categoryId to the FormData body", async () => {
+    await uploadArtifactFile(runtime, {
+      serverId: "11111111-1111-1111-1111-111111111111",
+      categoryId: "cat-1",
+      file: {
+        mimeType: "text/markdown",
+        base64EncodedContent: b64encode("# Hi"),
+        filename: "README.md",
+      },
+    });
+
+    expect(uploadFn).toHaveBeenCalledTimes(1);
+    const { form } = parseFormDataCall(uploadFn.mock.calls, 0);
+    expect(form.get("categoryId")).toBe("cat-1");
+    expect(form.get("channelId")).toBeNull();
+  });
+
+  it("rejects when both channelId and categoryId are set, before calling upload", async () => {
+    await expect(
+      uploadArtifactFile(runtime, {
+        serverId: "11111111-1111-1111-1111-111111111111",
+        channelId: "22222222-2222-2222-2222-222222222222",
+        categoryId: "cat-1",
+        file: {
+          mimeType: "text/markdown",
+          base64EncodedContent: b64encode("# Hi"),
+          filename: "README.md",
+        },
+      }),
+    ).rejects.toThrow(/exclusive/i);
+    expect(uploadFn).not.toHaveBeenCalled();
   });
 });

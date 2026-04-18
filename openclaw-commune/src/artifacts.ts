@@ -44,6 +44,13 @@ function validateArtifactOptions(options: CreateArtifactOptions): void {
       `Artifact content exceeds maximum size of ${MAX_CONTENT_SIZE} bytes`,
     );
   }
+  // F065: mirror the gateway's DB CHECK `artifacts_scope_exclusive` so the
+  // plugin fails fast before a guaranteed-400 round trip.
+  if (options.channelId && options.categoryId) {
+    throw new Error(
+      "Artifact scope is exclusive: pass channelId OR categoryId, not both",
+    );
+  }
 }
 
 // ─── F063: typed artifact save errors ────────────────────────────────
@@ -238,18 +245,21 @@ export async function createArtifact(
   validateArtifactOptions(options);
   const accountId = getDefaultAccountId(runtime);
 
+  const body: Record<string, unknown> = {
+    serverId: options.serverId,
+    type: options.type,
+    title: options.title,
+    content: options.content,
+  };
+  if (options.channelId !== undefined) body.channelId = options.channelId;
+  if (options.categoryId !== undefined) body.categoryId = options.categoryId;
+  if (options.summary !== undefined) body.summary = options.summary;
+  if (options.metadata !== undefined) body.metadata = options.metadata;
+
   const res = await runtime.http.fetch(accountId, "artifacts", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      serverId: options.serverId,
-      channelId: options.channelId,
-      type: options.type,
-      title: options.title,
-      content: options.content,
-      summary: options.summary,
-      metadata: options.metadata,
-    }),
+    body: JSON.stringify(body),
   });
 
   if (!res.ok) {
@@ -278,11 +288,19 @@ export async function uploadArtifactFile(
   runtime: CommuneRuntime,
   options: UploadArtifactFileOptions,
 ): Promise<Artifact> {
-  const { serverId, channelId, title, summary, file } = options;
+  const { serverId, channelId, categoryId, title, summary, file } = options;
 
   if (!file || !file.base64EncodedContent || !file.mimeType || !file.filename) {
     throw new Error(
       "file must include mimeType, base64EncodedContent, and filename",
+    );
+  }
+
+  // F065: mirror the gateway's mutual-exclusion rule client-side so the
+  // plugin fails fast before a guaranteed-400 multipart round trip.
+  if (channelId && categoryId) {
+    throw new Error(
+      "Artifact scope is exclusive: pass channelId OR categoryId, not both",
     );
   }
 
@@ -337,6 +355,7 @@ export async function uploadArtifactFile(
   );
   formData.append("serverId", serverId);
   if (channelId) formData.append("channelId", channelId);
+  if (categoryId) formData.append("categoryId", categoryId);
   if (title !== undefined) formData.append("title", title);
   if (summary !== undefined) formData.append("summary", summary);
 
@@ -531,8 +550,17 @@ export async function listArtifacts(
 ): Promise<{ artifacts: ArtifactSummary[]; hasMore: boolean }> {
   const accountId = getDefaultAccountId(runtime);
 
+  // F065: the gateway rejects (channelId, categoryId) together with 400.
+  // Fail fast so callers get a clear message instead of an HTTP error.
+  if (options.channelId && options.categoryId) {
+    throw new Error(
+      "Artifact scope filter is exclusive: pass channelId OR categoryId, not both",
+    );
+  }
+
   const params = new URLSearchParams({ serverId: options.serverId });
   if (options.channelId) params.set("channelId", options.channelId);
+  if (options.categoryId) params.set("categoryId", options.categoryId);
   if (options.search) params.set("search", options.search);
   if (options.type) params.set("type", options.type);
   if (options.limit) params.set("limit", String(options.limit));

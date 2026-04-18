@@ -30,6 +30,35 @@ Nothing else on the plugin side. F060 added **API token scopes and REST routes**
 
 ---
 
+## 2026-04-18 — F065 Agent–category bindings & category-scoped artifacts
+
+**Headline**: The Commune gateway's F065 release widens artifact scope (server / channel / **category**) and adds category as a valid `BindingTargetType` for agent bindings. The plugin's `commune_upload_artifact` and `commune_list_artifacts` tools gain an optional `categoryId` on top of the existing `channelId`. Supplying both is rejected client-side (defense in depth; the gateway's `artifacts_scope_exclusive` DB CHECK is the final guard). As a side effect of relaxing `target.channelId` from required to optional, operators can now create server-wide artifacts through the tool — previously blocked by the plugin's input schema, never by the gateway.
+
+**Operator action**: `none`. No config changes, no new permissions, no new scopes.
+
+**Config changes**: `none`.
+
+**Minimum Commune gateway**: a build containing migration `0049_f065_agent_categories.sql`. Older gateways reject `categoryId` in bodies / query params with 400.
+
+**What changed in the plugin**:
+
+- `openclaw-commune/src/types/plugin-sdk.ts` — `Artifact`, `ArtifactSummary`, `CreateArtifactOptions`, `UploadArtifactFileOptions`, `ListArtifactsOptions`, and the three `artifact:*` WS event types gain an optional `categoryId`. `CreateArtifactOptions.channelId` relaxed from required → optional (source-compatible).
+- `openclaw-commune/src/artifacts.ts` — `createArtifact`, `uploadArtifactFile`, `listArtifacts` accept `categoryId`, forward it to the gateway, and mirror the mutual-exclusion rule client-side.
+- `openclaw-commune/src/tools/commune-artifacts.ts` — `target` schema now takes `{ serverId, channelId?, categoryId? }`. Mutual-exclusion enforced at tool entry.
+- `openclaw-commune/src/tools/commune-list-artifacts.ts` — adds `categoryId` filter + projects `categoryId` into every result row.
+- Tests updated/added: `tests/artifacts.test.ts` (+9 cases), `tests/commune-upload-artifact.test.ts` (+4 cases), `tests/commune-list-artifacts.test.ts` (new, 5 cases). Total: 404/404 green.
+
+**What did NOT change**:
+
+- ACP routing (`openclaw.json` `bindings[]`, `peer.kind`) — unchanged. The plugin still does not consult Commune's native binding API; category bindings created via the gateway do not alter how the plugin routes inbound messages. Migrating to native bindings remains a future release (see the F060 entry below).
+- `enableArtifactEditing` flow, `commune_update_artifact`, rate-limiter defaults, forward-auth — all unchanged.
+
+**Rollback**: safe in both directions. Downgrading the plugin while the gateway retains category scope is fine (the plugin just stops forwarding `categoryId`). Upgrading the plugin while an older gateway rejects `categoryId` produces a clean 400 on category-scoped calls; every other code path is unaffected.
+
+**Details**: see `docs/operator-f065-changes.md` in this plugin, `docs/features/f065-agent-category-bindings.md` and `docs/handoffs/F065-downstream.md` in the `better-chat` repo.
+
+---
+
 ## 2026-04-17 — F064 Artifact file-upload input
 
 **Headline**: The `commune_upload_artifact` tool now accepts a binary file via an optional `file` input (`{ mimeType, base64EncodedContent, filename }`). Agents can create image artifacts and upload pre-existing markdown/html/json/text files without hand-crafting base64 into the `content` string. Existing callers passing `content` + `contentType` keep working unchanged.

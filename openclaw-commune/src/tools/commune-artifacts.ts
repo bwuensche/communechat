@@ -49,10 +49,26 @@ export function communeUploadArtifact(api: PluginAPI): AgentToolDefinition {
     parameters: Type.Object({
       target: Type.Object(
         {
-          channelId: Type.String({ description: "The channel ID" }),
           serverId: Type.String({ description: "The server ID" }),
+          channelId: Type.Optional(
+            Type.String({
+              description:
+                "Channel scope. Mutually exclusive with categoryId. " +
+                "Omit both channelId and categoryId for server-wide scope.",
+            }),
+          ),
+          categoryId: Type.Optional(
+            Type.String({
+              description:
+                "F065: category scope. Mutually exclusive with channelId. " +
+                "Omit both for server-wide scope.",
+            }),
+          ),
         },
-        { description: "Target location with channelId and serverId" },
+        {
+          description:
+            "Target location: serverId is required; scope is one of channelId, categoryId, or neither (server-wide).",
+        },
       ),
       title: Type.Optional(
         Type.String({
@@ -122,7 +138,7 @@ export function communeUploadArtifact(api: PluginAPI): AgentToolDefinition {
     ): Promise<AgentToolResult> {
       try {
         const target = params.target as
-          | { channelId?: string; serverId?: string }
+          | { serverId?: string; channelId?: string; categoryId?: string }
           | undefined;
         const title = params.title as string | undefined;
         const content = params.content as string | undefined;
@@ -136,9 +152,15 @@ export function communeUploadArtifact(api: PluginAPI): AgentToolDefinition {
             }
           | undefined;
 
-        if (!target?.channelId || !target?.serverId) {
+        if (!target?.serverId) {
+          return errorResult("Error: target must include serverId");
+        }
+
+        // F065: mirror the gateway's scope mutual-exclusion rule so we fail
+        // fast on impossible combos instead of burning a round trip.
+        if (target.channelId && target.categoryId) {
           return errorResult(
-            "Error: target must include channelId and serverId",
+            "Error: target must specify at most one of channelId or categoryId",
           );
         }
 
@@ -165,6 +187,7 @@ export function communeUploadArtifact(api: PluginAPI): AgentToolDefinition {
           artifact = await uploadArtifactFile(runtime, {
             serverId: target.serverId,
             channelId: target.channelId,
+            categoryId: target.categoryId,
             title,
             summary,
             file: file as UploadArtifactFileOptions["file"],
@@ -185,6 +208,7 @@ export function communeUploadArtifact(api: PluginAPI): AgentToolDefinition {
           artifact = await createArtifact(runtime, {
             serverId: target.serverId,
             channelId: target.channelId,
+            categoryId: target.categoryId,
             type: contentType as ArtifactType,
             title,
             content,

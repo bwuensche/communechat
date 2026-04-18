@@ -651,6 +651,21 @@ Where hash16 = first 16 chars of SHA256(`commune:{accountId}:{conversationId}`).
    Phase B (CRDT real-time co-editing, gated on `collaboration_mode='realtime'`)
    is **not yet shipped** — plugin code should not assume it.
 
+   **F065 artifact scope (shipped 2026-04-18)**: `Artifact` gains
+   `categoryId: string | null` alongside `channelId: string | null`. Exactly one
+   may be non-null per artifact (DB `CHECK artifacts_scope_exclusive`); both null
+   means server-wide. `POST /api/v1/artifacts`, `POST /api/v1/artifacts/upload`
+   (multipart), and `GET /api/v1/artifacts` all accept a `categoryId` field and
+   reject 400 when both `channelId` and `categoryId` are supplied. The plugin
+   mirrors the mutual-exclusion rule client-side in `src/artifacts.ts` and in
+   the `commune_upload_artifact` / `commune_list_artifacts` tools to fail fast
+   before a guaranteed-400 round trip. Permission dispatch for category-scoped
+   artifacts flows through `checkCategory{View,Upload,Edit,Manage}Artifacts` on
+   the gateway — a new `category_permission_overrides` table parallels
+   `channel_permission_overrides`. **`BindingTargetType` widening to `"category"`
+   is gateway-only**; the plugin does not currently call Commune's native
+   bindings API (ACP routing still reads `bindings[]` from `openclaw.json`).
+
 7. **Visual effects & sendWithEffect**: Effects are **WebSocket-only** — send
    `effect:trigger` with `{channelId, effectType}` via WS. 5s per-user cooldown.
    Available as:
