@@ -110,12 +110,24 @@ export async function createBinding(
       }
       record = inserted;
     } catch (insertError: unknown) {
-      if (
-        insertError &&
-        typeof insertError === "object" &&
-        "code" in insertError &&
-        (insertError as { code: string }).code === "23505"
-      ) {
+      // Postgres unique-violation is code 23505. Drizzle + postgres.js surface
+      // it on the thrown object directly, but in some error paths (wrapped
+      // transactions, Bun quirks) it lands on `.cause.code` instead — so probe
+      // both. Falling back to a string match on the constraint name is a last
+      // line of defense so the dedicated DUPLICATE_BINDING contract never
+      // quietly decays into a generic CREATE_FAILED.
+      const asErr = insertError as
+        | { code?: unknown; cause?: { code?: unknown }; message?: string }
+        | null
+        | undefined;
+      const pgCode =
+        (typeof asErr?.code === "string" ? asErr.code : undefined) ??
+        (typeof asErr?.cause?.code === "string" ? asErr.cause.code : undefined);
+      const isUniqueViolation =
+        pgCode === "23505" ||
+        (typeof asErr?.message === "string" &&
+          asErr.message.includes("idx_agent_bindings_unique"));
+      if (isUniqueViolation) {
         return err(
           "DUPLICATE_BINDING",
           "A binding for this agent and target already exists",
@@ -262,7 +274,14 @@ export async function updateBinding(
       return err("UPDATE_FAILED", "Failed to update agent binding");
     }
 
-    log.info("Agent binding updated", { bindingId, serverId, requesterId });
+    log.info("Agent binding updated", {
+      bindingId,
+      serverId,
+      agentId: existing.agentId,
+      targetType: existing.targetType,
+      targetId: existing.targetId,
+      requesterId,
+    });
 
     createAuditLog(serverId, requesterId, "AGENT_BINDING_UPDATE", {
       targetType: "agent_binding",
@@ -328,6 +347,8 @@ export async function deleteBinding(
       bindingId,
       serverId,
       agentId: existing.agentId,
+      targetType: existing.targetType,
+      targetId: existing.targetId,
       requesterId,
     });
 

@@ -13,6 +13,7 @@ import {
   getViewableChannelIds,
   checkPermission,
   getUserServerPermissions,
+  getCategoryPermissions,
   hasPermission,
 } from "../platform/permissions";
 import { Permissions } from "@commune/types";
@@ -555,6 +556,55 @@ const PERMISSION_CHANGE_TYPES = new Set([
   "roles:reordered",
   "member:roles_updated",
 ]);
+
+/**
+ * F065: Broadcast a category-scoped event (artifact:* for an artifact whose
+ * categoryId is set) only to connected server members who have
+ * VIEW_ARTIFACTS at the category scope. Mirrors REST dispatch via
+ * `checkCategoryViewArtifacts` so WS delivery and HTTP permission checks
+ * stay in sync — prevents server-wide leak of category-gated artifacts.
+ *
+ * Iterates the server member list once (no per-channel fan-out) to avoid
+ * duplicate deliveries for users subscribed to multiple channels under
+ * the category. `getCategoryPermissions` is request-cached, so concurrent
+ * callers in the same request share a single resolution.
+ */
+export async function broadcastToCategoryArtifactViewers(
+  categoryId: string,
+  serverId: string,
+  event: unknown,
+  excludeUserId?: string,
+): Promise<void> {
+  const userIds = serverUsers.get(serverId);
+  if (!userIds || userIds.size === 0) return;
+
+  const message = JSON.stringify(event);
+  const sendPromises: Promise<void>[] = [];
+
+  for (const userId of userIds) {
+    if (userId === excludeUserId) continue;
+    sendPromises.push(
+      getCategoryPermissions(userId, categoryId).then((permResult) => {
+        if (!permResult.ok) return;
+        if (!hasPermission(permResult.value, Permissions.VIEW_ARTIFACTS))
+          return;
+        const conn = connections.get(userId);
+        if (!conn) return;
+        try {
+          conn.ws.send(message);
+        } catch (err) {
+          wsLog.error("Failed to send category artifact event to user", {
+            error: err,
+            userId,
+            categoryId,
+          });
+        }
+      }),
+    );
+  }
+
+  await Promise.all(sendPromises);
+}
 
 /**
  * Broadcast audit log entries only to users with VIEW_AUDIT_LOG permission

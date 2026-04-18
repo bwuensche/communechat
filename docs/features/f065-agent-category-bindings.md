@@ -126,6 +126,15 @@ All seven scenarios are covered by `agent-category-binding.test.ts` (3 tests) an
 | Category DENY override         | Role with server grant + category-level DENY     | 403                                            |
 | Missing VIEW on category scope | No VIEW_ARTIFACTS on category + no server bypass | 403                                            |
 
+## Observability
+
+F065 adds no new metrics — category-scope reuses the existing artifact counters (`commune_artifact_save_total`, `commune_artifact_content_bytes`) and the F060 agent-binding info logs. The observability surface changes are structural:
+
+- **Binding logs.** `"Agent binding created/updated/deleted"` (info, `commune.gateway.agent-bindings`) carry `targetType` + `targetId` on every event, so `targetType="category"` is queryable via LogQL. See the F060 table in [observability.md](../concepts/observability.md).
+- **Category-not-found breadcrumb.** `getCategoryPermissions` emits a debug-level `"Category permission check: category not found"` when the category is missing. On-call enables this when chasing user-reported "can't view artifact" with a confusing 403.
+- **WS fan-out is category-gated.** Category-scoped artifact events (`artifact:created/updated/deleted/lock_*`) go through `broadcastToCategoryArtifactViewers` in `apps/gateway/src/ws/connection-manager.ts`, which filters server members by category-level `VIEW_ARTIFACTS`. This closes the server-wide leak that would have delivered category-gated events to members without category access — REST 403 and WS delivery now match.
+- **Audit coverage.** `ARTIFACT_SAVE` fires on category-scoped create + update identically to channel-scoped writes; the scope is implicit in the audited artifact row.
+
 ## Dependencies
 
 - **Requires**: F060 (Agent Governance APIs), F051 (Channel-Scoped Artifacts), F063 (Artifact Editor)

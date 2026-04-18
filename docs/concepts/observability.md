@@ -330,6 +330,8 @@ These structured log entries (queryable in Grafana via Loki) are critical for pr
 | `"Artifact upload rejected: unsupported type"`          | warn  | commune.gateway                      | Client-side validation bypass; includes mimeType, fileName (F064)                                                                 |
 | `"Artifact upload rejected: encoded content too large"` | warn  | commune.gateway                      | Base64 encoding pushed an image past the 5 MB cap; includes mimeType, fileSize (F064)                                             |
 | `"Failed to parse multipart form data"`                 | error | commune.gateway                      | Malformed upload body or network drop mid-stream; includes userId (F064)                                                          |
+| `"Failed to broadcast artifact event to category"`      | error | commune.gateway.agents               | WS fan-out to category viewers threw — one-off send failure; alert if rate climbs (F065)                                          |
+| `"Category permission check: category not found"`       | debug | commune.gateway.permissions          | Deny surfaced as `PERMISSION_DENIED` with no target; enable when investigating user-reported "can't view artifact" (F065)         |
 
 ### Recommended Loki Alerts
 
@@ -350,17 +352,17 @@ All agent governance operations emit structured info logs and audit log entries.
 
 ### Key log statements for operators
 
-| Log message                                         | Level | Module                           | When                                                            |
-| --------------------------------------------------- | ----- | -------------------------------- | --------------------------------------------------------------- |
-| `Non-owner agent update via MANAGE_AGENTS`          | info  | `commune.gateway.agents`         | Non-owner updates an agent profile                              |
-| `Non-owner agent delete via MANAGE_AGENTS`          | info  | `commune.gateway.agents`         | Non-owner deletes an agent                                      |
-| `Non-owner agent settings update via MANAGE_AGENTS` | info  | `commune.gateway.agents`         | Non-owner changes server agent settings                         |
-| `Agent ownership transferred`                       | info  | `commune.gateway.agents`         | Agent transferred to new owner                                  |
-| `Agent binding created`                             | info  | `commune.gateway.agent-bindings` | New agent-to-channel binding                                    |
-| `Agent binding updated`                             | info  | `commune.gateway.agent-bindings` | Binding priority/enabled changed                                |
-| `Agent binding deleted`                             | info  | `commune.gateway.agent-bindings` | Binding removed                                                 |
-| `Agent memory write rate limited`                   | warn  | `commune.gateway.agents`         | Agent exceeded 60 writes/min; includes userId for investigation |
-| `Agent memory key read/set/deleted/listed`          | debug | `commune.gateway.agents`         | Per-operation trace; query by userId/key in Loki                |
+| Log message                                         | Level | Module                           | When                                                                               |
+| --------------------------------------------------- | ----- | -------------------------------- | ---------------------------------------------------------------------------------- |
+| `Non-owner agent update via MANAGE_AGENTS`          | info  | `commune.gateway.agents`         | Non-owner updates an agent profile                                                 |
+| `Non-owner agent delete via MANAGE_AGENTS`          | info  | `commune.gateway.agents`         | Non-owner deletes an agent                                                         |
+| `Non-owner agent settings update via MANAGE_AGENTS` | info  | `commune.gateway.agents`         | Non-owner changes server agent settings                                            |
+| `Agent ownership transferred`                       | info  | `commune.gateway.agents`         | Agent transferred to new owner                                                     |
+| `Agent binding created`                             | info  | `commune.gateway.agent-bindings` | New agent binding; `targetType` ∈ {channel, thread, dm, category} (F065)           |
+| `Agent binding updated`                             | info  | `commune.gateway.agent-bindings` | Binding priority/enabled changed; payload carries `targetType` + `targetId` (F065) |
+| `Agent binding deleted`                             | info  | `commune.gateway.agent-bindings` | Binding removed; payload carries `targetType` + `targetId` (F065)                  |
+| `Agent memory write rate limited`                   | warn  | `commune.gateway.agents`         | Agent exceeded 60 writes/min; includes userId for investigation                    |
+| `Agent memory key read/set/deleted/listed`          | debug | `commune.gateway.agents`         | Per-operation trace; query by userId/key in Loki                                   |
 
 ### Suggested LogQL queries
 
@@ -373,6 +375,9 @@ All agent governance operations emit structured info logs and audit log entries.
 
 # Binding changes for a specific server
 {app="commune-gateway"} |= "Agent binding" | json | serverId="<server-uuid>" [1h]
+
+# F065: all bindings for a specific category (targetType/targetId now on every binding log)
+{app="commune-gateway"} |= "Agent binding" | json | targetType="category" | targetId="<category-uuid>" [24h]
 ```
 
 ### Audit log action types (F060)
@@ -394,6 +399,17 @@ F063 adds two action types for the artifact editor. F064 extends `ARTIFACT_SAVE`
   - `PUT /artifacts/:id` — editor save. `changes.after` carries `{ contentChanged, titleChanged, summaryChanged, versionNumber? }` so auditors can distinguish content saves (new version row) from metadata-only saves.
   - `POST /artifacts/upload` (F064) — file upload creation. `changes.after` carries `{ contentChanged: true, titleChanged: false, summaryChanged: false, versionNumber: 1 }`. This ensures file-uploaded artifacts appear in the admin Activity log alongside edits.
 - `ARTIFACT_RESTORE` — copy-forward restore via `POST /artifacts/:id/versions/:versionId/restore`. `changes.after` carries `{ restoredFromVersionId, restoredFromVersionNumber }`. A restore emits BOTH an `ARTIFACT_SAVE` (from the underlying save-with-version path) and an `ARTIFACT_RESTORE` — the pair lets auditors see the write and its provenance separately.
+
+## Category Scope (F065)
+
+F065 adds **category** as a first-class scope for agent bindings and artifacts without introducing new metrics, event types, or audit action types. The observability surface changes are structural:
+
+- **Agent binding logs** now carry `targetType: "category"` (and the matching category UUID in `targetId`) when the binding covers every channel under a category. The `AGENT_BINDING_CREATE` / `UPDATE` / `DELETE` audit-action payloads reflect the same values — filter the admin Activity page by target type to isolate category bindings.
+- **Category-scoped artifacts** (`artifacts.category_id IS NOT NULL`, `channel_id IS NULL`) reuse the existing `artifact:created`, `artifact:updated`, `artifact:deleted`, `artifact:lock_acquired`, `artifact:lock_released` WS events. The artifact payload includes `categoryId`, so clients can render the scope badge without an additional lookup. No new event type was added.
+- **WS fan-out is category-gated.** `broadcastArtifactEvent` dispatches to `broadcastToCategoryArtifactViewers` (in `apps/gateway/src/ws/connection-manager.ts`) which filters by `VIEW_ARTIFACTS` evaluated at category scope via `getCategoryPermissions`. Members without category access do NOT receive the event over WS — this keeps WS delivery aligned with the REST 403 path. The helper logs `"Failed to send category artifact event to user"` (wsLog, error) on per-user send failures; the route-level wrapper logs `"Failed to broadcast artifact event to category"` on dispatch failures.
+- **`ARTIFACT_SAVE` audit coverage** now spans all three scopes (server / channel / category). The action payload carries `{ contentChanged, titleChanged, summaryChanged, versionNumber? }` as before; the scope is implicit in the target artifact's row (`channelId` vs `categoryId`). For category-scoped uploads, the `POST /artifacts/upload` handler emits the same `ARTIFACT_SAVE` audit entry documented for F064.
+
+No new `commune_*` Prometheus series — the existing `commune_artifact_save_total{type}` counter is emitted on category-scoped saves using the same label values (`content`, `metadata`, `noop`, `prune`, `restore`, `version_conflict`, `upload_*`), and `commune_artifact_content_bytes{type, artifact_type}` observes category-scoped saves alongside channel and server-wide ones. If you need to segment dashboards by scope, join with Loki by filtering artifact logs on `artifact.categoryId`.
 
 ## Related
 

@@ -219,4 +219,232 @@ describe("F065: artifacts — category scope", () => {
     const post = await client.get(`/api/v1/artifacts/${createdBody.value.id}`);
     expect(post.status).toBe(403);
   });
+
+  // ===========================================================================
+  // F065 regression: category-level DENY overrides must block mutating paths.
+  //
+  // Before the permission-dispatch fix, `PUT /artifacts/:id`, `POST
+  // /artifacts/:id/lock`, and `DELETE /artifacts/:id` all branched on
+  // `artifact.channelId` only, so a category DENY had no effect on those
+  // routes. These cases lock that down.
+  // ===========================================================================
+
+  it("blocks PUT /artifacts/:id under category DENY on EDIT_ARTIFACTS (non-author)", async () => {
+    // Member creates the artifact, owner attempts the edit — author fallback
+    // does not apply because owner is not the author. Owner's server-wide
+    // ADMINISTRATOR would normally cover this, but the service is a plain
+    // server owner without the admin bypass; `checkCategoryEditArtifacts`
+    // with a DENY must block.
+    //
+    // To avoid ADMINISTRATOR bypass, we have the NON-owner member edit an
+    // artifact authored by owner, with EDIT_ARTIFACTS DENIED at category scope.
+    await client.login(owner.email, owner.password);
+    const created = await client.post("/api/v1/artifacts", {
+      serverId: testServer.server.id,
+      categoryId: categoryA,
+      type: "text",
+      title: "owned-by-owner",
+      content: "original",
+    });
+    expect(created.status).toBe(201);
+    const { value } = (await created.json()) as { value: ArtifactBody };
+
+    // Grant member server-wide VIEW + EDIT so they could edit if no DENY.
+    await grantPermissionToEveryone(
+      testServer.server.id,
+      Permissions.VIEW_ARTIFACTS | Permissions.EDIT_ARTIFACTS,
+    );
+    await computeServerPermissions(member.user.id, testServer.server.id);
+
+    // DENY EDIT_ARTIFACTS on categoryA for @everyone. (We skip a pre-DENY
+    // sanity PUT because the save rate-limit bucket is 1/2s per (user,
+    // artifact) and the regression assertion is what matters — a category
+    // DENY must make the server-level EDIT grant irrelevant.)
+    const defaultRole = await testDb.query.roles.findFirst({
+      where: and(
+        eq(roles.serverId, testServer.server.id),
+        eq(roles.isDefault, true),
+      ),
+    });
+    await testDb.insert(categoryPermissionOverrides).values({
+      categoryId: categoryA,
+      roleId: defaultRole!.id,
+      allow: 0n,
+      deny: Permissions.EDIT_ARTIFACTS,
+    });
+
+    client.clearAllCookies();
+    await client.login(member.email, member.password);
+    const post = await client.put(`/api/v1/artifacts/${value.id}`, {
+      content: "should-be-blocked",
+    });
+    // Regression guard: before the fix this returned 200 because the route
+    // dispatched to the server-level check, which still allowed EDIT.
+    expect(post.status).toBe(403);
+  });
+
+  it("blocks POST /artifacts/:id/lock under category DENY on EDIT_ARTIFACTS (non-author)", async () => {
+    // Owner authors the artifact; member (non-author) tries to acquire the
+    // edit lock with a category DENY on EDIT.
+    await client.login(owner.email, owner.password);
+    const created = await client.post("/api/v1/artifacts", {
+      serverId: testServer.server.id,
+      categoryId: categoryA,
+      type: "text",
+      title: "locked-by-owner",
+      content: "x",
+    });
+    const { value } = (await created.json()) as { value: ArtifactBody };
+
+    await grantPermissionToEveryone(
+      testServer.server.id,
+      Permissions.VIEW_ARTIFACTS | Permissions.EDIT_ARTIFACTS,
+    );
+    await computeServerPermissions(member.user.id, testServer.server.id);
+
+    const defaultRole = await testDb.query.roles.findFirst({
+      where: and(
+        eq(roles.serverId, testServer.server.id),
+        eq(roles.isDefault, true),
+      ),
+    });
+    await testDb.insert(categoryPermissionOverrides).values({
+      categoryId: categoryA,
+      roleId: defaultRole!.id,
+      allow: 0n,
+      deny: Permissions.EDIT_ARTIFACTS,
+    });
+
+    client.clearAllCookies();
+    await client.login(member.email, member.password);
+    const lockRes = await client.post(`/api/v1/artifacts/${value.id}/lock`, {});
+    // Regression guard: before the fix the lock acquire dispatched server-level
+    // and succeeded (200) despite the category DENY.
+    expect(lockRes.status).toBe(403);
+  });
+
+  it("honors category DENY on MANAGE_ARTIFACTS for DELETE (server-wide MANAGE is not a bypass)", async () => {
+    // Third-party member authors the artifact; a separate "manager" has
+    // server-level MANAGE_ARTIFACTS but the category DENIES MANAGE. Before the
+    // F065 fix the DELETE route always asked the server-scope MANAGE check,
+    // so the manager could delete; after the fix the category DENY blocks it
+    // and the service's non-author fallthrough returns 403.
+    const manager = await createTestUser({
+      email: "f065-cat-manager@test.commune.local",
+      username: "f065catmanager",
+      emailVerified: true,
+    });
+    await createTestMember({
+      userId: manager.user.id,
+      serverId: testServer.server.id,
+    });
+
+    await grantPermissionToEveryone(
+      testServer.server.id,
+      Permissions.VIEW_ARTIFACTS |
+        Permissions.UPLOAD_ARTIFACTS |
+        Permissions.MANAGE_ARTIFACTS,
+    );
+    await computeServerPermissions(member.user.id, testServer.server.id);
+    await computeServerPermissions(manager.user.id, testServer.server.id);
+
+    // Member authors under categoryA.
+    await client.login(member.email, member.password);
+    const created = await client.post("/api/v1/artifacts", {
+      serverId: testServer.server.id,
+      categoryId: categoryA,
+      type: "text",
+      title: "authored-by-member",
+      content: "x",
+    });
+    const { value } = (await created.json()) as { value: ArtifactBody };
+
+    // Sanity: before the category DENY, manager can delete a category-scoped
+    // artifact via server-wide MANAGE.
+    client.clearAllCookies();
+    await client.login(manager.email, manager.password);
+    const sanity = await client.post("/api/v1/artifacts", {
+      serverId: testServer.server.id,
+      categoryId: categoryA,
+      type: "text",
+      title: "sanity",
+      content: "y",
+    });
+    const sanityArt = (await sanity.json()) as { value: ArtifactBody };
+    const sanityDel = await client.delete(
+      `/api/v1/artifacts/${sanityArt.value.id}`,
+    );
+    expect(sanityDel.status).toBe(200);
+
+    // DENY MANAGE_ARTIFACTS on categoryA for @everyone.
+    const defaultRole = await testDb.query.roles.findFirst({
+      where: and(
+        eq(roles.serverId, testServer.server.id),
+        eq(roles.isDefault, true),
+      ),
+    });
+    await testDb.insert(categoryPermissionOverrides).values({
+      categoryId: categoryA,
+      roleId: defaultRole!.id,
+      allow: 0n,
+      deny: Permissions.MANAGE_ARTIFACTS,
+    });
+
+    // Manager (non-author, non-server-owner) tries to delete the member's
+    // artifact. With the category DENY, category-scoped MANAGE is false and
+    // the fallthrough blocks. This fails pre-fix (returns 200).
+    const del = await client.delete(`/api/v1/artifacts/${value.id}`);
+    expect(del.status).toBe(403);
+  });
+
+  it("rejects multipart upload with both channelId and categoryId", async () => {
+    // F065: the multipart route must honor the same mutual-exclusion contract
+    // as the JSON create route. Before the upload-route fix it silently
+    // ignored the categoryId field and accepted the ambiguous input.
+    await client.login(owner.email, owner.password);
+
+    const form = new FormData();
+    form.append(
+      "file",
+      new File(["hello"], "playbook.md", { type: "text/markdown" }),
+    );
+    form.append("serverId", testServer.server.id);
+    form.append("channelId", testServer.defaultChannel!.id);
+    form.append("categoryId", categoryA);
+
+    const res = await fetch(`${SERVER_URL}/api/v1/artifacts/upload`, {
+      method: "POST",
+      body: form,
+      headers: {
+        Cookie: client.getCookieHeader(),
+        "X-CSRF-Token": client.getCsrfToken() ?? "",
+      },
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("accepts multipart upload with categoryId and persists it", async () => {
+    await client.login(owner.email, owner.password);
+
+    const form = new FormData();
+    form.append(
+      "file",
+      new File(["# Play 1"], "playbook.md", { type: "text/markdown" }),
+    );
+    form.append("serverId", testServer.server.id);
+    form.append("categoryId", categoryA);
+
+    const res = await fetch(`${SERVER_URL}/api/v1/artifacts/upload`, {
+      method: "POST",
+      body: form,
+      headers: {
+        Cookie: client.getCookieHeader(),
+        "X-CSRF-Token": client.getCsrfToken() ?? "",
+      },
+    });
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as { value: ArtifactBody };
+    expect(body.value.categoryId).toBe(categoryA);
+    expect(body.value.channelId).toBeNull();
+  });
 });

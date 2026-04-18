@@ -36,12 +36,19 @@ member_roles(user_id, server_id, role_id)
 
 -- Channel overrides by role
 channel_permission_overrides(channel_id, role_id, allow, deny)
+
+-- Category overrides by role (F065, migration 0049)
+-- Scoped to the four artifact bits only (VIEW/UPLOAD/EDIT/MANAGE_ARTIFACTS).
+-- PRIMARY KEY (category_id, role_id). No projection table — resolved per
+-- request by `getCategoryPermissions` and coalesced via the per-request cache.
+category_permission_overrides(category_id, role_id, allow, deny)
 ```
 
 Legacy effective formulas:
 
 - server: OR of `@everyone.permissions` + assigned role permissions
 - channel: `(server_permissions & ~deny_mask) | allow_mask`
+- category (F065): `(server_permissions & ~deny_mask) | allow_mask` over rows keyed by `(category_id, role_id)`; `ADMINISTRATOR` bypasses overrides
 
 ## Projection Tables (F047)
 

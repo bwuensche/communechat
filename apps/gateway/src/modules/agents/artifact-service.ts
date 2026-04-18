@@ -35,6 +35,7 @@ import { checkPermission } from "../../platform/permissions";
 import {
   broadcastToServer,
   broadcastToChannel,
+  broadcastToCategoryArtifactViewers,
 } from "../../ws/connection-manager";
 import sanitizeHtmlLib from "sanitize-html";
 import { type Result, ok, err } from "../../platform/result";
@@ -193,22 +194,28 @@ function toVersionWithContent(
 }
 
 /**
- * F063: Centralized broadcast helper for artifact events.
+ * F063/F065: Centralized broadcast helper for artifact events.
  *
- * Decides fan-out scope based on the artifact's `channelId`:
- *   - channel-scoped artifact (`channelId !== null`) → `broadcastToChannel`
+ * Decides fan-out scope from the artifact's scope fields:
+ *   - channel-scoped (`channelId !== null`) → `broadcastToChannel`
  *     (security I-002: fan-out only to subscribers who can view the channel)
- *   - server-scoped artifact (`channelId === null`) → `broadcastToServer`
+ *   - category-scoped (F065: `channelId === null && categoryId !== null`) →
+ *     `broadcastToCategoryArtifactViewers` — filters by category-level
+ *     `VIEW_ARTIFACTS`, so members without category access don't receive the
+ *     event over WS even though the REST endpoint would 403 them
+ *   - server-wide (`channelId === null && categoryId === null`) →
+ *     `broadcastToServer`
  *
  * All artifact events (`artifact:created`, `artifact:updated`, `artifact:deleted`,
- * `artifact:lock_acquired`, `artifact:lock_released`) should route through here
- * so the channel/server decision is consistent across the service and the new
- * F063 lock routes. Errors from `broadcastToChannel` (which is async) are logged
- * and swallowed — broadcast failure must not abort the route response.
+ * `artifact:lock_acquired`, `artifact:lock_released`) route through here so the
+ * scope decision stays consistent across the service and the F063 lock routes.
+ * Errors from the async broadcasts are logged and swallowed — broadcast failure
+ * must not abort the route response.
  */
 export function broadcastArtifactEvent(
   serverId: string,
   channelId: string | null,
+  categoryId: string | null,
   event: unknown,
 ): void {
   if (channelId) {
@@ -219,6 +226,18 @@ export function broadcastArtifactEvent(
         serverId,
       });
     });
+    return;
+  }
+  if (categoryId) {
+    void broadcastToCategoryArtifactViewers(categoryId, serverId, event).catch(
+      (error) => {
+        log.error("Failed to broadcast artifact event to category", {
+          error,
+          categoryId,
+          serverId,
+        });
+      },
+    );
     return;
   }
   broadcastToServer(serverId, event);
@@ -467,7 +486,7 @@ export async function createArtifact(
 
   // Post-commit side effects — broadcast, histogram, embedding queue. None
   // of these can run inside the tx without risking phantom events on rollback.
-  broadcastArtifactEvent(record.serverId, record.channelId, {
+  broadcastArtifactEvent(record.serverId, record.channelId, record.categoryId, {
     type: "artifact:created",
     artifact,
   });
@@ -904,20 +923,26 @@ export async function saveArtifactWithVersion(
       );
     }
 
-    // 11. Broadcast — channel-scoped when possible (I-002).
-    // Include editor identity so viewers can render "Updated by <name>" without
-    // a follow-up lookup (UI falls back to the UUID if these are null).
+    // 11. Broadcast — channel-scoped when possible (I-002), else
+    // category-scoped (F065), else server-wide. Include editor identity so
+    // viewers can render "Updated by <name>" without a follow-up lookup
+    // (UI falls back to the UUID if these are null).
     const editorIdentity = await fetchEditorIdentity(requesterId);
-    broadcastArtifactEvent(updatedRow.serverId, updatedRow.channelId, {
-      type: "artifact:updated",
-      artifact,
-      editorId: requesterId,
-      editorUsername: editorIdentity.editorUsername,
-      editorDisplayName: editorIdentity.editorDisplayName,
-      ...(newVersionNumber !== undefined
-        ? { versionNumber: newVersionNumber }
-        : {}),
-    });
+    broadcastArtifactEvent(
+      updatedRow.serverId,
+      updatedRow.channelId,
+      updatedRow.categoryId,
+      {
+        type: "artifact:updated",
+        artifact,
+        editorId: requesterId,
+        editorUsername: editorIdentity.editorUsername,
+        editorDisplayName: editorIdentity.editorDisplayName,
+        ...(newVersionNumber !== undefined
+          ? { versionNumber: newVersionNumber }
+          : {}),
+      },
+    );
 
     // 12. Audit (M-006): every successful PUT — including metadata-only —
     //     gets an ARTIFACT_SAVE entry. Fire-and-forget.
@@ -1152,7 +1177,13 @@ export async function deleteArtifact(
 ): Promise<Result<{ deleted: true }>> {
   const existing = await db.query.artifacts.findFirst({
     where: eq(artifacts.id, id),
-    columns: { id: true, authorId: true, serverId: true, channelId: true },
+    columns: {
+      id: true,
+      authorId: true,
+      serverId: true,
+      channelId: true,
+      categoryId: true,
+    },
   });
 
   if (!existing) {
@@ -1190,12 +1221,18 @@ export async function deleteArtifact(
     .then((mod) => mod.removeEmbedding("artifact", id))
     .catch(logBackgroundError("artifact-embedding-remove"));
 
-  // Broadcast artifact:deleted event — channel-scoped when possible (I-002).
-  broadcastArtifactEvent(existing.serverId, existing.channelId, {
-    type: "artifact:deleted",
-    artifactId: id,
-    serverId: existing.serverId,
-  });
+  // Broadcast artifact:deleted event — channel-scoped when possible (I-002),
+  // else category-scoped (F065), else server-wide.
+  broadcastArtifactEvent(
+    existing.serverId,
+    existing.channelId,
+    existing.categoryId,
+    {
+      type: "artifact:deleted",
+      artifactId: id,
+      serverId: existing.serverId,
+    },
+  );
 
   return ok({ deleted: true as const });
 }

@@ -12,6 +12,15 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-18: F065 observability + WS fan-out hardening
+
+Post-review pass closing four gaps on F065:
+
+- **WS scope match REST**: `broadcastArtifactEvent(serverId, channelId, categoryId, event)` now dispatches category-scoped artifacts through a new `broadcastToCategoryArtifactViewers` that filters by category-level `VIEW_ARTIFACTS`. Previously these events fell through to `broadcastToServer` and leaked to members who couldn't view the artifact via REST. Five in-file call sites updated (3 in `artifact-service.ts`, 2 in `artifact-routes.ts`).
+- **Binding update/delete logs** (`commune.gateway.agent-bindings`) now carry `targetType` + `targetId`, matching the create log shape so the LogQL recipe in `observability.md` works for every binding action (including F065's `targetType: "category"`).
+- **Category-not-found breadcrumb**: `getCategoryPermissions` emits a debug-level `"Category permission check: category not found"` instead of silently collapsing to `PERMISSION_DENIED` — on-call can flip `LOG_LEVEL=debug` when chasing a reported deny. No new user-facing signal (still returns the generic 403).
+- **Docs**: `observability.md` gains a Category Scope (F065) section, two rows in the Important Logs table, and a LogQL query for category-targeted binding activity. Feature doc + F065 downstream handoff annotated. No downstream changes required (event shapes unchanged).
+
 ### 2026-04-18: JWT verify-path hardening + access-token revocation ([ADR-017](docs/adr/017-jwt-algorithm-and-hardening.md))
 
 Kept HS256 after weighing EdDSA/ES256/RS256 — asymmetric signing adds operational cost without a threat-model win for our two-in-process-verifier, single-operator deployment. Instead, closed five gaps on the verify path and added emergency revocation:

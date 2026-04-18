@@ -103,3 +103,14 @@ After both downstreams are updated:
    entry and `openclaw-commune/docs/operator-f065-changes.md`.
 
 Both consumer sections are ✅ Done; this handoff is closed.
+
+## Addendum 2026-04-18: WS fan-out tightened (informational, no downstream work)
+
+Gateway now filters category-scoped artifact WS events through `broadcastToCategoryArtifactViewers`, which evaluates `VIEW_ARTIFACTS` at category scope before sending. Previously these events fell through to the server-wide broadcast and were visible to any connected server member.
+
+**Impact on consumers:**
+
+- **openclaw-commune**: none. Event shapes (`artifact:created/updated/deleted/lock_*`) unchanged; `artifact.categoryId` is still populated on every event. Members without category access simply stop receiving the events — which is the intended behavior and mirrors the REST 403 they would have gotten.
+- **commune-cli**: none. CLI is bearer-only and does not subscribe to WS.
+
+No consumer-side code or test changes are required. See `docs/concepts/observability.md` "Category Scope (F065)" for the structural detail.

@@ -12,6 +12,8 @@ import {
   checkChannelEditArtifacts,
   checkCategoryUploadArtifacts,
   checkCategoryViewArtifacts,
+  checkCategoryEditArtifacts,
+  checkCategoryManageArtifacts,
 } from "../../platform/permissions";
 import { serviceError } from "../../platform/route-helpers";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
@@ -210,6 +212,30 @@ export const artifactRoutes = new Hono()
       );
     }
 
+    // F065: category-scope upload. Mutually exclusive with channelId — mirrors
+    // the JSON create route's Zod refine so the multipart path honors the same
+    // contract (and the artifacts_scope_exclusive DB CHECK as defense in depth).
+    const categoryIdRaw = formData.get("categoryId");
+    const categoryId =
+      typeof categoryIdRaw === "string" && categoryIdRaw.length > 0
+        ? categoryIdRaw
+        : undefined;
+    if (categoryId && !z.string().uuid().safeParse(categoryId).success) {
+      return c.json(
+        { code: "INVALID_INPUT", message: "categoryId must be a UUID" },
+        400,
+      );
+    }
+    if (channelId && categoryId) {
+      return c.json(
+        {
+          code: "INVALID_INPUT",
+          message: "channelId and categoryId are mutually exclusive",
+        },
+        400,
+      );
+    }
+
     // Enforce raw-bytes cap BEFORE inferring type / encoding. Images that
     // pass this check still need a second check after base64 encoding; we
     // do that below post-encoding.
@@ -249,7 +275,9 @@ export const artifactRoutes = new Hono()
 
     const permCheck = channelId
       ? await checkChannelUploadArtifacts(userId, channelId)
-      : await checkUploadArtifactsPermission(userId, serverId);
+      : categoryId
+        ? await checkCategoryUploadArtifacts(userId, categoryId)
+        : await checkUploadArtifactsPermission(userId, serverId);
     if (!permCheck.ok) return serviceError(c, permCheck.error);
 
     const content = await encodeFileToContent(file, artifactType);
@@ -298,6 +326,7 @@ export const artifactRoutes = new Hono()
     const result = await artifactService.createArtifact(userId, {
       serverId,
       ...(channelId ? { channelId } : {}),
+      ...(categoryId ? { categoryId } : {}),
       type: artifactType,
       title,
       ...(summary ? { summary } : {}),
@@ -426,10 +455,12 @@ export const artifactRoutes = new Hono()
       if (!loaded.ok) return serviceError(c, loaded.error);
       const artifact = loaded.value;
 
-      // H-001: channel-scoped dispatch. Author always retains edit access.
+      // H-001 + F065: scope-aware dispatch. Author always retains edit access.
       const permCheck = artifact.channelId
         ? await checkChannelEditArtifacts(userId, artifact.channelId)
-        : await checkEditArtifactsPermission(userId, artifact.serverId);
+        : artifact.categoryId
+          ? await checkCategoryEditArtifacts(userId, artifact.categoryId)
+          : await checkEditArtifactsPermission(userId, artifact.serverId);
       if (!permCheck.ok && artifact.authorId !== userId) {
         return serviceError(c, permCheck.error);
       }
@@ -522,7 +553,9 @@ export const artifactRoutes = new Hono()
 
     const permCheck = artifact.channelId
       ? await checkChannelViewArtifacts(userId, artifact.channelId)
-      : await checkViewArtifactsPermission(userId, artifact.serverId);
+      : artifact.categoryId
+        ? await checkCategoryViewArtifacts(userId, artifact.categoryId)
+        : await checkViewArtifactsPermission(userId, artifact.serverId);
     if (!permCheck.ok) return serviceError(c, permCheck.error);
 
     const result = await artifactService.listArtifactVersions(
@@ -567,7 +600,9 @@ export const artifactRoutes = new Hono()
 
     const permCheck = artifact.channelId
       ? await checkChannelViewArtifacts(userId, artifact.channelId)
-      : await checkViewArtifactsPermission(userId, artifact.serverId);
+      : artifact.categoryId
+        ? await checkCategoryViewArtifacts(userId, artifact.categoryId)
+        : await checkViewArtifactsPermission(userId, artifact.serverId);
     if (!permCheck.ok) return serviceError(c, permCheck.error);
 
     const result = await artifactService.getArtifactVersion(id, versionId);
@@ -610,7 +645,9 @@ export const artifactRoutes = new Hono()
 
       const permCheck = artifact.channelId
         ? await checkChannelEditArtifacts(userId, artifact.channelId)
-        : await checkEditArtifactsPermission(userId, artifact.serverId);
+        : artifact.categoryId
+          ? await checkCategoryEditArtifacts(userId, artifact.categoryId)
+          : await checkEditArtifactsPermission(userId, artifact.serverId);
 
       if (!permCheck.ok && artifact.authorId !== userId) {
         return serviceError(c, permCheck.error);
@@ -678,10 +715,12 @@ export const artifactRoutes = new Hono()
     if (!loaded.ok) return serviceError(c, loaded.error);
     const artifact = loaded.value;
 
-    // EDIT permission dispatch (H-001) with author fallback.
+    // EDIT permission dispatch (H-001 + F065) with author fallback.
     const permCheck = artifact.channelId
       ? await checkChannelEditArtifacts(userId, artifact.channelId)
-      : await checkEditArtifactsPermission(userId, artifact.serverId);
+      : artifact.categoryId
+        ? await checkCategoryEditArtifacts(userId, artifact.categoryId)
+        : await checkEditArtifactsPermission(userId, artifact.serverId);
 
     if (!permCheck.ok && artifact.authorId !== userId) {
       return serviceError(c, permCheck.error);
@@ -699,14 +738,19 @@ export const artifactRoutes = new Hono()
 
         // Broadcast on fresh acquires only — TTL refreshes are quiet.
         if (outcome.status === "acquired") {
-          broadcastArtifactEvent(artifact.serverId, artifact.channelId, {
-            type: "artifact:lock_acquired",
-            artifactId: id,
-            editorId: userId,
-            editorUsername: editorIdentity.editorUsername,
-            editorDisplayName: editorIdentity.editorDisplayName,
-            expiresAt: outcome.lock.expiresAt,
-          });
+          broadcastArtifactEvent(
+            artifact.serverId,
+            artifact.channelId,
+            artifact.categoryId,
+            {
+              type: "artifact:lock_acquired",
+              artifactId: id,
+              editorId: userId,
+              editorUsername: editorIdentity.editorUsername,
+              editorDisplayName: editorIdentity.editorDisplayName,
+              expiresAt: outcome.lock.expiresAt,
+            },
+          );
         }
         return c.json({ ok: true, value: enrichedLock });
       }
@@ -715,7 +759,9 @@ export const artifactRoutes = new Hono()
       // H-003: include holder only for callers with VIEW_ARTIFACTS.
       const viewCheck = artifact.channelId
         ? await checkChannelViewArtifacts(userId, artifact.channelId)
-        : await checkViewArtifactsPermission(userId, artifact.serverId);
+        : artifact.categoryId
+          ? await checkCategoryViewArtifacts(userId, artifact.categoryId)
+          : await checkViewArtifactsPermission(userId, artifact.serverId);
 
       const body: {
         code: string;
@@ -762,11 +808,16 @@ export const artifactRoutes = new Hono()
     try {
       const outcome = await releaseArtifactLock(id, userId);
       if (outcome.status === "released") {
-        broadcastArtifactEvent(artifact.serverId, artifact.channelId, {
-          type: "artifact:lock_released",
-          artifactId: id,
-          editorId: userId,
-        });
+        broadcastArtifactEvent(
+          artifact.serverId,
+          artifact.channelId,
+          artifact.categoryId,
+          {
+            type: "artifact:lock_released",
+            artifactId: id,
+            editorId: userId,
+          },
+        );
         return c.json({ ok: true, value: { released: true } });
       }
       // Both "not_held" and "not_holder" collapse to a generic 403 (H-003).
@@ -797,15 +848,16 @@ export const artifactRoutes = new Hono()
     const userId = c.get("userId")!;
     const id = c.req.param("id")!;
 
-    // F051: Get the artifact first to find its server for permission check
+    // F051 + F065: scope-aware MANAGE_ARTIFACTS dispatch.
     const artifactResult = await artifactService.getArtifact(id);
     if (!artifactResult.ok) return serviceError(c, artifactResult.error);
 
-    // Check if user has MANAGE_ARTIFACTS permission
-    const manageCheck = await checkManageArtifactsPermission(
-      userId,
-      artifactResult.value.serverId,
-    );
+    const artifact = artifactResult.value;
+    const manageCheck = artifact.channelId
+      ? await checkManageArtifactsPermission(userId, artifact.serverId)
+      : artifact.categoryId
+        ? await checkCategoryManageArtifacts(userId, artifact.categoryId)
+        : await checkManageArtifactsPermission(userId, artifact.serverId);
     const hasManagePermission = manageCheck.ok;
 
     const result = await artifactService.deleteArtifact(
@@ -827,11 +879,13 @@ export const artifactRoutes = new Hono()
     const artifactResult = await artifactService.getArtifact(id);
     if (!artifactResult.ok) return serviceError(c, artifactResult.error);
 
-    // F051: Check VIEW_ARTIFACTS permission
-    const permCheck = await checkViewArtifactsPermission(
-      userId,
-      artifactResult.value.serverId,
-    );
+    // F051 + F065: scope-aware VIEW_ARTIFACTS dispatch.
+    const artifact = artifactResult.value;
+    const permCheck = artifact.channelId
+      ? await checkChannelViewArtifacts(userId, artifact.channelId)
+      : artifact.categoryId
+        ? await checkCategoryViewArtifacts(userId, artifact.categoryId)
+        : await checkViewArtifactsPermission(userId, artifact.serverId);
     if (!permCheck.ok) return serviceError(c, permCheck.error);
 
     const result = await artifactService.renderArtifact(id);

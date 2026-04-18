@@ -30,6 +30,9 @@ import type {
   UserPermissions,
 } from "@commune/permissions";
 import { getCachedOrFetch } from "./request-cache";
+import { getLogger } from "@commune/utils/logger";
+
+const log = getLogger(["commune", "gateway", "permissions"]);
 
 // Re-export pure utilities and types from shared package
 export {
@@ -705,6 +708,14 @@ export function getCategoryPermissions(
     });
 
     if (!category) {
+      // Collapsed into a generic PERMISSION_DENIED to avoid ID enumeration,
+      // but on-call chasing a reported "cannot view artifact" needs a
+      // breadcrumb — debug-level so normal race-after-delete traffic stays
+      // quiet and only surfaces when LOG_LEVEL=debug is set for investigation.
+      log.debug("Category permission check: category not found", {
+        userId,
+        categoryId,
+      });
       return {
         ok: false,
         error: { code: "PERMISSION_DENIED", message: "Category not found" },

@@ -141,9 +141,37 @@ describe("F065: agent bindings — category target", () => {
       `/api/v1/servers/${primary.server.id}/agent-bindings`,
       { agentId, targetType: "category", targetId: categoryId },
     );
-    // Duplicate rejected; surface is 400 (DUPLICATE_BINDING / CREATE_FAILED both
-    // resolve here — the unique-violation classification in binding-service is
-    // pre-existing and not in F065 scope).
     expect(dup.status).toBe(400);
+    const dupBody = (await dup.json()) as { code?: string };
+    // Regression guard: the unique-violation classifier in binding-service
+    // must map the (server_id, agent_id, target_id) constraint to the
+    // explicit DUPLICATE_BINDING code. Sliding back to a generic
+    // CREATE_FAILED would hide the root cause from API consumers.
+    expect(dupBody.code).toBe("DUPLICATE_BINDING");
+  });
+
+  it("lists category bindings when filtering by targetType='category'", async () => {
+    // F065 regression: the listBindings filter path must accept the new
+    // enum value. A category binding should surface via
+    // `GET /agent-bindings?targetType=category` with no other filters.
+    const { id: categoryId } = await createTestCategory({
+      serverId: primary.server.id,
+      name: "Finance",
+    });
+
+    const create = await client.post(
+      `/api/v1/servers/${primary.server.id}/agent-bindings`,
+      { agentId, targetType: "category", targetId: categoryId },
+    );
+    expect(create.status).toBe(201);
+
+    const list = await client.get(
+      `/api/v1/servers/${primary.server.id}/agent-bindings?targetType=category`,
+    );
+    expect(list.status).toBe(200);
+    const bindings = (await list.json()) as BindingResponse[];
+    expect(bindings).toHaveLength(1);
+    expect(bindings[0]!.targetType).toBe("category");
+    expect(bindings[0]!.targetId).toBe(categoryId);
   });
 });

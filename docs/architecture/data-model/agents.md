@@ -79,6 +79,9 @@ CREATE TABLE artifacts (
   author_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   server_id           UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
   channel_id          UUID REFERENCES channels(id) ON DELETE SET NULL,
+  -- F065: category scope. Mutually exclusive with channel_id — enforced by
+  -- `artifacts_scope_exclusive` CHECK. Both null = server-wide scope.
+  category_id         UUID REFERENCES categories(id) ON DELETE SET NULL,
   type                VARCHAR(20) NOT NULL,
   title               VARCHAR(255) NOT NULL,
   summary             VARCHAR(500),
@@ -90,17 +93,25 @@ CREATE TABLE artifacts (
   -- artifacts to 'realtime' to gate the save-path lock check.
   collaboration_mode  VARCHAR(20) NOT NULL DEFAULT 'solo',
   created_at          TIMESTAMPTZ DEFAULT NOW() NOT NULL,
-  updated_at          TIMESTAMPTZ DEFAULT NOW() NOT NULL
+  updated_at          TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+  CONSTRAINT artifacts_scope_exclusive
+    CHECK (category_id IS NULL OR channel_id IS NULL)
 );
 
 CREATE INDEX idx_artifacts_author_created ON artifacts(author_id, created_at DESC);
 CREATE INDEX idx_artifacts_server_created ON artifacts(server_id, created_at DESC);
 CREATE INDEX idx_artifacts_channel_created ON artifacts(channel_id, created_at DESC);
 
+-- F065: partial index for category-scoped listing (migration 0049)
+CREATE INDEX idx_artifacts_category ON artifacts(category_id, created_at)
+  WHERE category_id IS NOT NULL;
+
 -- F051: Full-text search indexes (migration 0037)
 CREATE INDEX idx_artifacts_title_fts ON artifacts USING gin(to_tsvector('english', title));
 CREATE INDEX idx_artifacts_summary_fts ON artifacts USING gin(to_tsvector('english', COALESCE(summary, '')));
 ```
+
+**Scope semantics** (F065, migration 0049): every artifact lives at exactly one of three scopes — channel (`channel_id` set), category (`category_id` set), or server (both null). The `artifacts_scope_exclusive` CHECK is the last line of defense; route-layer Zod + service-layer guard reject the ambiguous input upstream. Permission checks dispatch to `checkChannel{View,Upload,Edit,Manage}Artifacts` when `channel_id` is set, `checkCategory{View,Upload,Edit,Manage}Artifacts` when `category_id` is set, and server-level helpers otherwise. This applies uniformly across create, read, save, restore, lock, delete, render, and list — so a `category_permission_overrides` DENY bit is enforced on every mutating path, not only on read.
 
 ### artifact_versions (F063, migration 0047)
 
@@ -141,16 +152,18 @@ CREATE UNIQUE INDEX artifact_versions_unique_save_nonce
 
 ### agent_bindings
 
-Maps agents to conversation targets (channels, threads, or DMs) within a server. Used by OpenClaw for routing conversations to bound agent sessions. Each binding carries a priority and an enabled flag, with optional mention override behavior.
+Maps agents to conversation targets (channels, threads, DMs, or categories) within a server. Used by OpenClaw for routing conversations to bound agent sessions. Each binding carries a priority and an enabled flag, with optional mention override behavior.
 
-`target_id` has no foreign key — it references `channels.id`, `messages.id` (for threads), or `dm_conversations.id` depending on `target_type`. The application layer validates referential integrity.
+`target_id` has no foreign key — it references `channels.id`, `messages.id` (for threads), `dm_conversations.id`, or `categories.id` depending on `target_type`. The application layer validates referential integrity and cross-server isolation (the target must belong to the same server).
 
 ```sql
 CREATE TABLE agent_bindings (
   id                       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   server_id                UUID NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
   agent_id                 UUID NOT NULL REFERENCES actors(id) ON DELETE CASCADE,
-  target_type              VARCHAR(10) NOT NULL CHECK (target_type IN ('channel', 'thread', 'dm')),
+  -- F065 (migration 0049): 'category' joins the existing union.
+  target_type              VARCHAR(10) NOT NULL
+    CHECK (target_type IN ('channel', 'thread', 'dm', 'category')),
   target_id                UUID NOT NULL,
   priority                 INTEGER NOT NULL DEFAULT 0,
   enabled                  BOOLEAN NOT NULL DEFAULT true,
@@ -168,3 +181,21 @@ CREATE INDEX idx_agent_bindings_agent ON agent_bindings(agent_id);
 ```
 
 **Permission model**: Creating, updating, and deleting bindings requires `ASSIGN_AGENTS` permission (bit 26). Listing bindings requires server membership only.
+
+### category_permission_overrides (F065, migration 0049)
+
+Category-scoped ALLOW/DENY bitmaps for the four artifact permission bits (`VIEW_ARTIFACTS`, `UPLOAD_ARTIFACTS`, `EDIT_ARTIFACTS`, `MANAGE_ARTIFACTS`). Parallels `channel_permission_overrides`. Unlike channels, categories have **no precomputed projection** — the override count per category is small and the four bits dominate usage, so effective permissions are resolved per request via `getCategoryPermissions` (cached in the per-request cache to coalesce repeat lookups within a single handler).
+
+```sql
+CREATE TABLE category_permission_overrides (
+  category_id UUID NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+  role_id     UUID NOT NULL REFERENCES roles(id)      ON DELETE CASCADE,
+  allow       BIGINT NOT NULL DEFAULT 0,
+  deny        BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (category_id, role_id)
+);
+
+CREATE INDEX idx_category_overrides_category ON category_permission_overrides(category_id);
+```
+
+Effective computation: `(server_base & ~deny_mask) | allow_mask`, where the masks aggregate the user's role rows for the category. `ADMINISTRATOR` bypasses overrides.
