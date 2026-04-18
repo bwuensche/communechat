@@ -22,6 +22,7 @@ vi.mock("../platform/permissions", () => ({
   getViewableChannelIds: vi.fn(),
   checkPermission: vi.fn(),
   getUserServerPermissions: vi.fn(),
+  getCategoryPermissions: vi.fn(),
   hasPermission: vi.fn(),
 }));
 
@@ -47,6 +48,7 @@ import {
   removeUserFromServer,
   broadcastToServer,
   broadcastToChannel,
+  broadcastToCategoryArtifactViewers,
   sendToUser,
   getConnection,
   isConnected,
@@ -61,6 +63,7 @@ import { subscribeToServer, subscribeToUserDM } from "../platform/pubsub";
 import {
   getUserServerPermissions,
   getViewableChannelIds,
+  getCategoryPermissions,
   hasPermission,
 } from "../platform/permissions";
 import { db } from "@commune/db";
@@ -772,6 +775,194 @@ describe("connection-manager", () => {
       await broadcastToChannel("channel-1", serverId1, testEvent);
 
       expect(ws1.send).not.toHaveBeenCalled();
+    });
+  });
+
+  // ───── F065 regression: category-scoped artifact WS fan-out ─────
+  //
+  // Before the F065 hardening pass, category-scoped artifact events
+  // (`artifact:created` etc. where `channelId === null && categoryId !== null`)
+  // fell through to `broadcastToServer`, leaking the event to every connected
+  // server member regardless of category permission. Members hitting
+  // `GET /artifacts/:id` would receive a 403, but the WS event had already
+  // revealed the artifact existed. These tests pin the new behavior: only
+  // connected members with `VIEW_ARTIFACTS` at the category scope receive
+  // the event, matching the REST dispatch.
+  describe("broadcastToCategoryArtifactViewers (F065)", () => {
+    const categoryId = "category-1";
+
+    function setCategoryPermsByUser(
+      perms: Record<string, bigint | "denied">,
+    ): void {
+      (getCategoryPermissions as any).mockImplementation(
+        async (userId: string) => {
+          // eslint-disable-next-line security/detect-object-injection -- test-local Record; userId is a fixed fixture string
+          const entry = perms[userId];
+          if (entry === undefined || entry === "denied") {
+            return {
+              ok: false,
+              error: {
+                code: "PERMISSION_DENIED",
+                message: "denied",
+              },
+            };
+          }
+          return { ok: true, value: entry };
+        },
+      );
+      // Use real bitwise semantics for hasPermission so VIEW_ARTIFACTS
+      // masking behaves like production.
+      (hasPermission as any).mockImplementation(
+        (userPerms: bigint, required: bigint) =>
+          (userPerms & required) === required,
+      );
+    }
+
+    it("delivers only to members with VIEW_ARTIFACTS at category scope", async () => {
+      const wsAllowed = createMockWs("user-allowed");
+      const wsDenied = createMockWs("user-denied");
+      const wsNoPerm = createMockWs("user-no-view");
+
+      await addTrackedConnection("user-allowed", "Allowed", wsAllowed, [
+        serverId1,
+      ]);
+      await addTrackedConnection("user-denied", "Denied", wsDenied, [
+        serverId1,
+      ]);
+      await addTrackedConnection("user-no-view", "NoView", wsNoPerm, [
+        serverId1,
+      ]);
+
+      setCategoryPermsByUser({
+        "user-allowed": Permissions.VIEW_ARTIFACTS,
+        // Category resolver returned a permission bitmap WITHOUT VIEW_ARTIFACTS
+        "user-no-view": 0n,
+        // Category resolver rejected entirely (e.g. deny override nullified the bit)
+        "user-denied": "denied",
+      });
+
+      const event = {
+        type: "artifact:created",
+        artifact: { id: "a1", categoryId, channelId: null },
+      };
+      await broadcastToCategoryArtifactViewers(categoryId, serverId1, event);
+
+      expect(wsAllowed.send).toHaveBeenCalledWith(JSON.stringify(event));
+      expect(wsDenied.send).not.toHaveBeenCalled();
+      expect(wsNoPerm.send).not.toHaveBeenCalled();
+    });
+
+    it("calls getCategoryPermissions with category-scope (not server-scope) args", async () => {
+      const ws = createMockWs("user-1");
+      await addTrackedConnection("user-1", "User One", ws, [serverId1]);
+
+      setCategoryPermsByUser({ "user-1": Permissions.VIEW_ARTIFACTS });
+
+      await broadcastToCategoryArtifactViewers(categoryId, serverId1, {
+        type: "artifact:deleted",
+        artifactId: "a1",
+      });
+
+      // Guard against a future refactor routing this through
+      // getUserServerPermissions instead — that would re-open the leak.
+      expect(getCategoryPermissions).toHaveBeenCalledWith("user-1", categoryId);
+    });
+
+    it("skips the excluded user even when they have VIEW_ARTIFACTS", async () => {
+      const wsAuthor = createMockWs("user-author");
+      const wsViewer = createMockWs("user-viewer");
+
+      await addTrackedConnection("user-author", "Author", wsAuthor, [
+        serverId1,
+      ]);
+      await addTrackedConnection("user-viewer", "Viewer", wsViewer, [
+        serverId1,
+      ]);
+
+      setCategoryPermsByUser({
+        "user-author": Permissions.VIEW_ARTIFACTS,
+        "user-viewer": Permissions.VIEW_ARTIFACTS,
+      });
+
+      const event = { type: "artifact:updated", artifact: { id: "a1" } };
+      await broadcastToCategoryArtifactViewers(
+        categoryId,
+        serverId1,
+        event,
+        "user-author",
+      );
+
+      expect(wsAuthor.send).not.toHaveBeenCalled();
+      expect(wsViewer.send).toHaveBeenCalledWith(JSON.stringify(event));
+    });
+
+    it("never sends to users on another server (not in serverUsers set)", async () => {
+      const wsSameServer = createMockWs("user-same");
+      const wsOtherServer = createMockWs("user-other");
+
+      await addTrackedConnection("user-same", "Same", wsSameServer, [
+        serverId1,
+      ]);
+      await addTrackedConnection("user-other", "Other", wsOtherServer, [
+        serverId2,
+      ]);
+
+      // Even if the category resolver somehow granted perms, an unrelated
+      // server's user must never receive the event — scope check is upstream
+      // of the permission check.
+      setCategoryPermsByUser({
+        "user-same": Permissions.VIEW_ARTIFACTS,
+        "user-other": Permissions.VIEW_ARTIFACTS,
+      });
+
+      const event = { type: "artifact:created", artifact: { id: "a1" } };
+      await broadcastToCategoryArtifactViewers(categoryId, serverId1, event);
+
+      expect(wsSameServer.send).toHaveBeenCalledWith(JSON.stringify(event));
+      expect(wsOtherServer.send).not.toHaveBeenCalled();
+      // And we never even asked the resolver about the other server's user.
+      expect(getCategoryPermissions).not.toHaveBeenCalledWith(
+        "user-other",
+        expect.anything(),
+      );
+    });
+
+    it("swallows ws.send() failures and continues to other recipients", async () => {
+      const wsThrows = createMockWs("user-throws");
+      const wsOk = createMockWs("user-ok");
+      wsThrows.send = vi.fn().mockImplementation(() => {
+        throw new Error("Connection closed");
+      });
+
+      await addTrackedConnection("user-throws", "Throws", wsThrows, [
+        serverId1,
+      ]);
+      await addTrackedConnection("user-ok", "Ok", wsOk, [serverId1]);
+
+      setCategoryPermsByUser({
+        "user-throws": Permissions.VIEW_ARTIFACTS,
+        "user-ok": Permissions.VIEW_ARTIFACTS,
+      });
+
+      await expect(
+        broadcastToCategoryArtifactViewers(categoryId, serverId1, {
+          type: "artifact:deleted",
+          artifactId: "a1",
+        }),
+      ).resolves.not.toThrow();
+
+      expect(wsOk.send).toHaveBeenCalled();
+    });
+
+    it("no-ops when no users are connected to the server", async () => {
+      // serverUsers has no entry for serverId1 at all.
+      await expect(
+        broadcastToCategoryArtifactViewers(categoryId, serverId1, {
+          type: "artifact:created",
+        }),
+      ).resolves.toBeUndefined();
+
+      expect(getCategoryPermissions).not.toHaveBeenCalled();
     });
   });
 
