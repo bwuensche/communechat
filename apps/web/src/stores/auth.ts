@@ -30,10 +30,6 @@ interface AuthState {
   profileUpdateLoading: boolean;
   profileUpdateError: string | null;
 
-  // F034: Avatar upload state
-  avatarUploadLoading: boolean;
-  avatarUploadError: string | null;
-
   // Redirect state
   intendedRoute: string | null;
 
@@ -64,7 +60,6 @@ interface AuthState {
   uploadAvatar: (file: File) => Promise<void>;
   removeAvatar: () => Promise<void>;
   clearProfileUpdateError: () => void;
-  clearAvatarUploadError: () => void;
   saveIntendedRoute: (route: string) => void;
   clearIntendedRoute: () => void;
   clearError: () => void;
@@ -117,8 +112,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   // F034: Profile state
   profileUpdateLoading: false,
   profileUpdateError: null,
-  avatarUploadLoading: false,
-  avatarUploadError: null,
   intendedRoute: null,
   registrationEnabled: true,
 
@@ -525,11 +518,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           user: state.user ? { ...state.user, avatarUrl } : null,
         }));
       },
-      {
-        loadingKey: "avatarUploadLoading",
-        errorKey: "avatarUploadError",
-        rethrow: true,
-      },
+      { rethrow: true },
     );
   },
 
@@ -548,22 +537,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           user: state.user ? { ...state.user, avatarUrl: null } : null,
         }));
       },
-      {
-        loadingKey: "avatarUploadLoading",
-        errorKey: "avatarUploadError",
-        rethrow: true,
-      },
+      { rethrow: true },
     );
   },
 
   // F034: Clear profile update error
   clearProfileUpdateError: () => {
     set({ profileUpdateError: null });
-  },
-
-  // F034: Clear avatar upload error
-  clearAvatarUploadError: () => {
-    set({ avatarUploadError: null });
   },
 
   // Reset state

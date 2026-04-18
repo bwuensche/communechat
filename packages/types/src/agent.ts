@@ -161,7 +161,6 @@ export type UserType = ActorType;
 export interface AgentMeta {
   description?: string;
   capabilities?: string[];
-  avatarUrl?: string;
 }
 
 /** Agent profile (public view) */

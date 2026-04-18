@@ -24,6 +24,28 @@ import { getLogger } from "@commune/utils/logger";
 
 const log = getLogger(["commune", "gateway", "agents"]);
 
+/**
+ * Allow the agent's own owner through; otherwise require MANAGE_AGENTS
+ * on the server. Pure permission check — callers handle any audit
+ * logging in the non-owner branch themselves.
+ */
+async function requireAgentOwnerOrManageAgents(
+  agentOwnerId: string,
+  serverId: string,
+  requesterId: string,
+  denialMessage: string,
+): Promise<Result<void>> {
+  if (agentOwnerId === requesterId) return ok(undefined);
+  const permCheck = await checkPermission(
+    requesterId,
+    serverId,
+    Permissions.MANAGE_AGENTS,
+    denialMessage,
+  );
+  if (!permCheck.ok) return permCheck;
+  return ok(undefined);
+}
+
 function toAgentProfile(row: {
   id: string;
   username: string;
@@ -306,15 +328,15 @@ export async function updateAgent(
     return err("NOT_FOUND", "Agent not found");
   }
 
-  if (agentRecord.ownerId !== requesterId) {
-    const permCheck = await checkPermission(
-      requesterId,
-      serverId,
-      Permissions.MANAGE_AGENTS,
-      "Only the agent owner or users with MANAGE_AGENTS can update this agent",
-    );
-    if (!permCheck.ok) return permCheck;
+  const permCheck = await requireAgentOwnerOrManageAgents(
+    agentRecord.ownerId,
+    serverId,
+    requesterId,
+    "Only the agent owner or users with MANAGE_AGENTS can update this agent",
+  );
+  if (!permCheck.ok) return permCheck;
 
+  if (agentRecord.ownerId !== requesterId) {
     const existingActor = await db.query.users.findFirst({
       where: eq(actors.id, userId),
       columns: { displayName: true },
@@ -396,15 +418,15 @@ export async function deleteAgent(
     return err("NOT_FOUND", "Agent not found");
   }
 
-  if (agentRecord.ownerId !== requesterId) {
-    const permCheck = await checkPermission(
-      requesterId,
-      serverId,
-      Permissions.MANAGE_AGENTS,
-      "Only the agent owner or users with MANAGE_AGENTS can delete this agent",
-    );
-    if (!permCheck.ok) return permCheck;
+  const permCheck = await requireAgentOwnerOrManageAgents(
+    agentRecord.ownerId,
+    serverId,
+    requesterId,
+    "Only the agent owner or users with MANAGE_AGENTS can delete this agent",
+  );
+  if (!permCheck.ok) return permCheck;
 
+  if (agentRecord.ownerId !== requesterId) {
     log.info("Non-owner agent delete via MANAGE_AGENTS", {
       requesterId,
       agentId: userId,
@@ -609,17 +631,12 @@ export async function verifyAgentAvatarPermission(
     return err("NOT_FOUND", "Agent is not in this server");
   }
 
-  if (agentRecord.ownerId !== requesterId) {
-    const permCheck = await checkPermission(
-      requesterId,
-      serverId,
-      Permissions.MANAGE_AGENTS,
-      "Only the agent owner or users with MANAGE_AGENTS can change this avatar",
-    );
-    if (!permCheck.ok) return permCheck;
-  }
-
-  return ok(undefined);
+  return requireAgentOwnerOrManageAgents(
+    agentRecord.ownerId,
+    serverId,
+    requesterId,
+    "Only the agent owner or users with MANAGE_AGENTS can change this avatar",
+  );
 }
 
 /**
