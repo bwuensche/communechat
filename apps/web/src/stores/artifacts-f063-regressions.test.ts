@@ -70,6 +70,7 @@ const baseArtifact: Artifact = {
   authorId: SELF_ID,
   serverId: SERVER_ID,
   channelId: null,
+  categoryId: null,
   type: "markdown",
   title: "Regression Fixture",
   summary: null,

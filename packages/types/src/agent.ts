@@ -174,6 +174,7 @@ export interface AgentProfile {
   ownerUsername: string | null;
   ownerDisplayName: string | null;
   agentMeta: AgentMeta | null;
+  avatarUrl: string | null;
   createdAt: string;
 }
 
@@ -317,6 +318,11 @@ export interface Artifact {
   authorId: string;
   serverId: string;
   channelId: string | null;
+  /**
+   * F065: category scope. Mutually exclusive with `channelId` — exactly one of
+   * (categoryId, channelId) may be non-null; both null = server-wide.
+   */
+  categoryId: string | null;
   type: ArtifactType;
   title: string;
   summary: string | null;
@@ -606,7 +612,7 @@ export interface BatchMessageResponse {
 // =============================================================================
 
 /** Binding target type */
-export type BindingTargetType = "channel" | "thread" | "dm";
+export type BindingTargetType = "channel" | "thread" | "dm" | "category";
 
 /** Agent binding entity */
 export interface AgentBinding {

@@ -10,6 +10,8 @@ import {
   checkChannelViewArtifacts,
   checkEditArtifactsPermission,
   checkChannelEditArtifacts,
+  checkCategoryUploadArtifacts,
+  checkCategoryViewArtifacts,
 } from "../../platform/permissions";
 import { serviceError } from "../../platform/route-helpers";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
@@ -36,15 +38,21 @@ import { log } from "../../platform/logger";
 // Validation Schemas
 // ============================================================================
 
-const createArtifactSchema = z.object({
-  serverId: z.uuid(),
-  channelId: z.uuid().optional(),
-  type: z.enum(["html", "markdown", "json", "image", "text"]),
-  title: z.string().min(1).max(255),
-  summary: z.string().max(500).optional(),
-  content: z.string().min(1),
-  metadata: z.record(z.string(), z.unknown()).optional(),
-});
+const createArtifactSchema = z
+  .object({
+    serverId: z.uuid(),
+    channelId: z.uuid().optional(),
+    categoryId: z.uuid().optional(),
+    type: z.enum(["html", "markdown", "json", "image", "text"]),
+    title: z.string().min(1).max(255),
+    summary: z.string().max(500).optional(),
+    content: z.string().min(1),
+    metadata: z.record(z.string(), z.unknown()).optional(),
+  })
+  .refine((data) => !(data.channelId && data.categoryId), {
+    message: "channelId and categoryId are mutually exclusive",
+    path: ["categoryId"],
+  });
 
 // F063: Save body — includes optional `saveNonce` for retry idempotency (I-004),
 // explicit 5 MB cap on content (M-004), and F063-hardening `baseVersion` for
@@ -80,6 +88,7 @@ const listArtifactsSchema = z.object({
   serverId: z.uuid(),
   authorId: z.uuid().optional(),
   channelId: z.uuid().optional(),
+  categoryId: z.uuid().optional(),
   type: z.enum(["html", "markdown", "json", "image", "text"]).optional(),
   search: z.string().max(200).optional(),
   limit: z.coerce.number().min(1).max(100).default(20).optional(),
@@ -102,10 +111,14 @@ export const artifactRoutes = new Hono()
       const userId = c.get("userId")!;
       const body = c.req.valid("json");
 
-      // F051: Permission check — channel-level if channelId provided, else server-level
-      const permCheck = body.channelId
-        ? await checkChannelUploadArtifacts(userId, body.channelId)
-        : await checkUploadArtifactsPermission(userId, body.serverId);
+      let permCheck;
+      if (body.channelId) {
+        permCheck = await checkChannelUploadArtifacts(userId, body.channelId);
+      } else if (body.categoryId) {
+        permCheck = await checkCategoryUploadArtifacts(userId, body.categoryId);
+      } else {
+        permCheck = await checkUploadArtifactsPermission(userId, body.serverId);
+      }
       if (!permCheck.ok) return serviceError(c, permCheck.error);
 
       const result = await artifactService.createArtifact(userId, body);
@@ -315,11 +328,16 @@ export const artifactRoutes = new Hono()
       const userId = c.get("userId")!;
       const query = c.req.valid("query");
 
-      // F051: Permission check — channel-level if channelId provided, else server-level
       if (query.channelId) {
         const permCheck = await checkChannelViewArtifacts(
           userId,
           query.channelId,
+        );
+        if (!permCheck.ok) return serviceError(c, permCheck.error);
+      } else if (query.categoryId) {
+        const permCheck = await checkCategoryViewArtifacts(
+          userId,
+          query.categoryId,
         );
         if (!permCheck.ok) return serviceError(c, permCheck.error);
       } else {
@@ -344,11 +362,15 @@ export const artifactRoutes = new Hono()
     const result = await artifactService.getArtifact(id);
     if (!result.ok) return serviceError(c, result.error);
 
-    // F051: Check VIEW_ARTIFACTS permission in the artifact's server
-    const permCheck = await checkViewArtifactsPermission(
-      userId,
-      result.value.serverId,
-    );
+    const artifact = result.value;
+    let permCheck;
+    if (artifact.channelId) {
+      permCheck = await checkChannelViewArtifacts(userId, artifact.channelId);
+    } else if (artifact.categoryId) {
+      permCheck = await checkCategoryViewArtifacts(userId, artifact.categoryId);
+    } else {
+      permCheck = await checkViewArtifactsPermission(userId, artifact.serverId);
+    }
     if (!permCheck.ok) return serviceError(c, permCheck.error);
 
     return c.json(result);

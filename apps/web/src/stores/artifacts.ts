@@ -83,6 +83,7 @@ interface ArtifactState {
   // Filter state
   currentServerId: string | null;
   currentChannelId: string | null;
+  currentCategoryId: string | null;
   filterType: ArtifactType | null;
   filterAuthorId: string | null;
   searchQuery: string | null;
@@ -106,6 +107,7 @@ interface ArtifactState {
     options?: {
       authorId?: string;
       channelId?: string;
+      categoryId?: string;
       type?: ArtifactType;
       search?: string;
       limit?: number;
@@ -117,6 +119,7 @@ interface ArtifactState {
   createArtifact: (data: {
     serverId: string;
     channelId?: string;
+    categoryId?: string;
     type: ArtifactType;
     title: string;
     summary?: string;
@@ -135,6 +138,7 @@ interface ArtifactState {
     opts: {
       serverId: string;
       channelId?: string;
+      categoryId?: string;
       title?: string;
       summary?: string;
     },
@@ -222,6 +226,7 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
   error: null,
   currentServerId: null,
   currentChannelId: null,
+  currentCategoryId: null,
   filterType: null,
   filterAuthorId: null,
   searchQuery: null,
@@ -249,6 +254,7 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
               serverId,
               ...(options.authorId && { authorId: options.authorId }),
               ...(options.channelId && { channelId: options.channelId }),
+              ...(options.categoryId && { categoryId: options.categoryId }),
               ...(options.type && { type: options.type }),
               ...(options.search && { search: options.search }),
               ...(options.limit && { limit: String(options.limit) }),
@@ -266,6 +272,7 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
             hasMore: data.hasMore,
             currentServerId: serverId,
             currentChannelId: options.channelId ?? get().currentChannelId,
+            currentCategoryId: options.categoryId ?? get().currentCategoryId,
           });
         } else {
           set({
@@ -273,6 +280,7 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
             hasMore: data.hasMore,
             currentServerId: serverId,
             currentChannelId: options.channelId ?? null,
+            currentCategoryId: options.categoryId ?? null,
           });
         }
       },
@@ -310,6 +318,7 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
         fd.append("file", file);
         fd.append("serverId", opts.serverId);
         if (opts.channelId) fd.append("channelId", opts.channelId);
+        if (opts.categoryId) fd.append("categoryId", opts.categoryId);
         if (opts.title) fd.append("title", opts.title);
         if (opts.summary) fd.append("summary", opts.summary);
         const body = await formDataFetch<{ ok: boolean; value: Artifact }>(
@@ -604,10 +613,12 @@ export const useArtifactStore = create<ArtifactState>((set, get) => ({
 
   handleArtifactCreated: (data: unknown) => {
     const event = data as { type: string; artifact: Artifact };
-    const { artifacts, currentServerId, currentChannelId } = get();
+    const { artifacts, currentServerId, currentChannelId, currentCategoryId } =
+      get();
     if (event.artifact.serverId !== currentServerId) return;
-    // F051: When channel filter is active, only prepend if artifact matches the channel
     if (currentChannelId && event.artifact.channelId !== currentChannelId)
+      return;
+    if (currentCategoryId && event.artifact.categoryId !== currentCategoryId)
       return;
     set({ artifacts: [event.artifact, ...artifacts] });
   },

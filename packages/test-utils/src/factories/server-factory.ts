@@ -4,12 +4,14 @@ import { testDb } from "../db";
 import {
   servers,
   channels,
+  categories,
   members,
   roles,
   memberRoles,
   memberServerPermissions,
   type ServerRecord,
   type ChannelRecord,
+  type CategoryRecord,
   type MemberRecord,
   type RoleRecord,
 } from "@commune/db";
@@ -19,6 +21,7 @@ import { Permissions, DEFAULT_PERMISSIONS } from "@commune/types";
 // Counter for unique names
 let serverCounter = 0;
 let channelCounter = 0;
+let categoryCounter = 0;
 
 export interface CreateTestServerOptions {
   name?: string;
@@ -261,10 +264,42 @@ export async function computeServerPermissions(
     });
 }
 
+export interface CreateTestCategoryOptions {
+  serverId: string;
+  name?: string;
+  position?: number;
+}
+
+/**
+ * Create a test category in a server.
+ */
+export async function createTestCategory(
+  options: CreateTestCategoryOptions,
+): Promise<CategoryRecord> {
+  categoryCounter++;
+  const name = options.name ?? `test-category-${categoryCounter}`;
+
+  const [row] = await testDb
+    .insert(categories)
+    .values({
+      serverId: options.serverId,
+      name,
+      position: options.position ?? 0,
+    })
+    .returning();
+
+  if (!row) {
+    throw new Error("Failed to create test category");
+  }
+
+  return row;
+}
+
 /**
  * Reset counters (call between test suites if needed)
  */
 export function resetServerCounters(): void {
   serverCounter = 0;
   channelCounter = 0;
+  categoryCounter = 0;
 }

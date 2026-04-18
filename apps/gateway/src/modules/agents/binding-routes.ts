@@ -12,7 +12,7 @@ import { serviceError } from "../../platform/route-helpers";
 
 const createBindingSchema = z.object({
   agentId: z.uuid(),
-  targetType: z.enum(["channel", "thread", "dm"]),
+  targetType: z.enum(["channel", "thread", "dm", "category"]),
   targetId: z.uuid(),
   priority: z.number().int().min(0).max(100).optional(),
   enabled: z.boolean().optional(),
@@ -27,7 +27,7 @@ const updateBindingSchema = z.object({
 
 const listBindingsQuery = z.object({
   agentId: z.uuid().optional(),
-  targetType: z.enum(["channel", "thread", "dm"]).optional(),
+  targetType: z.enum(["channel", "thread", "dm", "category"]).optional(),
   targetId: z.uuid().optional(),
 });
 

@@ -3,6 +3,7 @@ import {
   agentBindings,
   agents,
   members,
+  categories,
   channels,
   messages,
   dmConversations,
@@ -408,6 +409,22 @@ async function validateTarget(
       });
       if (!conversation) {
         return err("NOT_FOUND", "Target DM conversation not found");
+      }
+      return ok(true);
+    }
+
+    case "category": {
+      const category = await db.query.categories.findFirst({
+        where: eq(categories.id, targetId),
+      });
+      if (!category) {
+        return err("NOT_FOUND", "Target category not found");
+      }
+      if (category.serverId !== serverId) {
+        return err(
+          "INVALID_INPUT",
+          "Target category does not belong to this server",
+        );
       }
       return ok(true);
     }

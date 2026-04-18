@@ -37,6 +37,7 @@ function makeArtifact(overrides: Partial<Artifact> = {}): Artifact {
     authorId: "agent-1",
     serverId: "server-1",
     channelId: "channel-1",
+    categoryId: null,
     type: "markdown" as ArtifactType,
     title: "Test Artifact",
     summary: "A test summary",
@@ -59,6 +60,7 @@ function makeAgent(overrides: Partial<AgentProfile> = {}): AgentProfile {
     ownerUsername: "owner-user",
     ownerDisplayName: "Owner User",
     agentMeta: { description: "A test agent", capabilities: ["chat"] },
+    avatarUrl: null,
     createdAt: "2025-01-01T00:00:00Z",
     ...overrides,
   };

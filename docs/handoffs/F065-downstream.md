@@ -1,124 +1,79 @@
-# Downstream Handoff: F065 — Server Logo on Creation
+# Downstream Handoff: F065 — Agent–Category Bindings & Category-Scoped Artifacts
 
-**Status**: 📋 Pending (commune-cli) · 📋 Pending (openclaw-commune — future consideration)
-**Gateway PR / Commit**: no gateway change — feature was already supported; frontend UX polished 2026-04-17
-**Written**: 2026-04-17
+**Status**: 📋 Pending
+**Gateway PR / Commit**: F065 branch (TBD)
+**Written**: 2026-04-18
 
 ## API Surface Change Summary
 
-**No new routes, no schema changes, no type additions.** This handoff documents a pre-existing but previously unexposed capability:
-
-- `POST /api/v1/servers` has accepted an `icon` field since the route was created, but neither the commune-cli nor the openclaw-commune plugin forwarded it.
-- The frontend `CreateServerModal` already wired the file to the store; this session improved its UX (camera SVG, hover overlay, client-side validation, "Remove" link, mobile bottom-sheet).
-
-### Existing API contract (for reference)
-
-```
-POST /api/v1/servers    multipart/form-data    auth required
-```
-
-| Field         | Type   | Required | Constraints               |
-| ------------- | ------ | -------- | ------------------------- |
-| `name`        | string | yes      | 1–100 chars               |
-| `description` | string | no       | max 500 chars             |
-| `icon`        | File   | no       | PNG / JPG / GIF, max 8 MB |
-
-**Error codes** (from gateway `s3.ts` `UploadError`):
-
-| HTTP | Code             | Meaning                                            |
-| ---- | ---------------- | -------------------------------------------------- |
-| 400  | `FILE_TOO_LARGE` | icon > 8 MB                                        |
-| 400  | `INVALID_TYPE`   | MIME not in `image/png`, `image/jpeg`, `image/gif` |
-| 500  | `UPLOAD_FAILED`  | S3 write failed                                    |
-
-**Response** (201): `{ server, defaultChannel, defaultRole }` — `server.iconUrl` is set to the proxy path `/api/v1/servers/{id}/icon` when an icon was uploaded; `null` otherwise.
-
----
-
-## commune-cli (`tools/commune-cli/`)
-
-**Update required**: **yes** — `server create` silently drops the icon today (acknowledged in the command's own comment block at line 1–6 of `src/commands/server.ts`).
-
-**Files likely affected**:
-
-- `tools/commune-cli/src/commands/server.ts`
-- `tools/commune-cli/src/commands/server.test.ts`
-
-**Action checklist**:
-
-- [ ] Add `--icon <path>` option to the `server create` sub-command (`ServerCreateOptions` interface + `.option("--icon <path>", "Path to server icon (PNG/JPG/GIF, max 8 MB)")`)
-- [ ] In `createServer()` handler: if `opts.icon` is provided, read with `await fs.readFile(opts.icon)` (wrap in try/catch — throw `CliError({ code: "E_USAGE", message: "icon file not found: ..." })` on `ENOENT`)
-- [ ] Client-side validation before sending (fail fast, no wasted upload):
-  - Detect MIME from extension (`path.extname`) — allowed: `.png`, `.jpg`, `.jpeg`, `.gif` — throw `CliError({ code: "E_VALIDATION", message: "icon must be PNG, JPG, or GIF" })` on mismatch
-  - Check `buffer.byteLength > 8 * 1024 * 1024` — throw `CliError({ code: "E_VALIDATION", message: "icon must be under 8 MB" })` on excess
-- [ ] Append to FormData: `form.append("icon", new Blob([buffer], { type: mime }), path.basename(opts.icon))`
-- [ ] Map gateway error codes to `CliError`: `FILE_TOO_LARGE` → `E_VALIDATION`, `INVALID_TYPE` → `E_VALIDATION`, `UPLOAD_FAILED` → `E_SERVER`
-- [ ] Update `withMeta` examples to include an icon example:
-  - `'commune-cli server create --name "My Server" --icon ./logo.png'`
-- [ ] Exit code `2` (`E_VALIDATION`) already in the declared list — verify it is; add if not
-- [ ] **Tests** in `server.test.ts`:
-  - Happy path: icon bytes sent in FormData, `form.get("icon")` is a Blob with correct name
-  - File not found: `E_USAGE` thrown
-  - Wrong extension: `E_VALIDATION` thrown, no HTTP call made
-  - File too large: `E_VALIDATION` thrown, no HTTP call made
-  - Gateway returns `FILE_TOO_LARGE` / `INVALID_TYPE`: mapped to `E_VALIDATION`
-- [ ] Run `pnpm --filter @commune/cli typecheck && pnpm --filter @commune/cli test && pnpm commune-cli schema --json | jq '.commands[] | select(.name == "server create")'` and verify `--icon` appears in output
-
----
+- **`agent_bindings.target_type` enum widened** — now `"channel" | "thread" | "dm" | "category"`. Shared type `BindingTargetType` in `packages/types/src/agent.ts` reflects this.
+- **`POST /api/v1/servers/:serverId/agent-bindings`** — Zod body accepts `targetType: "category"` with a category UUID in `targetId`. Rejects cross-server categories (400 `INVALID_INPUT`). Duplicate detection unchanged.
+- **`Artifact` type** (`packages/types/src/agent.ts`) — gains `categoryId: string | null`. Existing `channelId: string | null` unchanged. An artifact has **at most one** of `categoryId` / `channelId` non-null (DB CHECK `artifacts_scope_exclusive`).
+- **`POST /api/v1/artifacts`** — schema accepts `categoryId?: string`. Returns 400 when both `channelId` and `categoryId` are supplied. Permission check dispatches to `checkCategoryUploadArtifacts` when `categoryId` is set.
+- **`POST /api/v1/artifacts/upload`** (multipart) — accepts a `categoryId` form field, same mutual-exclusion rule.
+- **`GET /api/v1/artifacts`** — query gains `categoryId?: string`. Filter returns artifacts where `artifacts.category_id = ?`.
+- **`GET /api/v1/artifacts/:id`** — response now includes `categoryId` on every artifact. View-permission dispatch uses `checkCategoryViewArtifacts` when the artifact is category-scoped.
+- **New permission scope** — `PermissionScope` union in `@commune/permissions` now includes `"category"`. The four artifact permission bits (`VIEW_ARTIFACTS`, `UPLOAD_ARTIFACTS`, `EDIT_ARTIFACTS`, `MANAGE_ARTIFACTS`) now have `configurableScopes: ["server", "channel", "category"]`. Category-level overrides live in a new `category_permission_overrides (category_id, role_id, allow, deny)` table.
 
 ## openclaw-commune plugin (`openclaw-commune/`)
 
-**Update required**: **no — future consideration only.**
+**Update required**: yes
+**Files likely affected**:
 
-The plugin currently has no server-management tools (`tools/index.ts` registers only artifact, effects, and audio tools). There is no `commune_create_server` tool to update.
+- The module that posts `POST /agent-bindings` — widen the local target-type enum; pass through category bindings when the operator creates them.
+- Any artifact-creation path — if the plugin creates artifacts, wire a `categoryId` option alongside the existing `channelId`.
+- Any artifact listing / rendering — include `categoryId` in the deserialized shape so the UI / logs can surface the scope badge.
 
-**If a server-creation tool is added in a future session**, it must include:
+**Action checklist**:
 
-```typescript
-// Optional icon field — mirrors the artifact upload pattern (src/artifacts.ts)
-icon?: {
-  mimeType: "image/png" | "image/jpeg" | "image/gif";
-  base64EncodedContent: string;       // raw base64, not data URL
-  filename: string;                   // e.g. "logo.png"
-}
-```
+- [ ] Bump `@commune/types` to the F065 release and re-run plugin typecheck to surface places that were exhaustively matching on `BindingTargetType`.
+- [ ] If the plugin exposes a "bind agent" command to operators, add a category option. Keep channel / thread / DM paths unchanged.
+- [ ] If the plugin creates artifacts programmatically, add an optional `categoryId` param and enforce mutual exclusion with `channelId` in the plugin layer too (defense in depth).
+- [ ] Update any integration-test fixtures that construct `Artifact` objects — add `categoryId: null` to match the new required field.
+- [ ] Add a smoke test that creates a category-scoped artifact via the plugin and asserts the returned payload carries the correct `categoryId`.
 
-Implementation pattern (when the time comes):
+## commune-cli (`tools/commune-cli/`)
 
-1. Client-side MIME + size checks (decode base64 to get byte length first)
-2. `const form = new FormData(); form.append("icon", new Blob([bytes], { type: mimeType }), filename)`
-3. `await runtime.http.upload(accountId, "servers", form)` — the `upload()` method handles multipart + auth header
-4. Decode gateway errors into typed subclasses (see `decodeArtifactError()` in `src/artifacts.ts` for the pattern)
+**Update required**: yes
+**Files likely affected**:
 
-No action required this session.
+- `tools/commune-cli/src/commands/agents/` (or wherever bindings live) — add a `category` option to the binding subcommand.
+- `tools/commune-cli/src/commands/artifacts/` — add a `--category <id>` flag to `artifact create` / `artifact upload`; add a `--category <id>` filter to `artifact list`.
+- `schema --json` output — regenerate so the CLI's embedded schema reflects the new enum value + artifact field.
 
----
+**Action checklist**:
+
+- [ ] Bump `@commune/types` to the F065 release.
+- [ ] `commune-cli agent bind --target category --id <categoryId>` works end-to-end.
+- [ ] `commune-cli artifact create --scope category --id <categoryId> --title "..." --content "..."` succeeds and the JSON envelope includes `categoryId`.
+- [ ] `commune-cli artifact list --category <categoryId>` returns filtered results.
+- [ ] `commune-cli artifact create` refuses to pass both `--channel` and `--category` (exit code for bad usage; mirror gateway's 400).
+- [ ] Re-run `schema --json` and commit any diff in the schema file so agent-context efficiency is preserved.
 
 ## Verification
 
-### commune-cli smoke test (run after implementation)
+After both downstreams are updated:
 
-```bash
-# Requires a running gateway + auth token
-commune-cli auth login --email test@test.com --password testpassword123
+1. **Gateway integration tests** (remain green):
 
-# Happy path — server created with icon
-commune-cli server create --name "Logo Test" --icon ./test-icon.png \
-  --json | jq '.data.server.iconUrl'
-# Expected: "/api/v1/servers/<uuid>/icon"
+   ```bash
+   pnpm --filter @commune/gateway exec vitest run --config vitest.integration.config.ts \
+     agent-category-binding artifact-category-scope
+   ```
 
-# Validation — wrong type
-commune-cli server create --name "X" --icon ./README.md
-# Expected: exit 2, code E_VALIDATION
+   Expect 7/7 pass (3 binding tests + 4 artifact tests).
 
-# Validation — file too large (create a >8MB file first)
-dd if=/dev/urandom of=/tmp/big.png bs=1M count=9
-commune-cli server create --name "X" --icon /tmp/big.png
-# Expected: exit 2, code E_VALIDATION
-```
+2. **commune-cli smoke**:
 
-### Unit tests
+   ```bash
+   pnpm commune-cli dev bootstrap
+   pnpm commune-cli category create --server $S --name Support
+   pnpm commune-cli agent bind --agent $A --target category --id $CAT
+   pnpm commune-cli artifact create --scope category --id $CAT \
+     --title Playbook --content "# Plays"
+   pnpm commune-cli artifact list --category $CAT   # expect: 1 row
+   ```
 
-```bash
-pnpm --filter @commune/cli test -- --reporter=verbose server
-```
+3. **openclaw-commune plugin**: add an integration test that wires a category binding + category artifact and confirms the plugin's artifact observer sees `categoryId` populated on the `artifact:created` WS event.
+
+Close this handoff by ticking both consumer sections to ✅ Done once their PRs land and their acceptance commands succeed.

@@ -16,7 +16,7 @@ Prioritized work queue for Commune. Features are specified before implementation
 
 ## Feature ID Registry
 
-**Next Available Feature ID: F065**
+**Next Available Feature ID: F066**
 
 > **IMPORTANT**: Before creating a new feature:
 >
@@ -641,14 +641,15 @@ Real-time agent status updates (e.g. "thinking...", "searching knowledge base...
 
 Future features for advanced agent capabilities. All deferred pending infrastructure prerequisites.
 
-| ID   | Feature                         | Status   | Size | Deps              |
-| ---- | ------------------------------- | -------- | ---- | ----------------- |
-| F039 | Agent Channel Summary (Digest)  | 💡 Draft | L    | F038              |
-| F040 | WebSocket Activity Digest       | 💡 Draft | L    | F038              |
-| F041 | Semantic Search                 | ✅ Done  | XL   | F038              |
-| F055 | Admin App Extraction            | ✅ Done  | L    | F020              |
-| F056 | Audit System Hardening          | ✅ Done  | M    | F017, F020        |
-| F058 | Artifact References in Messages | ✅ Done  | L    | F045d, F051, F009 |
+| ID   | Feature                                             | Status         | Size | Deps              |
+| ---- | --------------------------------------------------- | -------------- | ---- | ----------------- |
+| F039 | Agent Channel Summary (Digest)                      | 💡 Draft       | L    | F038              |
+| F040 | WebSocket Activity Digest                           | 💡 Draft       | L    | F038              |
+| F041 | Semantic Search                                     | ✅ Done        | XL   | F038              |
+| F055 | Admin App Extraction                                | ✅ Done        | L    | F020              |
+| F056 | Audit System Hardening                              | ✅ Done        | M    | F017, F020        |
+| F058 | Artifact References in Messages                     | ✅ Done        | L    | F045d, F051, F009 |
+| F065 | Agent–Category Bindings & Category-Scoped Artifacts | 🚧 In Progress | L    |                   |
 
 ## F043: Agent-Centric Thread & Reply API
 

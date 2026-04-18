@@ -4,7 +4,7 @@ import {
   type Permission,
 } from "@commune/types";
 
-export type PermissionScope = "global" | "server" | "channel";
+export type PermissionScope = "global" | "server" | "channel" | "category";
 
 export interface PermissionCatalogDefinition {
   key: Permission;
@@ -260,8 +260,8 @@ const PERMISSION_CATALOG_DEFINITIONS: PermissionCatalogDefinition[] = [
     group: "Artifacts",
     groupOrder: 6,
     order: 1,
-    scopes: ["server", "channel"],
-    configurableScopes: ["server", "channel"],
+    scopes: ["server", "channel", "category"],
+    configurableScopes: ["server", "channel", "category"],
   },
   {
     key: "UPLOAD_ARTIFACTS",
@@ -270,8 +270,8 @@ const PERMISSION_CATALOG_DEFINITIONS: PermissionCatalogDefinition[] = [
     group: "Artifacts",
     groupOrder: 6,
     order: 2,
-    scopes: ["server", "channel"],
-    configurableScopes: ["server", "channel"],
+    scopes: ["server", "channel", "category"],
+    configurableScopes: ["server", "channel", "category"],
   },
   {
     // F063: Artifact Editor. Auto-granted at migration 0047 wherever UPLOAD_ARTIFACTS is held.
@@ -283,8 +283,8 @@ const PERMISSION_CATALOG_DEFINITIONS: PermissionCatalogDefinition[] = [
     group: "Artifacts",
     groupOrder: 6,
     order: 3,
-    scopes: ["server", "channel"],
-    configurableScopes: ["server", "channel"],
+    scopes: ["server", "channel", "category"],
+    configurableScopes: ["server", "channel", "category"],
   },
   {
     key: "MANAGE_ARTIFACTS",
@@ -293,8 +293,8 @@ const PERMISSION_CATALOG_DEFINITIONS: PermissionCatalogDefinition[] = [
     group: "Artifacts",
     groupOrder: 6,
     order: 4,
-    scopes: ["server", "channel"],
-    configurableScopes: ["server", "channel"],
+    scopes: ["server", "channel", "category"],
+    configurableScopes: ["server", "channel", "category"],
   },
   // F060: Agent governance permissions
   {

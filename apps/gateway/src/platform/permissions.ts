@@ -9,6 +9,8 @@ import {
   memberChannelPermissions,
   roles,
   channelPermissionOverrides,
+  categories,
+  categoryPermissionOverrides,
   channels,
   globalAdmins,
 } from "@commune/db";
@@ -681,6 +683,151 @@ export async function checkChannelEditArtifacts(
     channelId,
     Permissions.EDIT_ARTIFACTS,
     "You do not have permission to edit artifacts in this channel",
+  );
+}
+
+/**
+ * F065: Resolve effective permissions for a specific category.
+ *
+ * Unlike channels, categories have no precomputed projection table — the
+ * override count per category is expected to be small and the four artifact
+ * bits dominate usage. We aggregate `category_permission_overrides` at
+ * request time joined against the user's assigned roles (+ @everyone), then
+ * apply `(base & ~deny) | allow` to the server-scoped base permissions.
+ */
+export function getCategoryPermissions(
+  userId: string,
+  categoryId: string,
+): Promise<PermissionResult<bigint>> {
+  return getCachedOrFetch(`catPerms:${userId}:${categoryId}`, async () => {
+    const category = await db.query.categories.findFirst({
+      where: eq(categories.id, categoryId),
+    });
+
+    if (!category) {
+      return {
+        ok: false,
+        error: { code: "PERMISSION_DENIED", message: "Category not found" },
+      };
+    }
+
+    const permResult = await getUserServerPermissions(
+      userId,
+      category.serverId,
+    );
+    if (!permResult.ok) return permResult;
+
+    const { permissions: basePermissions, roleIds } = permResult.value;
+
+    // ADMINISTRATOR bypasses category overrides.
+    if ((basePermissions & Permissions.ADMINISTRATOR) !== 0n) {
+      return { ok: true, value: basePermissions };
+    }
+
+    if (roleIds.length === 0) {
+      return { ok: true, value: basePermissions };
+    }
+
+    const overrides = await db
+      .select({
+        allow: categoryPermissionOverrides.allow,
+        deny: categoryPermissionOverrides.deny,
+      })
+      .from(categoryPermissionOverrides)
+      .where(
+        and(
+          eq(categoryPermissionOverrides.categoryId, categoryId),
+          inArray(categoryPermissionOverrides.roleId, roleIds),
+        ),
+      );
+
+    if (overrides.length === 0) {
+      return { ok: true, value: basePermissions };
+    }
+
+    let allowMask = 0n;
+    let denyMask = 0n;
+    for (const override of overrides) {
+      allowMask |= override.allow;
+      denyMask |= override.deny;
+    }
+
+    const effective = (basePermissions & ~denyMask) | allowMask;
+    return { ok: true, value: effective };
+  });
+}
+
+/**
+ * F065: Check if a user has a specific permission on a category (with overrides)
+ */
+export async function checkCategoryPermission(
+  userId: string,
+  categoryId: string,
+  required: bigint,
+  errorMessage: string,
+): Promise<PermissionResult<true>> {
+  const permResult = await getCategoryPermissions(userId, categoryId);
+  if (!permResult.ok) return permResult;
+
+  if (!hasPermission(permResult.value, required)) {
+    return {
+      ok: false,
+      error: { code: "PERMISSION_DENIED", message: errorMessage },
+    };
+  }
+
+  return { ok: true, value: true };
+}
+
+/** F065: Check if user can view artifacts in a specific category (with overrides) */
+export async function checkCategoryViewArtifacts(
+  userId: string,
+  categoryId: string,
+): Promise<PermissionResult<true>> {
+  return checkCategoryPermission(
+    userId,
+    categoryId,
+    Permissions.VIEW_ARTIFACTS,
+    "You do not have permission to view artifacts in this category",
+  );
+}
+
+/** F065: Check if user can upload artifacts in a specific category (with overrides) */
+export async function checkCategoryUploadArtifacts(
+  userId: string,
+  categoryId: string,
+): Promise<PermissionResult<true>> {
+  return checkCategoryPermission(
+    userId,
+    categoryId,
+    Permissions.UPLOAD_ARTIFACTS,
+    "You do not have permission to upload artifacts in this category",
+  );
+}
+
+/** F065: Check if user can edit artifacts in a specific category (with overrides) */
+export async function checkCategoryEditArtifacts(
+  userId: string,
+  categoryId: string,
+): Promise<PermissionResult<true>> {
+  return checkCategoryPermission(
+    userId,
+    categoryId,
+    Permissions.EDIT_ARTIFACTS,
+    "You do not have permission to edit artifacts in this category",
+  );
+}
+
+/** F065: Check if user can manage artifacts in a specific category (with overrides) */
+export async function checkCategoryManageArtifacts(
+  userId: string,
+  categoryId: string,
+): Promise<PermissionResult<true>> {
+  return checkCategoryPermission(
+    userId,
+    categoryId,
+    Permissions.MANAGE_ARTIFACTS,
+    "You do not have permission to manage artifacts in this category",
   );
 }
 

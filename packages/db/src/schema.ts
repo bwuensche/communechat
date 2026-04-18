@@ -323,6 +323,36 @@ export type ChannelPermissionOverrideRecord =
 export type NewChannelPermissionOverride =
   typeof channelPermissionOverrides.$inferInsert;
 
+// Category permission overrides (F065)
+// Parallel to channelPermissionOverrides — allows admins to grant/deny the
+// four artifact permission bits at category scope.
+export const categoryPermissionOverrides = pgTable(
+  "category_permission_overrides",
+  {
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    roleId: uuid("role_id")
+      .notNull()
+      .references(() => roles.id, { onDelete: "cascade" }),
+    allow: bigint("allow", { mode: "bigint" })
+      .notNull()
+      .default(sql`'0'`),
+    deny: bigint("deny", { mode: "bigint" })
+      .notNull()
+      .default(sql`'0'`),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.categoryId, table.roleId] }),
+    categoryIdx: index("idx_category_overrides_category").on(table.categoryId),
+  }),
+);
+
+export type CategoryPermissionOverrideRecord =
+  typeof categoryPermissionOverrides.$inferSelect;
+export type NewCategoryPermissionOverride =
+  typeof categoryPermissionOverrides.$inferInsert;
+
 // User global permission bitmap (F047)
 // Stores platform-level effective permissions per user
 export const userGlobalPermissions = pgTable(
@@ -1190,6 +1220,11 @@ export const artifacts = pgTable(
     channelId: uuid("channel_id").references(() => channels.id, {
       onDelete: "set null",
     }),
+    // F065: category scope. Mutually exclusive with channelId — the SQL CHECK
+    // `artifacts_scope_exclusive` rejects rows with both set. Both null = server scope.
+    categoryId: uuid("category_id").references(() => categories.id, {
+      onDelete: "set null",
+    }),
     type: varchar("type", { length: 20 }).notNull(),
     title: varchar("title", { length: 255 }).notNull(),
     summary: varchar("summary", { length: 500 }),
@@ -1214,6 +1249,10 @@ export const artifacts = pgTable(
     ),
     channelCreatedIdx: index("idx_artifacts_channel").on(
       table.channelId,
+      table.createdAt,
+    ),
+    categoryCreatedIdx: index("idx_artifacts_category").on(
+      table.categoryId,
       table.createdAt,
     ),
   }),

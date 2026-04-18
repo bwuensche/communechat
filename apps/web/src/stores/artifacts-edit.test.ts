@@ -116,6 +116,7 @@ const baseArtifact: Artifact = {
   authorId: EDITOR_ID,
   serverId: SERVER_ID,
   channelId: null,
+  categoryId: null,
   type: "markdown",
   title: "Test Doc",
   summary: null,

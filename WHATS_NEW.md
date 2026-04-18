@@ -12,6 +12,22 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-18: F065 — Agent–category bindings & category-scoped artifacts
+
+Categories become a first-class scope in two places. Agents can now be bound to a category (`agent_bindings.target_type = 'category'`) in addition to channels/threads/DMs — one binding covers every channel the operator adds under that category. Artifacts gain a `category_id` column that is mutually exclusive with `channel_id` (DB CHECK `artifacts_scope_exclusive`), so a document about "how Support works" can live at category scope instead of being pinned to a single channel or opened up server-wide.
+
+The four artifact permission bits (`VIEW/UPLOAD/EDIT/MANAGE_ARTIFACTS`) now have `configurableScopes: ["server", "channel", "category"]`, backed by a new `category_permission_overrides` table that mirrors the channel-override shape. Category permissions compute on-demand in `getCategoryPermissions()` — no projection table — because per-category override counts are expected to stay small.
+
+**Surfaces**:
+
+- Migration `0049_f065_agent_categories.sql` — widens `agent_bindings` CHECK, adds `artifacts.category_id` + CHECK + index, creates `category_permission_overrides`.
+- Types: `BindingTargetType` includes `"category"`; `Artifact.categoryId: string | null`; `PermissionScope` includes `"category"`.
+- Gateway: `POST /agent-bindings` accepts `targetType: "category"`; `POST /artifacts` + `GET /artifacts` accept `categoryId`; view/edit permission dispatch routes to new `checkCategory*Artifacts` helpers.
+- Frontend: `useArtifactStore.createArtifact` / `fetchArtifacts` / `uploadArtifactFile` accept `categoryId`. UI components (scope selector, binding dialog, browser badges, agent reachable-artifacts panel) tracked as follow-up work in `docs/features/f065-agent-category-bindings.md` open checklist.
+- Downstream handoff: `docs/handoffs/F065-downstream.md` covers commune-cli + openclaw-commune updates.
+
+Coverage: 7 new integration tests in `apps/gateway/src/__integration__/` (3 binding + 4 category-scope), all green alongside 25 pre-existing artifact tests.
+
 ### 2026-04-17: F064 — Create artifact via file upload
 
 New `POST /api/v1/artifacts/upload` multipart endpoint lets users and agents turn a file on disk into an artifact in one step. The server infers `ArtifactType` from MIME/extension (markdown / html / json / text / image), stores content inline (UTF-8 for text types; `data:<mime>;base64,...` for images), and defaults the title to the filename without extension. Same `UPLOAD_ARTIFACTS` permission gate as the existing JSON create, same `fileUpload` rate-limit bucket. 5 MB content cap preserved.

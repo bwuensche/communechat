@@ -148,6 +148,7 @@ function formatArtifact(
     authorId: record.authorId,
     serverId: record.serverId,
     channelId: record.channelId,
+    categoryId: record.categoryId,
     type: record.type as ArtifactType,
     title: record.title,
     summary: record.summary,
@@ -358,6 +359,7 @@ export async function createArtifact(
   data: {
     serverId: string;
     channelId?: string;
+    categoryId?: string;
     type: ArtifactType;
     title: string;
     summary?: string;
@@ -423,6 +425,7 @@ export async function createArtifact(
           authorId,
           serverId: data.serverId,
           channelId: data.channelId ?? null,
+          categoryId: data.categoryId ?? null,
           type: data.type,
           title: data.title,
           summary: data.summary ?? null,
@@ -519,6 +522,7 @@ export async function listArtifacts(options: {
   serverId: string;
   authorId?: string;
   channelId?: string;
+  categoryId?: string;
   type?: ArtifactType;
   search?: string;
   limit?: number;
@@ -534,6 +538,9 @@ export async function listArtifacts(options: {
   }
   if (options.channelId) {
     conditions.push(eq(artifacts.channelId, options.channelId));
+  }
+  if (options.categoryId) {
+    conditions.push(eq(artifacts.categoryId, options.categoryId));
   }
   if (options.type) {
     conditions.push(eq(artifacts.type, options.type));

@@ -50,6 +50,7 @@ function makeArtifact(overrides: Partial<Artifact> = {}): Artifact {
     authorId: "user-1",
     serverId: "server-1",
     channelId: "channel-1",
+    categoryId: null,
     type: "markdown" as ArtifactType,
     title: "Test Artifact",
     summary: "A test summary",
