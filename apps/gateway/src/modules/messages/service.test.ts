@@ -156,6 +156,50 @@ describe("Message Service", () => {
     vi.clearAllMocks();
   });
 
+  describe("extractMentions", () => {
+    it("extracts @username mentions", () => {
+      expect(messageService.extractMentions("hey @alice and @bob")).toEqual({
+        usernames: ["alice", "bob"],
+        mentionsEveryone: false,
+      });
+    });
+
+    it("sets mentionsEveryone for @everyone", () => {
+      expect(messageService.extractMentions("@everyone gather round")).toEqual({
+        usernames: [],
+        mentionsEveryone: true,
+      });
+    });
+
+    it("sets mentionsEveryone for @all (alias)", () => {
+      expect(messageService.extractMentions("@all gather round")).toEqual({
+        usernames: [],
+        mentionsEveryone: true,
+      });
+    });
+
+    it("treats @ALL as @all (case-insensitive)", () => {
+      expect(messageService.extractMentions("@ALL now")).toEqual({
+        usernames: [],
+        mentionsEveryone: true,
+      });
+    });
+
+    it("does not treat @all as a username when resolving mentions", () => {
+      const { usernames, mentionsEveryone } =
+        messageService.extractMentions("@all hi @alice");
+      expect(usernames).toEqual(["alice"]);
+      expect(mentionsEveryone).toBe(true);
+    });
+
+    it("returns empty for no mentions", () => {
+      expect(messageService.extractMentions("hello world")).toEqual({
+        usernames: [],
+        mentionsEveryone: false,
+      });
+    });
+  });
+
   describe("Permission checks", () => {
     it("should deny message creation without SEND_MESSAGES permission", async () => {
       // Mock channel

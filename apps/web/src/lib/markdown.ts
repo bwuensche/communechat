@@ -40,14 +40,16 @@ export function hasMentions(text: string): boolean {
 }
 
 /**
- * Check if text mentions @everyone
+ * Check if text mentions @everyone (or the @all alias). Case-insensitive,
+ * bounded to a word so @allen / @everyoneelse don't trigger.
  */
 export function mentionsEveryone(text: string): boolean {
-  return /@everyone/.test(text);
+  return /@(?:everyone|all)\b/i.test(text);
 }
 
 /**
- * Extract all usernames mentioned in text
+ * Extract all usernames mentioned in text. Excludes the @everyone / @all
+ * mass-mention keywords.
  */
 export function extractMentions(text: string): string[] {
   const matches = text.match(/@([a-zA-Z0-9_]+)/g);
@@ -55,5 +57,8 @@ export function extractMentions(text: string): string[] {
 
   return matches
     .map((m) => m.substring(1)) // Remove @ prefix
-    .filter((m) => m !== "everyone"); // Exclude @everyone
+    .filter((m) => {
+      const lower = m.toLowerCase();
+      return lower !== "everyone" && lower !== "all";
+    });
 }

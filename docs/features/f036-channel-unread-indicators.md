@@ -24,6 +24,7 @@ This builds on F035's read state tracking infrastructure.
 - [x] Left indicator bar appears on channels with unreads
 - [x] Mention badge (red) with count appears when user is @mentioned
 - [x] @everyone mentions trigger the mention badge for all users
+- [x] @all is accepted as a case-insensitive alias for @everyone
 - [x] Clicking channel clears its unread/mention indicators
 - [x] New messages increment counters in real-time via WebSocket
 - [x] Mention count shows "99+" for counts over 99
@@ -107,7 +108,9 @@ function extractMentions(content: string): {
 
   for (const match of matches) {
     const username = match[1];
-    if (username.toLowerCase() === "everyone") {
+    const lower = username.toLowerCase();
+    // `@all` is an alias for `@everyone` (both case-insensitive)
+    if (lower === "everyone" || lower === "all") {
       mentionsEveryone = true;
     } else {
       if (!usernames.includes(username)) {
@@ -119,6 +122,16 @@ function extractMentions(content: string): {
   return { usernames, mentionsEveryone };
 }
 ```
+
+**`@all` alias**: `@all` is treated identically to `@everyone` by both the
+gateway parser and the web renderer (`ChatMarkdown` highlights it with the
+`mention-everyone` class). Case-insensitive and word-bounded, so `@allen` is
+still resolved as a username. The `MentionEveryone` role permission gates
+both keywords — no schema change. A member who registers the username `all`
+can still receive DMs and be addressed by ID, but in a server message `@all`
+will trigger the mass mention rather than pinging them individually (same
+precedent as `@everyone`). The autocomplete dropdown does not synthesize a
+mass-mention entry for either keyword; users type them verbatim.
 
 ## Test Cases
 

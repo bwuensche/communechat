@@ -204,7 +204,8 @@ async function fetchStoredMessageForReturn(
 
 /**
  * Extract @mentions from message content
- * Returns usernames (without @) and whether @everyone was mentioned
+ * Returns usernames (without @) and whether @everyone was mentioned.
+ * `@all` is treated as an alias for `@everyone` (case-insensitive).
  * Exported for testing
  */
 export function extractMentions(content: string): {
@@ -221,7 +222,8 @@ export function extractMentions(content: string): {
   for (const match of matches) {
     const username = match[1];
     if (username) {
-      if (username.toLowerCase() === "everyone") {
+      const lower = username.toLowerCase();
+      if (lower === "everyone" || lower === "all") {
         mentionsEveryone = true;
       } else {
         // Avoid duplicates

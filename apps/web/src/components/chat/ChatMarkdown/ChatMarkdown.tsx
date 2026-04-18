@@ -39,9 +39,16 @@ function preprocessContent(text: string): string {
   // Escape raw HTML tags outside code to prevent createElement errors
   processed = processed.replace(/</g, "&lt;");
 
-  // Replace @everyone first using placeholder
-  const evPlaceholder = "\x00EV\x00";
-  processed = processed.replace(/@everyone\b/g, evPlaceholder);
+  // Replace @everyone / @all mass mentions first using placeholders.
+  // Preserve the original keyword (case-insensitive match) so it renders
+  // as the author typed it.
+  const massPlaceholderPrefix = "\x00EV";
+  const massKeywords: string[] = [];
+  processed = processed.replace(/@(everyone|all)\b/gi, (_match, keyword) => {
+    const i = massKeywords.length;
+    massKeywords.push(keyword);
+    return `${massPlaceholderPrefix}${i}\x00`;
+  });
 
   // Replace @username (spans injected after escaping, so they stay as HTML)
   processed = processed.replace(
@@ -49,11 +56,11 @@ function preprocessContent(text: string): string {
     '<span class="mention">@$1</span>',
   );
 
-  // Restore @everyone
-  while (processed.includes(evPlaceholder)) {
+  // Restore @everyone / @all mass mentions
+  for (let i = 0; i < massKeywords.length; i++) {
     processed = processed.replace(
-      evPlaceholder,
-      '<span class="mention mention-everyone">@everyone</span>',
+      `${massPlaceholderPrefix}${i}\x00`,
+      `<span class="mention mention-everyone">@${massKeywords[i]}</span>`,
     );
   }
 

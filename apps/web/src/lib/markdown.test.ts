@@ -71,6 +71,18 @@ describe("mentionsEveryone", () => {
     expect(mentionsEveryone("hey @everyone")).toBe(true);
   });
 
+  it("returns true for @all (alias)", () => {
+    expect(mentionsEveryone("hey @all")).toBe(true);
+  });
+
+  it("returns true for @ALL (case-insensitive)", () => {
+    expect(mentionsEveryone("hey @ALL")).toBe(true);
+  });
+
+  it("returns false for @allen (word-boundary)", () => {
+    expect(mentionsEveryone("hey @allen")).toBe(false);
+  });
+
   it("returns false for other mentions", () => {
     expect(mentionsEveryone("hey @alice")).toBe(false);
   });
@@ -83,6 +95,10 @@ describe("extractMentions", () => {
 
   it("excludes @everyone", () => {
     expect(extractMentions("@everyone @alice")).toEqual(["alice"]);
+  });
+
+  it("excludes @all (alias)", () => {
+    expect(extractMentions("@all @alice")).toEqual(["alice"]);
   });
 
   it("returns empty for no mentions", () => {

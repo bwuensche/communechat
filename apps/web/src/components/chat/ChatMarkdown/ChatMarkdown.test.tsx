@@ -144,3 +144,32 @@ describe("ChatMarkdown — safe links render correctly", () => {
     expect(a?.textContent).toBe("link");
   });
 });
+
+// ---------------------------------------------------------------------------
+// @everyone / @all mass mentions — render with mention-everyone highlight
+// ---------------------------------------------------------------------------
+
+describe("ChatMarkdown — @everyone / @all highlight", () => {
+  it("renders @everyone with mention-everyone class", () => {
+    render("hey @everyone");
+    const span = container.querySelector("span.mention-everyone");
+    expect(span).not.toBeNull();
+    expect(span?.textContent).toBe("@everyone");
+  });
+
+  it("renders @all with mention-everyone class", () => {
+    render("hey @all");
+    const span = container.querySelector("span.mention-everyone");
+    expect(span).not.toBeNull();
+    expect(span?.textContent).toBe("@all");
+  });
+
+  it("does not highlight @allen as mass mention (word boundary)", () => {
+    render("hey @allen");
+    const massSpan = container.querySelector("span.mention-everyone");
+    expect(massSpan).toBeNull();
+    // Still renders as a regular @mention span
+    const mention = container.querySelector("span.mention");
+    expect(mention?.textContent).toBe("@allen");
+  });
+});
