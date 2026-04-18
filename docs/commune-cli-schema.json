@@ -120,7 +120,8 @@
       "args": [],
       "options": [],
       "exitCodes": [0, 4, 8, 9],
-      "examples": ["commune-cli token list", "commune-cli token list --json"]
+      "examples": ["commune-cli token list", "commune-cli token list --json"],
+      "streaming": true
     },
     {
       "name": "token revoke",
@@ -134,9 +135,16 @@
           "description": "ID of the token to revoke"
         }
       ],
-      "options": [],
+      "options": [
+        {
+          "name": "--yes",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm destructive operation"
+        }
+      ],
       "exitCodes": [0, 2, 4, 5, 8, 9],
-      "examples": ["commune-cli token revoke tok_abc123"]
+      "examples": ["commune-cli token revoke tok_abc123 --yes"]
     },
     {
       "name": "user create",
@@ -191,12 +199,51 @@
           "type": "string",
           "required": false,
           "description": "Server description"
+        },
+        {
+          "name": "--icon",
+          "type": "string",
+          "required": false,
+          "description": "Path to server icon (PNG/JPG/GIF, max 8 MB)"
         }
       ],
       "exitCodes": [0, 2, 3, 4, 5, 6, 7, 8, 9],
       "examples": [
         "commune-cli server create --name \"commune-cli dev\"",
-        "commune-cli server create --name \"e2e\" --description \"test rig\""
+        "commune-cli server create --name \"e2e\" --description \"test rig\"",
+        "commune-cli server create --name \"My Server\" --icon ./logo.png"
+      ]
+    },
+    {
+      "name": "server list",
+      "summary": "List servers the caller is a member of (NDJSON stream)",
+      "description": "List servers the caller is a member of (NDJSON stream)",
+      "args": [],
+      "options": [],
+      "exitCodes": [0, 4, 8, 9],
+      "examples": [
+        "commune-cli server list",
+        "commune-cli server list --json | jq -c '.data.id'"
+      ],
+      "streaming": true
+    },
+    {
+      "name": "server get",
+      "summary": "Fetch a single server's details by ID",
+      "description": "Fetch a single server's details (member, channels, roles) by ID",
+      "args": [
+        {
+          "name": "serverId",
+          "required": true,
+          "variadic": false,
+          "description": "Server ID to fetch"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli server get srv_abc",
+        "commune-cli server get srv_abc --json | jq '.data.channels'"
       ]
     },
     {
@@ -209,7 +256,12 @@
           "name": "--server-id",
           "type": "string",
           "required": false,
-          "description": "Server to create the channel in (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+          "description": "Server to create the channel in (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
         },
         {
           "name": "--name",
@@ -244,6 +296,134 @@
       ]
     },
     {
+      "name": "channel list",
+      "summary": "List channels in a server, flattened across categories (NDJSON stream)",
+      "description": "List channels in a server, flattened across categories (NDJSON stream)",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Server whose channels to list (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli channel list --server-id srv_abc",
+        "commune-cli channel list --server-id srv_abc --json | jq -c '.data.id'"
+      ],
+      "streaming": true
+    },
+    {
+      "name": "channel get",
+      "summary": "Fetch a single channel by ID",
+      "description": "Fetch a single channel by ID",
+      "args": [
+        {
+          "name": "channelId",
+          "required": true,
+          "variadic": false,
+          "description": "Channel ID to fetch"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli channel get ch_abc",
+        "commune-cli channel get ch_abc --json | jq '.data.channel.topic'"
+      ]
+    },
+    {
+      "name": "category create",
+      "summary": "Create a new category on a server",
+      "description": "Create a new category on a server",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
+        },
+        {
+          "name": "--name",
+          "type": "string",
+          "required": true,
+          "description": "Category name (1-100 chars)"
+        },
+        {
+          "name": "--position",
+          "type": "string",
+          "required": false,
+          "description": "Display position (integer, default: 0)"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli category create --name Support",
+        "commune-cli category create --name Eng --position 1"
+      ]
+    },
+    {
+      "name": "category list",
+      "summary": "List categories on a server (NDJSON stream)",
+      "description": "List categories on a server (NDJSON stream)",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
+        }
+      ],
+      "exitCodes": [0, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli category list",
+        "commune-cli category list --server-id srv_abc"
+      ],
+      "streaming": true
+    },
+    {
+      "name": "category delete",
+      "summary": "Delete a category",
+      "description": "Delete a category (channels move to uncategorized; destructive — requires --yes)",
+      "args": [
+        {
+          "name": "categoryId",
+          "required": true,
+          "variadic": false,
+          "description": "Category ID"
+        }
+      ],
+      "options": [
+        {
+          "name": "--yes",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm destructive operation"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": ["commune-cli category delete cat_abc --yes"]
+    },
+    {
       "name": "message send",
       "summary": "Post a message to a channel",
       "description": "Post a message to a channel",
@@ -253,7 +433,12 @@
           "name": "--channel-id",
           "type": "string",
           "required": false,
-          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_CHANNEL_ID",
+            "profile:defaults.channelId"
+          ]
         },
         {
           "name": "--content",
@@ -284,7 +469,12 @@
           "name": "--channel-id",
           "type": "string",
           "required": false,
-          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_CHANNEL_ID",
+            "profile:defaults.channelId"
+          ]
         },
         {
           "name": "--limit",
@@ -304,6 +494,212 @@
       "examples": [
         "commune-cli message list --channel-id ch_abc --limit 20",
         "commune-cli message list --channel-id ch_abc --before msg_xyz"
+      ],
+      "streaming": true
+    },
+    {
+      "name": "message edit",
+      "summary": "Edit a message's content (author-only)",
+      "description": "Edit a message's content (author-only)",
+      "args": [
+        {
+          "name": "messageId",
+          "required": true,
+          "variadic": false,
+          "description": "Message ID to update"
+        }
+      ],
+      "options": [
+        {
+          "name": "--content",
+          "type": "string",
+          "required": true,
+          "description": "Replacement content (1-2000 chars)"
+        },
+        {
+          "name": "--components",
+          "type": "string",
+          "required": false,
+          "description": "Replacement GenUI components, JSON-encoded array"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli message edit msg_abc --content 'updated body'",
+        "commune-cli message edit msg_abc --content 'x' --components '[]'"
+      ]
+    },
+    {
+      "name": "message delete",
+      "summary": "Delete a message (author or MANAGE_MESSAGES)",
+      "description": "Delete a message (author or MANAGE_MESSAGES)",
+      "args": [
+        {
+          "name": "messageId",
+          "required": true,
+          "variadic": false,
+          "description": "Message ID to delete"
+        }
+      ],
+      "options": [
+        {
+          "name": "--yes",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm destructive operation"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": ["commune-cli message delete msg_abc --yes"]
+    },
+    {
+      "name": "message react",
+      "summary": "Add a reaction to a message (idempotent)",
+      "description": "Add a reaction to a message (idempotent)",
+      "args": [
+        {
+          "name": "messageId",
+          "required": true,
+          "variadic": false,
+          "description": "Target message ID"
+        },
+        {
+          "name": "emoji",
+          "required": true,
+          "variadic": false,
+          "description": "Emoji character or shortcode (e.g. 👍 or :thumbsup:)"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2, 3, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli message react msg_abc 👍",
+        "commune-cli message react msg_abc :thumbsup:"
+      ]
+    },
+    {
+      "name": "message unreact",
+      "summary": "Remove a reaction from a message",
+      "description": "Remove a reaction from a message",
+      "args": [
+        {
+          "name": "messageId",
+          "required": true,
+          "variadic": false,
+          "description": "Target message ID"
+        },
+        {
+          "name": "emoji",
+          "required": true,
+          "variadic": false,
+          "description": "Emoji character or shortcode"
+        }
+      ],
+      "options": [
+        {
+          "name": "--user-id",
+          "type": "string",
+          "required": false,
+          "description": "Remove another user's reaction (requires MANAGE_MESSAGES)"
+        },
+        {
+          "name": "--yes",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm destructive operation"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli message unreact msg_abc 👍 --yes",
+        "commune-cli message unreact msg_abc 👍 --user-id u_target --yes"
+      ]
+    },
+    {
+      "name": "message reactions",
+      "summary": "List all reactions on a message, grouped by emoji",
+      "description": "List all reactions on a message, grouped by emoji",
+      "args": [
+        {
+          "name": "messageId",
+          "required": true,
+          "variadic": false,
+          "description": "Target message ID"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": ["commune-cli message reactions msg_abc"]
+    },
+    {
+      "name": "invite preview",
+      "summary": "Look up an invite's server + expiry (public, no auth required)",
+      "description": "Look up an invite's server + expiry (public, no auth required)",
+      "args": [
+        {
+          "name": "code",
+          "required": true,
+          "variadic": false,
+          "description": "Invite code to inspect"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2, 3, 5, 7, 8, 9],
+      "examples": [
+        "commune-cli invite preview abc123",
+        "commune-cli invite preview abc123 --json"
+      ]
+    },
+    {
+      "name": "invite join",
+      "summary": "Join a server using an invite code",
+      "description": "Join a server using an invite code",
+      "args": [
+        {
+          "name": "code",
+          "required": true,
+          "variadic": false,
+          "description": "Invite code to redeem"
+        }
+      ],
+      "options": [],
+      "exitCodes": [0, 2, 3, 4, 5, 6, 7, 8, 9],
+      "examples": ["commune-cli invite join abc123"]
+    },
+    {
+      "name": "invite create",
+      "summary": "Mint a new invite code for a server",
+      "description": "Mint a new invite code for a server you are a member of",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Server to create the invite for (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
+        },
+        {
+          "name": "--max-uses",
+          "type": "string",
+          "required": false,
+          "description": "Maximum number of times the invite can be redeemed (omit for unlimited)"
+        },
+        {
+          "name": "--expires-in",
+          "type": "string",
+          "required": false,
+          "description": "Seconds until the invite expires (1-604800, i.e. up to 7 days; omit for no expiry)"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 7, 8, 9],
+      "examples": [
+        "commune-cli invite create --server-id srv_abc",
+        "commune-cli invite create --server-id srv_abc --max-uses 10 --expires-in 86400"
       ]
     },
     {
@@ -316,7 +712,12 @@
           "name": "--channel-id",
           "type": "string",
           "required": false,
-          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_CHANNEL_ID",
+            "profile:defaults.channelId"
+          ]
         },
         {
           "name": "--path",
@@ -402,7 +803,12 @@
           "name": "--server-id",
           "type": "string",
           "required": false,
-          "description": "Server to list roles for (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+          "description": "Server to list roles for (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
         }
       ],
       "exitCodes": [0, 2, 4, 5, 8, 9],
@@ -418,7 +824,12 @@
           "name": "--server-id",
           "type": "string",
           "required": false,
-          "description": "Server to create the role in (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+          "description": "Server to create the role in (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
         },
         {
           "name": "--name",
@@ -505,7 +916,12 @@
           "name": "--server-id",
           "type": "string",
           "required": false,
-          "description": "Server containing the member (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+          "description": "Server containing the member (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
         },
         {
           "name": "--user-id",
@@ -535,7 +951,12 @@
           "name": "--server-id",
           "type": "string",
           "required": false,
-          "description": "Server containing the member (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+          "description": "Server containing the member (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
         },
         {
           "name": "--user-id",
@@ -638,7 +1059,8 @@
       "examples": [
         "commune-cli dm list --limit 10",
         "commune-cli dm list --before conv_xyz"
-      ]
+      ],
+      "streaming": true
     },
     {
       "name": "dm send",
@@ -699,7 +1121,8 @@
       "exitCodes": [0, 2, 4, 5, 8, 9],
       "examples": [
         "commune-cli dm messages --conversation-id conv_abc --limit 20"
-      ]
+      ],
+      "streaming": true
     },
     {
       "name": "webhook create",
@@ -711,13 +1134,23 @@
           "name": "--server-id",
           "type": "string",
           "required": false,
-          "description": "Server to create the webhook in (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+          "description": "Server to create the webhook in (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
         },
         {
           "name": "--channel-id",
           "type": "string",
           "required": false,
-          "description": "Channel to post webhook messages to (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+          "description": "Channel to post webhook messages to (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_CHANNEL_ID",
+            "profile:defaults.channelId"
+          ]
         },
         {
           "name": "--name",
@@ -729,7 +1162,8 @@
           "name": "--type",
           "type": "string",
           "required": false,
-          "description": "Webhook type: generic | alertmanager | grafana | github | gitlab (default: generic)"
+          "description": "Webhook type: generic | alertmanager | grafana | github | gitlab (default: generic)",
+          "choices": ["generic", "alertmanager", "grafana", "github", "gitlab"]
         }
       ],
       "exitCodes": [0, 2, 3, 4, 5, 7, 8, 9],
@@ -748,11 +1182,17 @@
           "name": "--server-id",
           "type": "string",
           "required": false,
-          "description": "Server to list webhooks for (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+          "description": "Server to list webhooks for (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
         }
       ],
       "exitCodes": [0, 2, 4, 8, 9],
-      "examples": ["commune-cli webhook list --server-id srv_abc"]
+      "examples": ["commune-cli webhook list --server-id srv_abc"],
+      "streaming": true
     },
     {
       "name": "webhook rotate",
@@ -764,18 +1204,29 @@
           "name": "--server-id",
           "type": "string",
           "required": false,
-          "description": "Server containing the webhook (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+          "description": "Server containing the webhook (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
         },
         {
           "name": "--webhook-id",
           "type": "string",
           "required": true,
           "description": "Webhook to rotate"
+        },
+        {
+          "name": "--yes",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm destructive operation"
         }
       ],
       "exitCodes": [0, 2, 4, 5, 8, 9],
       "examples": [
-        "commune-cli webhook rotate --server-id srv_abc --webhook-id wh_1"
+        "commune-cli webhook rotate --server-id srv_abc --webhook-id wh_1 --yes"
       ]
     },
     {
@@ -788,7 +1239,12 @@
           "name": "--server-id",
           "type": "string",
           "required": false,
-          "description": "Server containing the webhook (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+          "description": "Server containing the webhook (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
         },
         {
           "name": "--webhook-id",
@@ -812,7 +1268,12 @@
           "name": "--server-id",
           "type": "string",
           "required": false,
-          "description": "Server containing the webhook (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+          "description": "Server containing the webhook (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
         },
         {
           "name": "--webhook-id",
@@ -838,7 +1299,8 @@
       "exitCodes": [0, 2, 4, 5, 8, 9],
       "examples": [
         "commune-cli webhook deliveries --server-id srv_abc --webhook-id wh_1 --limit 10"
-      ]
+      ],
+      "streaming": true
     },
     {
       "name": "events tail",
@@ -850,7 +1312,12 @@
           "name": "--channel-id",
           "type": "string",
           "required": false,
-          "description": "Only emit events for this channel (client-side filter; default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+          "description": "Only emit events for this channel (client-side filter; default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_CHANNEL_ID",
+            "profile:defaults.channelId"
+          ]
         },
         {
           "name": "--type",
@@ -876,7 +1343,8 @@
         "commune-cli events tail --channel-id ch_abc --limit 10",
         "commune-cli events tail --type message:new --timeout 5000",
         "commune-cli events tail --channel-id ch_abc --type message:new,typing:update"
-      ]
+      ],
+      "streaming": true
     },
     {
       "name": "admin user list",
@@ -927,7 +1395,8 @@
       "examples": [
         "commune-cli admin user list --suspended true --limit 10",
         "commune-cli admin user list --search alice"
-      ]
+      ],
+      "streaming": true
     },
     {
       "name": "admin user get",
@@ -1051,7 +1520,8 @@
         }
       ],
       "exitCodes": [0, 2, 4, 7, 8, 9],
-      "examples": ["commune-cli admin server list --search test --limit 10"]
+      "examples": ["commune-cli admin server list --search test --limit 10"],
+      "streaming": true
     },
     {
       "name": "admin audit list",
@@ -1106,7 +1576,8 @@
       "exitCodes": [0, 2, 3, 4, 5, 7, 8, 9],
       "examples": [
         "commune-cli admin audit list --server-id s_abc --action MEMBER_BAN --limit 50"
-      ]
+      ],
+      "streaming": true
     },
     {
       "name": "admin settings get",
@@ -1254,7 +1725,12 @@
           "name": "--channel-id",
           "type": "string",
           "required": false,
-          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_CHANNEL_ID",
+            "profile:defaults.channelId"
+          ]
         },
         {
           "name": "--limit",
@@ -1292,7 +1768,12 @@
           "name": "--channel-id",
           "type": "string",
           "required": false,
-          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_CHANNEL_ID",
+            "profile:defaults.channelId"
+          ]
         },
         {
           "name": "--since",
@@ -1308,6 +1789,151 @@
       ]
     },
     {
+      "name": "agent bind create",
+      "summary": "Bind an agent to a channel / thread / dm / category",
+      "description": "Bind an agent to a target (channel / thread / dm / category)",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
+        },
+        {
+          "name": "--agent-id",
+          "type": "string",
+          "required": true,
+          "description": "Agent actor ID (the bound agent)"
+        },
+        {
+          "name": "--target",
+          "type": "string",
+          "required": true,
+          "description": "Binding target type: channel | thread | dm | category",
+          "choices": ["channel", "thread", "dm", "category"]
+        },
+        {
+          "name": "--target-id",
+          "type": "string",
+          "required": true,
+          "description": "Target ID (channel / thread / dm conversation / category UUID)"
+        },
+        {
+          "name": "--priority",
+          "type": "string",
+          "required": false,
+          "description": "Binding priority 0-100 (default: 0)"
+        },
+        {
+          "name": "--no-enabled",
+          "type": "boolean",
+          "required": false,
+          "description": "Create the binding but leave it disabled (default: enabled)"
+        },
+        {
+          "name": "--require-mention-override",
+          "type": "boolean",
+          "required": false,
+          "description": "Force mention-only trigger for this binding (overrides the agent default)"
+        },
+        {
+          "name": "--no-require-mention-override",
+          "type": "boolean",
+          "required": false,
+          "description": "Force respond-without-mention for this binding (overrides the agent default)"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 6, 8, 9],
+      "examples": [
+        "commune-cli agent bind create --agent-id u_agent --target channel --target-id ch_abc",
+        "commune-cli agent bind create --agent-id u_agent --target category --target-id cat_abc"
+      ]
+    },
+    {
+      "name": "agent bind list",
+      "summary": "List agent bindings on a server",
+      "description": "List agent bindings on a server (NDJSON stream)",
+      "args": [],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
+        },
+        {
+          "name": "--agent-id",
+          "type": "string",
+          "required": false,
+          "description": "Filter by agent actor ID"
+        },
+        {
+          "name": "--target",
+          "type": "string",
+          "required": false,
+          "description": "Filter by target type: channel | thread | dm | category",
+          "choices": ["channel", "thread", "dm", "category"]
+        },
+        {
+          "name": "--target-id",
+          "type": "string",
+          "required": false,
+          "description": "Filter by exact target ID"
+        }
+      ],
+      "exitCodes": [0, 4, 5, 8, 9],
+      "examples": [
+        "commune-cli agent bind list",
+        "commune-cli agent bind list --target category"
+      ],
+      "streaming": true
+    },
+    {
+      "name": "agent bind delete",
+      "summary": "Delete an agent binding",
+      "description": "Delete an agent binding by ID (destructive — requires --yes)",
+      "args": [
+        {
+          "name": "bindingId",
+          "required": true,
+          "variadic": false,
+          "description": "Agent binding ID"
+        }
+      ],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
+        },
+        {
+          "name": "--yes",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm destructive operation"
+        }
+      ],
+      "exitCodes": [0, 2, 4, 5, 8, 9],
+      "examples": ["commune-cli agent bind delete bnd_abc --yes"]
+    },
+    {
       "name": "artifact create",
       "summary": "Create a new artifact",
       "description": "Create a new artifact",
@@ -1317,7 +1943,12 @@
           "name": "--server-id",
           "type": "string",
           "required": false,
-          "description": "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+          "description": "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
         },
         {
           "name": "--channel-id",
@@ -1326,10 +1957,17 @@
           "description": "Optional channel scope for the artifact"
         },
         {
+          "name": "--category-id",
+          "type": "string",
+          "required": false,
+          "description": "Optional category scope for the artifact (F065; mutually exclusive with --channel-id)"
+        },
+        {
           "name": "--type",
           "type": "string",
           "required": true,
-          "description": "Artifact type: html | markdown | json | image | text"
+          "description": "Artifact type: html | markdown | json | image | text",
+          "choices": ["html", "markdown", "json", "image", "text"]
         },
         {
           "name": "--title",
@@ -1365,7 +2003,64 @@
       "exitCodes": [0, 2, 3, 4, 5, 8, 9],
       "examples": [
         "commune-cli artifact create --type html --title 'demo' --content-file ./index.html",
-        "commune-cli artifact create --type markdown --title notes --content '# hello'"
+        "commune-cli artifact create --type markdown --title notes --content '# hello'",
+        "commune-cli artifact create --type markdown --title Playbook --category-id cat_abc --content '# Plays'"
+      ]
+    },
+    {
+      "name": "artifact upload",
+      "summary": "Upload a local file as a new artifact",
+      "description": "Create an artifact by uploading a local file (multipart). Server infers type from MIME/extension.",
+      "args": [
+        {
+          "name": "path",
+          "required": true,
+          "variadic": false,
+          "description": "Local path to the file to upload"
+        }
+      ],
+      "options": [
+        {
+          "name": "--server-id",
+          "type": "string",
+          "required": false,
+          "description": "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
+        },
+        {
+          "name": "--channel-id",
+          "type": "string",
+          "required": false,
+          "description": "Optional channel scope for the artifact"
+        },
+        {
+          "name": "--category-id",
+          "type": "string",
+          "required": false,
+          "description": "Optional category scope for the artifact (F065; mutually exclusive with --channel-id)"
+        },
+        {
+          "name": "--title",
+          "type": "string",
+          "required": false,
+          "description": "Title (1-255 chars). Defaults to the filename without extension."
+        },
+        {
+          "name": "--summary",
+          "type": "string",
+          "required": false,
+          "description": "Summary (max 500 chars)"
+        }
+      ],
+      "exitCodes": [0, 2, 3, 4, 5, 7, 8, 9],
+      "examples": [
+        "commune-cli artifact upload ./notes.md",
+        "commune-cli artifact upload ./diagram.png --title 'System Diagram'",
+        "commune-cli artifact upload ./playbook.md --category-id cat_abc"
       ]
     },
     {
@@ -1378,7 +2073,12 @@
           "name": "--server-id",
           "type": "string",
           "required": false,
-          "description": "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+          "description": "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
         },
         {
           "name": "--author-id",
@@ -1393,10 +2093,17 @@
           "description": "Filter by channel"
         },
         {
+          "name": "--category-id",
+          "type": "string",
+          "required": false,
+          "description": "Filter by category (F065; mutually exclusive with --channel-id)"
+        },
+        {
           "name": "--type",
           "type": "string",
           "required": false,
-          "description": "Filter by type: html | markdown | json | image | text"
+          "description": "Filter by type: html | markdown | json | image | text",
+          "choices": ["html", "markdown", "json", "image", "text"]
         },
         {
           "name": "--search",
@@ -1421,8 +2128,10 @@
       "exitCodes": [0, 2, 3, 4, 8, 9],
       "examples": [
         "commune-cli artifact list",
-        "commune-cli artifact list --type html --limit 10"
-      ]
+        "commune-cli artifact list --type html --limit 10",
+        "commune-cli artifact list --category-id cat_abc"
+      ],
+      "streaming": true
     },
     {
       "name": "artifact get",
@@ -1528,7 +2237,8 @@
       ],
       "options": [],
       "exitCodes": [0, 2, 4, 5, 7, 8, 9],
-      "examples": ["commune-cli artifact versions art_abc"]
+      "examples": ["commune-cli artifact versions art_abc"],
+      "streaming": true
     },
     {
       "name": "artifact version-get",
@@ -1753,7 +2463,8 @@
         }
       ],
       "exitCodes": [0, 2, 4, 5, 8, 9],
-      "examples": ["commune-cli thread messages --thread-id th_abc --limit 20"]
+      "examples": ["commune-cli thread messages --thread-id th_abc --limit 20"],
+      "streaming": true
     },
     {
       "name": "thread reply",
@@ -1861,7 +2572,12 @@
           "name": "--channel-id",
           "type": "string",
           "required": false,
-          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_CHANNEL_ID",
+            "profile:defaults.channelId"
+          ]
         }
       ],
       "exitCodes": [0, 2, 4, 5, 8, 9],
@@ -1880,7 +2596,12 @@
           "name": "--channel-id",
           "type": "string",
           "required": false,
-          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)"
+          "description": "Target channel (default: profile `defaults.channelId` or $COMMUNE_CHANNEL_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_CHANNEL_ID",
+            "profile:defaults.channelId"
+          ]
         },
         {
           "name": "--up-to-message-id",
@@ -1905,14 +2626,20 @@
           "name": "--server-id",
           "type": "string",
           "required": false,
-          "description": "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)"
+          "description": "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
+          "resolvedFrom": [
+            "flag",
+            "env:COMMUNE_SERVER_ID",
+            "profile:defaults.serverId"
+          ]
         }
       ],
       "exitCodes": [0, 2, 4, 8, 9],
       "examples": [
         "commune-cli read-state unread",
         "commune-cli read-state unread --server-id srv_abc"
-      ]
+      ],
+      "streaming": true
     },
     {
       "name": "dev bootstrap",
@@ -1964,10 +2691,16 @@
           "type": "string",
           "required": false,
           "description": "Profile to reset (default: active)"
+        },
+        {
+          "name": "--yes",
+          "type": "boolean",
+          "required": false,
+          "description": "Confirm destructive operation"
         }
       ],
-      "exitCodes": [0, 1, 4, 8, 9],
-      "examples": ["commune-cli dev reset"]
+      "exitCodes": [0, 1, 2, 4, 8, 9],
+      "examples": ["commune-cli dev reset --yes"]
     },
     {
       "name": "dev impersonate",
@@ -2082,7 +2815,8 @@
           "name": "shell",
           "required": true,
           "variadic": false,
-          "description": "Shell to generate completions for (bash, zsh, fish)"
+          "description": "Shell to generate completions for",
+          "choices": ["bash", "zsh", "fish"]
         }
       ],
       "options": [],

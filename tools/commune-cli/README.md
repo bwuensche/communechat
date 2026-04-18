@@ -69,6 +69,18 @@ pnpm commune-cli message send --channel-id ch_other --content 'elsewhere'
 
 # 6. Preserve an existing custom default? Opt out of the auto-mirror:
 pnpm commune-cli dev bootstrap --no-set-defaults
+
+# 7. F065: group related channels under a category, bind an agent, and
+#    create a category-scoped artifact (`--channel-id` and `--category-id`
+#    on artifacts are mutually exclusive).
+CAT=$(pnpm commune-cli category create --name Support \
+  | jq -r '.data.category.id')
+pnpm commune-cli agent bind create \
+  --agent-id u_agent --target category --target-id "$CAT"
+pnpm commune-cli artifact create \
+  --type markdown --title Playbook --category-id "$CAT" \
+  --content '# Plays'
+pnpm commune-cli artifact list --category-id "$CAT"
 ```
 
 > **Escape hatch.** `DEV_BOOTSTRAP_TOKEN` on the gateway and

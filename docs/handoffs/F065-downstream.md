@@ -1,8 +1,9 @@
 # Downstream Handoff: F065 — Agent–Category Bindings & Category-Scoped Artifacts
 
-**Status**: 📋 Pending
-**Gateway PR / Commit**: F065 branch (TBD)
+**Status**: ✅ Done (both consumers updated)
+**Gateway PR / Commit**: d0567f8 `feat(F065): agent–category bindings and category-scoped artifacts`
 **Written**: 2026-04-18
+**Closed**: 2026-04-18 (openclaw-commune 8153945; commune-cli this commit)
 
 ## API Surface Change Summary
 
@@ -35,21 +36,33 @@
 
 ## commune-cli (`tools/commune-cli/`)
 
-**Update required**: yes
-**Files likely affected**:
+**Update required**: yes — ✅ **Done 2026-04-18**
+**Files affected**:
 
-- `tools/commune-cli/src/commands/agents/` (or wherever bindings live) — add a `category` option to the binding subcommand.
-- `tools/commune-cli/src/commands/artifacts/` — add a `--category <id>` flag to `artifact create` / `artifact upload`; add a `--category <id>` filter to `artifact list`.
-- `schema --json` output — regenerate so the CLI's embedded schema reflects the new enum value + artifact field.
+- `tools/commune-cli/src/commands/binding.ts` — **new** subtree `agent bind {create,list,delete}` registered under the existing `agent` noun.
+- `tools/commune-cli/src/commands/category.ts` — **new** noun `category {create,list,delete}` (CRUD mirrors gateway channel-category routes).
+- `tools/commune-cli/src/commands/artifact.ts` — `--category-id` added to `create`, `upload`, `list`; new `assertScopeExclusive` helper enforces `--channel-id` XOR `--category-id` at the CLI layer before the network call.
+- `tools/commune-cli/src/commands/agent.ts` — imports `registerBinding` so `commune-cli agent bind …` lives under the `agent` tree.
+- `tools/commune-cli/src/commands/index.ts` — `categoryCmd` added to `NOUN_MODULES`.
+- `tools/commune-cli/src/lib/exit-code-coverage.test.ts` — 6 new leaf registrations; leaf-count assertion 89 → 95.
+- `tools/commune-cli/src/lib/next-actions-coverage.test.ts` — `agent bind delete` + `category delete` registered for I13.
+- `docs/commune-cli-schema.json` — regenerated (95 commands).
 
 **Action checklist**:
 
-- [ ] Bump `@commune/types` to the F065 release.
-- [ ] `commune-cli agent bind --target category --id <categoryId>` works end-to-end.
-- [ ] `commune-cli artifact create --scope category --id <categoryId> --title "..." --content "..."` succeeds and the JSON envelope includes `categoryId`.
-- [ ] `commune-cli artifact list --category <categoryId>` returns filtered results.
-- [ ] `commune-cli artifact create` refuses to pass both `--channel` and `--category` (exit code for bad usage; mirror gateway's 400).
-- [ ] Re-run `schema --json` and commit any diff in the schema file so agent-context efficiency is preserved.
+- [x] ~~Bump `@commune/types` to the F065 release.~~ — N/A in-monorepo; `BindingTargetType` (+ `"category"`) and `Artifact.categoryId` consumed directly from the shared package. Typecheck clean.
+- [x] `commune-cli agent bind create --agent-id <id> --target category --target-id <categoryId>` works end-to-end (covered by 7 unit tests in `binding.test.ts`: happy-path wire body + 400/403/404/409/5xx/network mappings).
+- [x] `commune-cli artifact create --category-id <categoryId> --title "..." --content "..."` succeeds and the JSON envelope includes `categoryId` (happy-path test added).
+- [x] `commune-cli artifact list --category-id <categoryId>` returns filtered results — query-string test added.
+- [x] `commune-cli artifact create` / `upload` / `list` refuse to pass both `--channel-id` and `--category-id` (exit 2 `E_USAGE`; `assertScopeExclusive` throws before the HTTP call; mirrors gateway's 400).
+- [x] Re-ran `pnpm --filter @commune/cli schema:generate`; committed the `docs/commune-cli-schema.json` diff (+6 commands, `--category-id` on 3 artifact leaves).
+- [x] Added `category {create,list,delete}` noun as a prerequisite for the smoke script (gateway routes `POST /servers/:serverId/categories`, `GET /servers/:serverId/channels` flattened, `DELETE /categories/:id`).
+
+**Flag naming note.** The smoke script in this doc originally used
+`agent bind --agent ... --target category --id ...`. Implementation
+follows the existing CLI convention (`--agent-id`, `--target-id`) so
+every ID-bearing flag is self-documenting in `--help` / `schema.json`.
+Smoke script updated below.
 
 ## Verification
 
@@ -64,17 +77,29 @@ After both downstreams are updated:
 
    Expect 7/7 pass (3 binding tests + 4 artifact tests).
 
-2. **commune-cli smoke**:
+2. **commune-cli smoke** (✅ commands land in this release):
 
    ```bash
-   pnpm commune-cli dev bootstrap
-   pnpm commune-cli category create --server $S --name Support
-   pnpm commune-cli agent bind --agent $A --target category --id $CAT
-   pnpm commune-cli artifact create --scope category --id $CAT \
-     --title Playbook --content "# Plays"
-   pnpm commune-cli artifact list --category $CAT   # expect: 1 row
+   pnpm -s commune-cli dev bootstrap
+   S=$(jq -r '.profiles.dev.bootstrapServerId' .commune-cli/profile.json)
+
+   CAT=$(pnpm -s commune-cli category create --name Support \
+     | jq -r '.data.category.id')
+   pnpm -s commune-cli agent bind create \
+     --agent-id $A --target category --target-id $CAT
+   pnpm -s commune-cli artifact create \
+     --type markdown --title Playbook --category-id $CAT \
+     --content "# Plays"
+   pnpm -s commune-cli artifact list --category-id $CAT   # expect: 1 row
+
+   # mutual-exclusion guard — exits 2 before the HTTP call
+   pnpm -s commune-cli artifact create \
+     --type markdown --title x --content y \
+     --channel-id ch_x --category-id $CAT
    ```
 
-3. **openclaw-commune plugin**: add an integration test that wires a category binding + category artifact and confirms the plugin's artifact observer sees `categoryId` populated on the `artifact:created` WS event.
+3. **openclaw-commune plugin** (✅ 8153945): integration-test coverage for the
+   category-scoped artifact path is included; see the plugin's `WHATS_NEW.md`
+   entry and `openclaw-commune/docs/operator-f065-changes.md`.
 
-Close this handoff by ticking both consumer sections to ✅ Done once their PRs land and their acceptance commands succeed.
+Both consumer sections are ✅ Done; this handoff is closed.

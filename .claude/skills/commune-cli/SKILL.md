@@ -632,8 +632,20 @@ pnpm -s commune-cli artifact create \
   --title "retro notes" \
   --content "# sprint retro\n- ..."
 
+# F065: scope an artifact to a category instead of a channel. --channel-id
+# and --category-id are mutually exclusive (CLI-layer check exits 2; the
+# gateway also enforces it as defense in depth).
+pnpm -s commune-cli artifact create \
+  --type markdown \
+  --title "Engineering playbook" \
+  --category-id cat_abc \
+  --content "# plays"
+
 # List artifacts on the active server (NDJSON stream).
 pnpm -s commune-cli artifact list --limit 10 --type markdown
+
+# Filter the list by category scope (F065).
+pnpm -s commune-cli artifact list --category-id cat_abc
 
 # Fetch + update (optimistic concurrency — pass the current updatedAt).
 BASE=$(pnpm -s commune-cli artifact get art_abc | jq -r '.data.artifact.updatedAt')
@@ -722,6 +734,62 @@ pnpm -s commune-cli read-state unread --server-id srv_abc
 # Current read state for the active channel.
 pnpm -s commune-cli read-state get
 ```
+
+## Recipe 20 — Agent–category bindings and category-scoped artifacts (F065)
+
+Category scope lets you bind an agent to a group of channels (and scope
+artifacts to the same group) without maintaining N channel-level bindings.
+
+```bash
+SRV=$(jq -r '.profiles.dev.bootstrapServerId' .commune-cli/profile.json)
+
+# 1. Create a category on the server.
+CAT=$(pnpm -s commune-cli category create --server-id "$SRV" --name Support \
+  | jq -r '.data.category.id')
+
+# 2. Bind an agent to that category. BindingTargetType now accepts
+#    channel | thread | dm | category.
+pnpm -s commune-cli agent bind create \
+  --server-id "$SRV" \
+  --agent-id u_agent \
+  --target category \
+  --target-id "$CAT"
+
+# 3. Create a category-scoped artifact. `--channel-id` and `--category-id`
+#    are mutually exclusive — CLI rejects with exit 2 before the HTTP call;
+#    the gateway also returns 400 (defense in depth).
+pnpm -s commune-cli artifact create \
+  --server-id "$SRV" \
+  --type markdown \
+  --title Playbook \
+  --category-id "$CAT" \
+  --content "# Plays"
+
+# 4. Filter the artifact list to the category.
+pnpm -s commune-cli artifact list --server-id "$SRV" --category-id "$CAT"
+
+# 5. List / tear down bindings when done.
+pnpm -s commune-cli agent bind list --server-id "$SRV" --target category
+pnpm -s commune-cli agent bind delete bnd_xyz --server-id "$SRV" --yes
+
+# 6. Delete the category (child channels become uncategorized;
+#    child artifacts keep their row but drop to server scope per the
+#    migration's ON DELETE SET NULL).
+pnpm -s commune-cli category delete "$CAT" --yes
+```
+
+**Gotchas:**
+
+- **`agent bind create` requires `agents:manage` scope.** The dev-bootstrap
+  token includes it (via `BOOTSTRAP_TOKEN_SCOPES`). Ad-hoc tokens minted
+  with a narrower scope set get 403 mapped to exit 4.
+- **Cross-server category bindings are rejected** with 400 (`INVALID_INPUT`)
+  → exit 3. The gateway verifies the category belongs to the same server.
+- **Duplicate bindings return 409** → exit 6 (`E_CONFLICT`). Probe with
+  `agent bind list --agent-id <id> --target category --target-id <cat>`
+  before creating if you're unsure.
+- **`category list` streams rows stripped of their channels array.** Use
+  `channel list --server-id <id>` separately if you need channels per category.
 
 ## Related skills
 

@@ -56,6 +56,8 @@ tools/commune-cli/
 │   │   ├── server.ts
 │   │   ├── server.test.ts # createServer handler tests
 │   │   ├── channel.ts
+│   │   ├── category.ts     # F065 category CRUD
+│   │   ├── binding.ts      # F065 `agent bind` subtree (registered from agent.ts)
 │   │   ├── message.ts
 │   │   ├── file.ts
 │   │   ├── role.ts

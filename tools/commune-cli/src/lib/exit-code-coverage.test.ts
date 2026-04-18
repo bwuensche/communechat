@@ -107,6 +107,16 @@ const COVERED: Record<string, number[]> = {
   "agent context": [0, 3, 4, 5, 8, 9], // 2 via (I)
   "agent activity": [0, 3, 4, 5, 8, 9], // 2 via (I)
 
+  // binding.test.ts (F065 agent bind subtree)
+  "agent bind create": [0, 3, 4, 5, 6, 8, 9], // 2 via (I) + handler guards
+  "agent bind list": [0, 4, 5, 8, 9], // 2 via (I)
+  "agent bind delete": [0, 4, 5, 8, 9], // 2 via (I) + --yes handler guard
+
+  // category.test.ts (F065)
+  "category create": [0, 3, 4, 5, 8, 9], // 2 via (I) + handler --name guard
+  "category list": [0, 4, 5, 8, 9], // 2 via (I)
+  "category delete": [0, 4, 5, 8, 9], // 2 via (I) + --yes handler guard
+
   // artifact.test.ts
   "artifact create": [0, 3, 4, 5, 8, 9], // 2 via (I)
   "artifact upload": [0, 3, 4, 5, 7, 8, 9], // F064; 2 via fs-missing handler guard
@@ -172,8 +182,8 @@ describe("exit code coverage meta-test", () => {
   const program = buildFullProgram();
   const commands = walkProgram(program);
 
-  it("schema walker still reports 89 leaf commands", () => {
-    expect(commands.length).toBe(89);
+  it("schema walker still reports 95 leaf commands", () => {
+    expect(commands.length).toBe(95);
   });
 
   it("coverage registry has an entry for every leaf command", () => {

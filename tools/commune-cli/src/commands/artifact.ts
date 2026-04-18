@@ -63,6 +63,7 @@ const ARTIFACT_TYPES: readonly ArtifactType[] = [
 interface ArtifactCreateOptions {
   serverId?: string;
   channelId?: string;
+  categoryId?: string;
   type?: string;
   title?: string;
   summary?: string;
@@ -74,6 +75,7 @@ interface ArtifactCreateOptions {
 interface ArtifactUploadOptions {
   serverId?: string;
   channelId?: string;
+  categoryId?: string;
   title?: string;
   summary?: string;
 }
@@ -82,6 +84,7 @@ interface ArtifactListOptions {
   serverId?: string;
   authorId?: string;
   channelId?: string;
+  categoryId?: string;
   type?: string;
   search?: string;
   limit?: string;
@@ -149,6 +152,25 @@ async function resolveContent(
   return hasInline ? opts.content! : await readFileFn(opts.contentFile!);
 }
 
+/**
+ * F065: CLI-layer mutual-exclusion guard for artifact scope. The gateway
+ * enforces the same rule (Zod refine + DB CHECK), but failing fast at the
+ * CLI avoids a round-trip and keeps error messages local to the flags.
+ * Mirrors the `server create --icon` precommit-validation idiom.
+ */
+export function assertScopeExclusive(opts: {
+  channelId?: string;
+  categoryId?: string;
+}): void {
+  if (opts.channelId && opts.categoryId) {
+    throw new CliError({
+      code: "E_USAGE",
+      message: "--channel-id and --category-id are mutually exclusive",
+      hint: "An artifact is scoped to at most one of channel or category. Pick one.",
+    });
+  }
+}
+
 function parseJsonOrThrow<T>(
   raw: string | undefined,
   flag: string,
@@ -174,6 +196,7 @@ export async function createArtifact(
   opts: {
     serverId: string;
     channelId?: string;
+    categoryId?: string;
     type: ArtifactType;
     title: string;
     summary?: string;
@@ -181,6 +204,7 @@ export async function createArtifact(
     metadata?: Record<string, unknown>;
   },
 ): Promise<WithRequestId<{ artifact: unknown }>> {
+  assertScopeExclusive(opts);
   const body: Record<string, unknown> = {
     serverId: opts.serverId,
     type: opts.type,
@@ -188,6 +212,7 @@ export async function createArtifact(
     content: opts.content,
   };
   if (opts.channelId) body.channelId = opts.channelId;
+  if (opts.categoryId) body.categoryId = opts.categoryId;
   if (opts.summary) body.summary = opts.summary;
   if (opts.metadata) body.metadata = opts.metadata;
   const res = await client.raw<ResultEnvelope<unknown>>("/api/v1/artifacts", {
@@ -211,11 +236,13 @@ export async function uploadArtifactFile(
   opts: {
     serverId: string;
     channelId?: string;
+    categoryId?: string;
     path: string;
     title?: string;
     summary?: string;
   },
 ): Promise<WithRequestId<{ artifact: unknown }>> {
+  assertScopeExclusive(opts);
   let bytes: Buffer;
   try {
     bytes = await fs.readFile(opts.path);
@@ -233,6 +260,7 @@ export async function uploadArtifactFile(
   form.set("file", new Blob([bytes as unknown as BlobPart]), filename);
   form.set("serverId", opts.serverId);
   if (opts.channelId) form.set("channelId", opts.channelId);
+  if (opts.categoryId) form.set("categoryId", opts.categoryId);
   if (opts.title) form.set("title", opts.title);
   if (opts.summary) form.set("summary", opts.summary);
 
@@ -269,18 +297,21 @@ export async function listArtifacts(
     serverId: string;
     authorId?: string;
     channelId?: string;
+    categoryId?: string;
     type?: ArtifactType;
     search?: string;
     limit: number;
     before?: string;
   },
 ): Promise<WithRequestId<{ items: unknown[]; hasMore: boolean }>> {
+  assertScopeExclusive(opts);
   const params = new URLSearchParams({
     serverId: opts.serverId,
     limit: String(opts.limit),
   });
   if (opts.authorId) params.set("authorId", opts.authorId);
   if (opts.channelId) params.set("channelId", opts.channelId);
+  if (opts.categoryId) params.set("categoryId", opts.categoryId);
   if (opts.type) params.set("type", opts.type);
   if (opts.search) params.set("search", opts.search);
   if (opts.before) params.set("before", opts.before);
@@ -565,6 +596,10 @@ export function register(program: Command): void {
       "Target server (default: profile `defaults.serverId` or $COMMUNE_SERVER_ID)",
     )
     .option("--channel-id <id>", "Optional channel scope for the artifact")
+    .option(
+      "--category-id <id>",
+      "Optional category scope for the artifact (F065; mutually exclusive with --channel-id)",
+    )
     .addOption(
       new Option(
         "--type <type>",
@@ -589,6 +624,7 @@ export function register(program: Command): void {
             message: "--type and --title are required",
           });
         }
+        assertScopeExclusive(opts);
         const serverId = resolveServerId(opts.serverId, ctx);
         const type = opts.type as ArtifactType;
         const content = await resolveContent(opts, true);
@@ -599,6 +635,7 @@ export function register(program: Command): void {
         const result = await createArtifact(ctx.client, {
           serverId,
           ...(opts.channelId ? { channelId: opts.channelId } : {}),
+          ...(opts.categoryId ? { categoryId: opts.categoryId } : {}),
           type,
           title: opts.title,
           ...(opts.summary ? { summary: opts.summary } : {}),
@@ -613,6 +650,7 @@ export function register(program: Command): void {
     examples: [
       "commune-cli artifact create --type html --title 'demo' --content-file ./index.html",
       "commune-cli artifact create --type markdown --title notes --content '# hello'",
+      "commune-cli artifact create --type markdown --title Playbook --category-id cat_abc --content '# Plays'",
     ],
     exitCodes: [0, 2, 3, 4, 5, 8, 9],
     optionResolvedFrom: resolvedFromDefaults(["--server-id"]),
@@ -631,6 +669,10 @@ export function register(program: Command): void {
     )
     .option("--channel-id <id>", "Optional channel scope for the artifact")
     .option(
+      "--category-id <id>",
+      "Optional category scope for the artifact (F065; mutually exclusive with --channel-id)",
+    )
+    .option(
       "--title <title>",
       "Title (1-255 chars). Defaults to the filename without extension.",
     )
@@ -644,10 +686,12 @@ export function register(program: Command): void {
             message: "<path> is required",
           });
         }
+        assertScopeExclusive(opts);
         const serverId = resolveServerId(opts.serverId, ctx);
         const result = await uploadArtifactFile(ctx.client, {
           serverId,
           ...(opts.channelId ? { channelId: opts.channelId } : {}),
+          ...(opts.categoryId ? { categoryId: opts.categoryId } : {}),
           path: filePath,
           ...(opts.title ? { title: opts.title } : {}),
           ...(opts.summary ? { summary: opts.summary } : {}),
@@ -660,6 +704,7 @@ export function register(program: Command): void {
     examples: [
       "commune-cli artifact upload ./notes.md",
       "commune-cli artifact upload ./diagram.png --title 'System Diagram'",
+      "commune-cli artifact upload ./playbook.md --category-id cat_abc",
     ],
     exitCodes: [0, 2, 3, 4, 5, 7, 8, 9],
     optionResolvedFrom: resolvedFromDefaults(["--server-id"]),
@@ -675,6 +720,10 @@ export function register(program: Command): void {
     )
     .option("--author-id <id>", "Filter by author user ID")
     .option("--channel-id <id>", "Filter by channel")
+    .option(
+      "--category-id <id>",
+      "Filter by category (F065; mutually exclusive with --channel-id)",
+    )
     .addOption(
       new Option(
         "--type <type>",
@@ -686,6 +735,7 @@ export function register(program: Command): void {
     .option("--before <cursor>", "Cursor: return artifacts older than this")
     .action(
       runHandler<ArtifactListOptions>(async (opts, ctx) => {
+        assertScopeExclusive(opts);
         const serverId = resolveServerId(opts.serverId, ctx);
         const limit = Number.parseInt(opts.limit ?? "20", 10);
         if (!Number.isFinite(limit) || limit <= 0) {
@@ -699,6 +749,7 @@ export function register(program: Command): void {
           serverId,
           ...(opts.authorId ? { authorId: opts.authorId } : {}),
           ...(opts.channelId ? { channelId: opts.channelId } : {}),
+          ...(opts.categoryId ? { categoryId: opts.categoryId } : {}),
           ...(type ? { type } : {}),
           ...(opts.search ? { search: opts.search } : {}),
           limit,
@@ -712,6 +763,7 @@ export function register(program: Command): void {
     examples: [
       "commune-cli artifact list",
       "commune-cli artifact list --type html --limit 10",
+      "commune-cli artifact list --category-id cat_abc",
     ],
     exitCodes: [0, 2, 3, 4, 8, 9],
     streaming: true,

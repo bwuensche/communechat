@@ -53,6 +53,10 @@ const PER_SITE_COMMANDS: string[] = [
   "commune-cli webhook rotate",
   // commands/dev.ts — dev reset without --yes
   "commune-cli dev reset",
+  // commands/binding.ts — agent bind delete without --yes (F065)
+  "commune-cli agent bind delete",
+  // commands/category.ts — category delete without --yes (F065)
+  "commune-cli category delete",
 ];
 
 // ---------------------------------------------------------------------------

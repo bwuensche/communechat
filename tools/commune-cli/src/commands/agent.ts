@@ -31,6 +31,7 @@ import {
 } from "./_helpers";
 import { CliError } from "../lib/errors";
 import type { CliClient, WithRequestId } from "../lib/client";
+import { register as registerBinding } from "./binding";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -425,12 +426,16 @@ export function register(program: Command): void {
     optionResolvedFrom: resolvedFromDefaults(["--channel-id"]),
   });
 
+  // -- bind (F065) — subtree registered via binding.ts -------------------
+  registerBinding(agent);
+
   withMeta(agent, {
     summary: "Agent-facing gateway APIs",
     examples: [
       "commune-cli agent memory list",
       "commune-cli agent context --limit 10",
       "commune-cli agent activity --since 2026-04-17T00:00:00Z",
+      "commune-cli agent bind create --agent-id u_agent --target category --target-id cat_abc",
     ],
     exitCodes: [0, 1],
   });

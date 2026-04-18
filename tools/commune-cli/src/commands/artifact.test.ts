@@ -7,6 +7,7 @@ import path from "node:path";
 import os from "node:os";
 
 import {
+  assertScopeExclusive,
   createArtifact,
   deleteArtifact,
   getArtifact,
@@ -21,6 +22,33 @@ import {
   uploadArtifactFile,
 } from "./artifact";
 import { makeClient, makeJsonResponse } from "./_test-helpers";
+
+describe("artifact.assertScopeExclusive (F065)", () => {
+  it("allows neither scope (server-wide)", () => {
+    expect(() => assertScopeExclusive({})).not.toThrow();
+  });
+
+  it("allows channelId alone", () => {
+    expect(() => assertScopeExclusive({ channelId: "ch_1" })).not.toThrow();
+  });
+
+  it("allows categoryId alone", () => {
+    expect(() => assertScopeExclusive({ categoryId: "cat_1" })).not.toThrow();
+  });
+
+  it("throws E_USAGE when both are set", () => {
+    expect(() =>
+      assertScopeExclusive({ channelId: "ch_1", categoryId: "cat_1" }),
+    ).toThrow(/mutually exclusive/);
+    let thrown: unknown = null;
+    try {
+      assertScopeExclusive({ channelId: "ch_1", categoryId: "cat_1" });
+    } catch (err) {
+      thrown = err;
+    }
+    expect(thrown).toMatchObject({ code: "E_USAGE", exitCode: 2 });
+  });
+});
 
 describe("artifact.resolveRenderMode", () => {
   it("accepts --output alone", () => {
@@ -88,6 +116,50 @@ describe("artifact.createArtifact", () => {
     expect(result.data.artifact).toMatchObject({ id: "art_1" });
   });
 
+  it("passes categoryId through the wire body (F065)", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        makeJsonResponse(201, { ok: true, value: { id: "art_1" } }),
+      );
+    const client = makeClient(fetchMock);
+
+    await createArtifact(client, {
+      serverId: "srv_1",
+      categoryId: "cat_1",
+      type: "markdown",
+      title: "Playbook",
+      content: "# plays",
+    });
+
+    const body = JSON.parse(
+      (fetchMock.mock.calls[0]![1] as RequestInit).body as string,
+    );
+    expect(body).toEqual({
+      serverId: "srv_1",
+      categoryId: "cat_1",
+      type: "markdown",
+      title: "Playbook",
+      content: "# plays",
+    });
+  });
+
+  it("refuses channelId + categoryId together (E_USAGE)", async () => {
+    const fetchMock = vi.fn();
+    const client = makeClient(fetchMock);
+    await expect(
+      createArtifact(client, {
+        serverId: "srv_1",
+        channelId: "ch_1",
+        categoryId: "cat_1",
+        type: "markdown",
+        title: "x",
+        content: "y",
+      }),
+    ).rejects.toMatchObject({ code: "E_USAGE", exitCode: 2 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("maps a 403 (no UPLOAD_ARTIFACTS) to E_AUTH", async () => {
     const fetchMock = vi
       .fn()
@@ -129,6 +201,38 @@ describe("artifact.listArtifacts", () => {
     expect(url).toContain("type=html");
     expect(url).toContain("search=demo");
     expect(url).toContain("limit=10");
+  });
+
+  it("passes categoryId through the query string (F065)", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        makeJsonResponse(200, { ok: true, value: { artifacts: [] } }),
+      );
+    const client = makeClient(fetchMock);
+
+    await listArtifacts(client, {
+      serverId: "srv_1",
+      categoryId: "cat_1",
+      limit: 20,
+    });
+
+    const url = fetchMock.mock.calls[0]![0] as string;
+    expect(url).toContain("categoryId=cat_1");
+  });
+
+  it("refuses channelId + categoryId together (E_USAGE)", async () => {
+    const fetchMock = vi.fn();
+    const client = makeClient(fetchMock);
+    await expect(
+      listArtifacts(client, {
+        serverId: "srv_1",
+        channelId: "ch_1",
+        categoryId: "cat_1",
+        limit: 20,
+      }),
+    ).rejects.toMatchObject({ code: "E_USAGE", exitCode: 2 });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("unwraps {value: {artifacts, hasMore}} correctly", async () => {
@@ -470,6 +574,44 @@ describe("artifact.uploadArtifactFile", () => {
     expect(form?.get("channelId")).toBe("ch_1");
     expect(form?.get("title")).toBe("Custom");
     expect(form?.get("summary")).toBe("blurb");
+  });
+
+  it("forwards categoryId when provided (F065)", async () => {
+    const fixture = path.join(uploadTmpDir, "pb.md");
+    await fs.writeFile(fixture, "# plays");
+
+    let form: FormData | undefined;
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        form = init?.body as FormData;
+        return makeJsonResponse(201, { ok: true, value: { id: "art_3" } });
+      },
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await uploadArtifactFile(client, {
+      serverId: "srv_1",
+      categoryId: "cat_1",
+      path: fixture,
+    });
+
+    expect(form?.get("categoryId")).toBe("cat_1");
+    expect(form?.has("channelId")).toBe(false);
+  });
+
+  it("refuses channelId + categoryId together (E_USAGE)", async () => {
+    const fixture = path.join(uploadTmpDir, "r.md");
+    await fs.writeFile(fixture, "x");
+    const fetchMock = vi.fn();
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      uploadArtifactFile(client, {
+        serverId: "srv_1",
+        channelId: "ch_1",
+        categoryId: "cat_1",
+        path: fixture,
+      }),
+    ).rejects.toMatchObject({ code: "E_USAGE", exitCode: 2 });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("throws E_USAGE when the local file is missing (exit 2)", async () => {
