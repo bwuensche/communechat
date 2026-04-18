@@ -13,12 +13,13 @@ import { escapeLikePattern } from "@commune/gateway-shared";
 import { changePassword, updateProfile } from "../auth/service";
 import { checkRateLimitGeneric, RATE_LIMITS } from "../../platform/redis";
 import {
-  uploadUserAvatar,
-  deleteUserAvatar,
-  validateUserAvatar,
+  uploadActorAvatar,
+  deleteActorAvatar,
+  validateActorImage,
   UploadError,
+  ACTOR_AVATAR_SIZE,
 } from "../../platform/s3";
-import { resizeAvatar } from "../../platform/image";
+import { resizeSquareImage } from "../../platform/image";
 import {
   getCookie,
   CSRF_TOKEN_COOKIE,
@@ -277,11 +278,12 @@ const userRoutes = new Hono()
   /**
    * Upload a new avatar for the authenticated user (F034). Accepts multipart
    * form data with an "avatar" file field. Validates file type/size, resizes
-   * to 256x256 JPEG, uploads to S3, and updates the user's avatarUrl.
-   * @param {File} formData.avatar - Image file (validated by validateUserAvatar)
+   * to 256x256 (alpha-aware PNG or JPEG), uploads to S3, and updates the
+   * user's avatarUrl.
+   * @param {File} formData.avatar - Image file (validated by validateActorImage)
    * @returns {200} { data: { avatarUrl: string } } - New avatar URL
    * @throws {400} INVALID_REQUEST - No avatar file provided
-   * @throws {400} FILE_TOO_LARGE | INVALID_FILE_TYPE - File validation errors
+   * @throws {400} FILE_TOO_LARGE | INVALID_TYPE - File validation errors
    * @throws {400} INVALID_IMAGE - Image processing failed
    * @throws {500} UPLOAD_FAILED - S3 upload or profile update error
    */
@@ -289,7 +291,6 @@ const userRoutes = new Hono()
     const userId = c.get("userId");
 
     try {
-      // Parse multipart form data
       const formData = await c.req.formData();
       const avatarFile = formData.get("avatar");
 
@@ -300,9 +301,8 @@ const userRoutes = new Hono()
         );
       }
 
-      // Validate file
       try {
-        validateUserAvatar(avatarFile);
+        validateActorImage(avatarFile);
       } catch (error) {
         if (error instanceof UploadError) {
           return c.json({ code: error.code, message: error.message }, 400);
@@ -310,20 +310,17 @@ const userRoutes = new Hono()
         throw error;
       }
 
-      // Convert to buffer
       const buffer = Buffer.from(await avatarFile.arrayBuffer());
 
-      // Resize to 256x256 square JPEG
-      const resizedBuffer = await resizeAvatar(buffer, 256);
-      if (!resizedBuffer) {
+      const resized = await resizeSquareImage(buffer, ACTOR_AVATAR_SIZE);
+      if (!resized) {
         return c.json(
           { code: "INVALID_IMAGE", message: "Failed to process image" },
           400,
         );
       }
 
-      // Upload to S3
-      await uploadUserAvatar(resizedBuffer, userId, "image/jpeg");
+      await uploadActorAvatar(resized.buffer, userId, resized.contentType);
 
       // Store the proxy URL in avatarUrl — the avatar proxy route serves the image
       const avatarUrl = `/api/v1/avatars/${userId}`;
@@ -354,10 +351,8 @@ const userRoutes = new Hono()
     const userId = c.get("userId");
 
     try {
-      // Delete from S3 (best effort)
-      await deleteUserAvatar(userId);
+      await deleteActorAvatar(userId);
 
-      // Update user profile to remove avatar URL
       const result = await updateProfile(userId, { avatarUrl: null });
 
       if (!result.ok) return serviceError(c, result.error);

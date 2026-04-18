@@ -507,10 +507,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             message?: string;
           };
           if (error.code === "FILE_TOO_LARGE") {
-            throw new Error("Avatar must be under 8MB");
+            throw new Error("Avatar must be under 15MB");
           }
           if (error.code === "INVALID_TYPE") {
-            throw new Error("Avatar must be PNG, JPG, or GIF");
+            throw new Error("Avatar must be PNG, JPG, GIF, or WebP");
           }
           throw new Error(error.message ?? "Failed to upload avatar");
         }

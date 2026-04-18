@@ -7,6 +7,8 @@ import { PERMISSIONS } from "../../../stores/roles";
 import type { AgentProfile, ApiTokenCreateResponse } from "@commune/types";
 import { TransferModal } from "./TransferModal";
 import { BindingsSection } from "./BindingsSection";
+import { AgentAvatarUpload } from "../../ai/AgentAvatarUpload";
+import { UserAvatar } from "../../profile/UserAvatar/UserAvatar";
 import {
   useMemberSearch,
   type MemberSearchResult,
@@ -335,9 +337,6 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
                   agent.displayName != null
                     ? agent.displayName
                     : agent.username;
-                const avatarInitial = (
-                  displayName.charAt(0) || "?"
-                ).toUpperCase();
                 const ownerLabel =
                   agent.ownerId === userId
                     ? "you"
@@ -345,11 +344,27 @@ export function AgentsTab({ serverId }: AgentsTabProps) {
                       ? `@${agent.ownerUsername}`
                       : agent.ownerId;
                 const canDelete = canManageAgents || agent.ownerId === userId;
+                const canEditAvatar =
+                  canManageAgents || agent.ownerId === userId;
 
                 return (
                   <div className={styles.agentCard} key={agent.id}>
-                    <div className={styles.agentAvatar} aria-hidden="true">
-                      {avatarInitial}
+                    <div className={styles.agentAvatar}>
+                      {canEditAvatar ? (
+                        <AgentAvatarUpload
+                          serverId={serverId}
+                          agentId={agent.id}
+                          name={displayName}
+                          avatarUrl={agent.avatarUrl}
+                        />
+                      ) : (
+                        <UserAvatar
+                          userId={agent.id}
+                          name={displayName}
+                          src={agent.avatarUrl}
+                          size="md"
+                        />
+                      )}
                     </div>
 
                     <div className={styles.agentInfo}>

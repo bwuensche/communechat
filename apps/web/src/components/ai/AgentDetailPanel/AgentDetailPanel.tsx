@@ -8,6 +8,7 @@ import { useShallow } from "zustand/react/shallow";
 import { usePresenceStore } from "../../../stores/presence";
 import { useArtifactStore } from "../../../stores/artifacts";
 import { useAgentStore } from "../../../stores/agents";
+import { UserAvatar } from "../../profile/UserAvatar/UserAvatar";
 
 function subagentStatusColor(status: string): string {
   switch (status) {
@@ -111,7 +112,12 @@ export function AgentDetailPanel({
         {/* Profile */}
         <div className={styles.profile}>
           <div className={styles.avatarLarge}>
-            {(agent.displayName || agent.username)[0]?.toUpperCase() || "?"}
+            <UserAvatar
+              userId={agent.id}
+              name={agent.displayName || agent.username}
+              src={agent.avatarUrl}
+              size="xl"
+            />
           </div>
           <h2 className={styles.displayName}>
             {agent.displayName || agent.username}

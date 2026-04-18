@@ -31,6 +31,7 @@ function toAgentProfile(row: {
   actorType: string;
   ownerId: string;
   agentMeta: AgentMeta | null;
+  avatarUrl: string | null;
   createdAt: Date;
   ownerUsername?: string | null;
   ownerDisplayName?: string | null;
@@ -44,6 +45,7 @@ function toAgentProfile(row: {
     ownerUsername: row.ownerUsername ?? null,
     ownerDisplayName: row.ownerDisplayName ?? null,
     agentMeta: row.agentMeta,
+    avatarUrl: row.avatarUrl ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -215,6 +217,7 @@ export async function createAgent(
       createdAt: agentUser.createdAt,
       ownerId,
       agentMeta: Object.keys(agentMeta).length > 0 ? agentMeta : null,
+      avatarUrl: null,
       ownerUsername: ownerUser.username,
       ownerDisplayName: ownerUser.displayName,
     }),
@@ -237,6 +240,7 @@ export async function listAgents(
       actorType: actors.actorType,
       ownerId: agents.ownerId,
       agentMeta: agents.agentMeta,
+      avatarUrl: actors.avatarUrl,
       createdAt: actors.createdAt,
       ownerUsername: owners.username,
       ownerDisplayName: owners.displayName,
@@ -263,6 +267,7 @@ export async function getAgent(userId: string): Promise<Result<AgentProfile>> {
       actorType: actors.actorType,
       ownerId: agents.ownerId,
       agentMeta: agents.agentMeta,
+      avatarUrl: actors.avatarUrl,
       createdAt: actors.createdAt,
       ownerUsername: owners.username,
       ownerDisplayName: owners.displayName,
@@ -575,6 +580,70 @@ export async function transferOwnership(
       error,
     }),
   );
+
+  return getAgent(agentId);
+}
+
+/**
+ * Permission check for any mutation to an agent's avatar. Resolves
+ * before the S3 upload so a forbidden caller can't burn storage/bandwidth.
+ */
+export async function verifyAgentAvatarPermission(
+  agentId: string,
+  serverId: string,
+  requesterId: string,
+): Promise<Result<void>> {
+  const agentRecord = await db.query.agents.findFirst({
+    where: eq(agents.actorId, agentId),
+    columns: { actorId: true, ownerId: true },
+  });
+  if (!agentRecord) {
+    return err("NOT_FOUND", "Agent not found");
+  }
+
+  const agentMember = await db.query.members.findFirst({
+    where: and(eq(members.userId, agentId), eq(members.serverId, serverId)),
+    columns: { serverId: true },
+  });
+  if (!agentMember) {
+    return err("NOT_FOUND", "Agent is not in this server");
+  }
+
+  if (agentRecord.ownerId !== requesterId) {
+    const permCheck = await checkPermission(
+      requesterId,
+      serverId,
+      Permissions.MANAGE_AGENTS,
+      "Only the agent owner or users with MANAGE_AGENTS can change this avatar",
+    );
+    if (!permCheck.ok) return permCheck;
+  }
+
+  return ok(undefined);
+}
+
+/**
+ * Set (or clear) an agent's avatar URL after an S3 upload/delete.
+ * Re-runs the permission check as defense-in-depth; callers that already
+ * verified with `verifyAgentAvatarPermission` pay a small extra query.
+ */
+export async function setAgentAvatarUrl(
+  agentId: string,
+  serverId: string,
+  requesterId: string,
+  avatarUrl: string | null,
+): Promise<Result<AgentProfile>> {
+  const authCheck = await verifyAgentAvatarPermission(
+    agentId,
+    serverId,
+    requesterId,
+  );
+  if (!authCheck.ok) return authCheck;
+
+  await db
+    .update(actors)
+    .set({ avatarUrl, updatedAt: new Date() })
+    .where(eq(actors.id, agentId));
 
   return getAgent(agentId);
 }

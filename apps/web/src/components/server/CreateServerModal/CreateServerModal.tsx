@@ -10,8 +10,14 @@ interface CreateServerModalProps {
 
 type FormState = { error: string | null; success: boolean };
 
-const ALLOWED_ICON_TYPES = ["image/png", "image/jpeg", "image/gif"];
-const MAX_ICON_BYTES = 8 * 1024 * 1024;
+const ALLOWED_ICON_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+];
+// Server resizes icons to 512×512, so the client-side ceiling is a sanity cap.
+const MAX_ICON_BYTES = 15 * 1024 * 1024;
 
 function CameraIcon({
   size,
@@ -109,11 +115,11 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
     if (!file) return;
 
     if (!ALLOWED_ICON_TYPES.includes(file.type)) {
-      setIconError("Must be a PNG, JPG, or GIF.");
+      setIconError("Must be a PNG, JPG, GIF, or WebP.");
       return;
     }
     if (file.size > MAX_ICON_BYTES) {
-      setIconError("File must be under 8 MB.");
+      setIconError("File must be under 15 MB.");
       return;
     }
 
@@ -200,7 +206,7 @@ export function CreateServerModal({ isOpen, onClose }: CreateServerModalProps) {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/png,image/jpeg,image/gif,.png,.jpg,.jpeg,.gif"
+              accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
               onChange={handleIconChange}
               className={styles.fileInput}
               tabIndex={-1}

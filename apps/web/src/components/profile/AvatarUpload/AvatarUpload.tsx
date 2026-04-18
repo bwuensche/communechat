@@ -7,8 +7,8 @@ import { UserAvatar } from "../UserAvatar/UserAvatar";
 import { useAuthStore } from "../../../stores/auth";
 import styles from "./AvatarUpload.module.css";
 
-const MAX_FILE_SIZE = 8 * 1024 * 1024; // 8MB
-const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/gif"];
+const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15MB — server resizes to 256x256
+const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
 interface AvatarUploadProps {
   /** User ID for avatar color generation */
@@ -52,13 +52,13 @@ export function AvatarUpload({ userId, name, avatarUrl }: AvatarUploadProps) {
 
       // Validate file type
       if (!ALLOWED_TYPES.includes(file.type)) {
-        setValidationError("Please select a PNG, JPG, or GIF image");
+        setValidationError("Please select a PNG, JPG, GIF, or WebP image");
         return;
       }
 
       // Validate file size
       if (file.size > MAX_FILE_SIZE) {
-        setValidationError("Image must be under 8MB");
+        setValidationError("Image must be under 15MB");
         return;
       }
 
@@ -154,7 +154,7 @@ export function AvatarUpload({ userId, name, avatarUrl }: AvatarUploadProps) {
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/png,image/jpeg,image/gif"
+          accept="image/png,image/jpeg,image/gif,image/webp"
           onChange={handleFileSelect}
           className={styles.fileInput}
           aria-label="Select avatar image"

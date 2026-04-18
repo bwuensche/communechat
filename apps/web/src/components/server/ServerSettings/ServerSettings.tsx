@@ -303,7 +303,7 @@ export function ServerSettings({ isOpen, onClose }: ServerSettingsProps) {
                       <input
                         ref={fileInputRef}
                         type="file"
-                        accept="image/png,image/jpeg,image/gif"
+                        accept="image/png,image/jpeg,image/gif,image/webp"
                         onChange={handleIconChange}
                         className={styles.fileInput}
                       />

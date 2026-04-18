@@ -254,18 +254,9 @@
 }
 
 .agentAvatar {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-full);
-  background: var(--color-primary-900);
-  border: 1px solid var(--color-primary-700);
-  color: var(--color-primary-400);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: var(--font-bold);
   flex-shrink: 0;
 }
 

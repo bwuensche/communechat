@@ -35,7 +35,7 @@ src/
 | Auth gate     | `markPublic`, `authGate`                                                                                                                                         |
 | Security      | `securityHeaders`                                                                                                                                                |
 | Crypto        | `sha256Hex`                                                                                                                                                      |
-| Body limits   | `bodyLimit`, `FILE_UPLOAD_BODY_LIMIT`, `ICON_UPLOAD_BODY_LIMIT`                                                                                                  |
+| Body limits   | `bodyLimit`, `FILE_UPLOAD_BODY_LIMIT`                                                                                                                            |
 
 ## Security Notes
 

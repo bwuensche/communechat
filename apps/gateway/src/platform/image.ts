@@ -18,6 +18,16 @@ export interface ThumbnailResult {
   height: number;
 }
 
+export interface ResizeResult {
+  buffer: Buffer;
+  contentType: "image/png" | "image/jpeg";
+}
+
+export interface ResizeOptions {
+  format?: "auto" | "jpeg";
+  quality?: number;
+}
+
 /**
  * Check if content type is an image
  */
@@ -47,13 +57,18 @@ export async function getImageDimensions(
 }
 
 /**
- * Resize avatar image to a square
- * Center-crops and resizes to target size, outputs as JPEG
+ * Center-crop and resize a square image.
+ *
+ * With `format: "auto"` (default) sources with a usable alpha channel are
+ * emitted as PNG so transparency survives; opaque sources are emitted as
+ * JPEG for size. Pass `format: "jpeg"` to force the old avatar behavior.
  */
-export async function resizeAvatar(
+export async function resizeSquareImage(
   buffer: Buffer,
-  size: number = 256,
-): Promise<Buffer | null> {
+  size: number,
+  opts: ResizeOptions = {},
+): Promise<ResizeResult | null> {
+  const { format = "auto", quality = 85 } = opts;
   try {
     const image = sharp(buffer);
     const metadata = await image.metadata();
@@ -62,19 +77,25 @@ export async function resizeAvatar(
       return null;
     }
 
-    // Center-crop to square, then resize to target size
-    // Output as JPEG with 85% quality
-    const resizedBuffer = await image
-      .resize(size, size, {
-        fit: "cover",
-        position: "center",
-      })
-      .jpeg({ quality: 85 })
-      .toBuffer();
+    const pipeline = image.resize(size, size, {
+      fit: "cover",
+      position: "center",
+    });
 
-    return resizedBuffer;
+    const preserveAlpha =
+      format === "auto" &&
+      Boolean(metadata.hasAlpha) &&
+      metadata.channels === 4;
+
+    if (preserveAlpha) {
+      const out = await pipeline.png({ compressionLevel: 9 }).toBuffer();
+      return { buffer: out, contentType: "image/png" };
+    }
+
+    const out = await pipeline.flatten().jpeg({ quality }).toBuffer();
+    return { buffer: out, contentType: "image/jpeg" };
   } catch (error) {
-    log.error("Failed to resize avatar", { error });
+    log.error("Failed to resize square image", { error });
     return null;
   }
 }

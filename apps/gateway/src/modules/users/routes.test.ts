@@ -37,9 +37,10 @@ vi.mock("../auth/service", () => ({
 }));
 
 vi.mock("../../platform/s3", () => ({
-  uploadUserAvatar: vi.fn(),
-  deleteUserAvatar: vi.fn(),
-  validateUserAvatar: vi.fn(),
+  uploadActorAvatar: vi.fn(),
+  deleteActorAvatar: vi.fn(),
+  validateActorImage: vi.fn(),
+  ACTOR_AVATAR_SIZE: 256,
   UploadError: class UploadError extends Error {
     constructor(
       public code: string,
@@ -51,7 +52,7 @@ vi.mock("../../platform/s3", () => ({
 }));
 
 vi.mock("../../platform/image", () => ({
-  resizeAvatar: vi.fn(),
+  resizeSquareImage: vi.fn(),
 }));
 
 vi.mock("../../platform/auth-middleware", () => ({
@@ -266,9 +267,12 @@ describe("User Routes", () => {
   describe("POST /api/v1/users/@me/avatar", () => {
     it("should upload avatar successfully", async () => {
       const mockBuffer = Buffer.from("fake-image-data");
-      vi.mocked(s3.validateUserAvatar).mockImplementation(() => {});
-      vi.mocked(image.resizeAvatar).mockResolvedValue(mockBuffer);
-      vi.mocked(s3.uploadUserAvatar).mockResolvedValue({
+      vi.mocked(s3.validateActorImage).mockImplementation(() => {});
+      vi.mocked(image.resizeSquareImage).mockResolvedValue({
+        buffer: mockBuffer,
+        contentType: "image/jpeg",
+      });
+      vi.mocked(s3.uploadActorAvatar).mockResolvedValue({
         key: "user-avatars/test-user-id.jpg",
       });
       vi.mocked(authService.updateProfile).mockResolvedValue({
@@ -316,9 +320,9 @@ describe("User Routes", () => {
     it("should return 400 for invalid file type", async () => {
       const mockError = new (s3 as any).UploadError(
         "INVALID_TYPE",
-        "Avatar must be PNG, JPG, or GIF",
+        "Image must be PNG, JPG, GIF, or WebP",
       );
-      vi.mocked(s3.validateUserAvatar).mockImplementation(() => {
+      vi.mocked(s3.validateActorImage).mockImplementation(() => {
         throw mockError;
       });
 
@@ -339,8 +343,8 @@ describe("User Routes", () => {
     });
 
     it("should return 400 when image processing fails", async () => {
-      vi.mocked(s3.validateUserAvatar).mockImplementation(() => {});
-      vi.mocked(image.resizeAvatar).mockResolvedValue(null);
+      vi.mocked(s3.validateActorImage).mockImplementation(() => {});
+      vi.mocked(image.resizeSquareImage).mockResolvedValue(null);
 
       const formData = new FormData();
       const file = new File([Buffer.from("fake")], "avatar.png", {
@@ -361,7 +365,7 @@ describe("User Routes", () => {
 
   describe("DELETE /api/v1/users/@me/avatar", () => {
     it("should delete avatar successfully", async () => {
-      vi.mocked(s3.deleteUserAvatar).mockResolvedValue(undefined);
+      vi.mocked(s3.deleteActorAvatar).mockResolvedValue(undefined);
       vi.mocked(authService.updateProfile).mockResolvedValue({
         ok: true,
         value: {
@@ -384,14 +388,14 @@ describe("User Routes", () => {
       expect(response.status).toBe(200);
       const body = (await response.json()) as { data: { avatarUrl: null } };
       expect(body.data.avatarUrl).toBeNull();
-      expect(s3.deleteUserAvatar).toHaveBeenCalledWith("test-user-id");
+      expect(s3.deleteActorAvatar).toHaveBeenCalledWith("test-user-id");
       expect(authService.updateProfile).toHaveBeenCalledWith("test-user-id", {
         avatarUrl: null,
       });
     });
 
     it("should handle updateProfile failure", async () => {
-      vi.mocked(s3.deleteUserAvatar).mockResolvedValue(undefined);
+      vi.mocked(s3.deleteActorAvatar).mockResolvedValue(undefined);
       vi.mocked(authService.updateProfile).mockResolvedValue({
         ok: false,
         error: { code: "INVALID_CREDENTIALS", message: "User not found" },

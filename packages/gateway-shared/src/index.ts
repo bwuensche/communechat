@@ -15,11 +15,19 @@ export {
   type TokenIssueOptions,
   type TokenVerifyOptions,
   AUDIENCES,
+  ACCESS_TOKEN_LIFETIME_SECONDS,
   generateAccessToken,
   generateRefreshToken,
   verifyToken,
   generateTokenPair,
 } from "./jwt";
+
+// Access token denylist (emergency revocation)
+export {
+  ACCESS_TOKEN_DENYLIST_PREFIX,
+  revokeAccessToken,
+  isAccessTokenDenylisted,
+} from "./access-token-denylist";
 
 // Password utilities
 export {
@@ -68,11 +76,7 @@ export {
 export { securityHeaders } from "./security-headers";
 
 // Body limit middleware
-export {
-  bodyLimit,
-  FILE_UPLOAD_BODY_LIMIT,
-  ICON_UPLOAD_BODY_LIMIT,
-} from "./body-limit";
+export { bodyLimit, FILE_UPLOAD_BODY_LIMIT } from "./body-limit";
 
 // Redis helpers
 export {

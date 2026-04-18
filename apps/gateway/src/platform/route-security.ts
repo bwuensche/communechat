@@ -101,6 +101,28 @@ export const ROUTE_SECURITY_POLICIES: RouteSecurityPolicy[] = [
     rationale:
       "Requires TRANSFER_AGENT_OWNERSHIP permission. API tokens need agents:manage scope.",
   },
+  {
+    method: "POST",
+    path: "/api/v1/servers/:serverId/agents/:userId/avatar",
+    visibility: "authenticated",
+    auth: "jwt",
+    authorization: "permission",
+    requiredPermissions: ["MANAGE_AGENTS"],
+    requiredScopes: ["server"],
+    rationale:
+      "Owner can set their own agent's avatar. Non-owners need MANAGE_AGENTS permission.",
+  },
+  {
+    method: "DELETE",
+    path: "/api/v1/servers/:serverId/agents/:userId/avatar",
+    visibility: "authenticated",
+    auth: "jwt",
+    authorization: "permission",
+    requiredPermissions: ["MANAGE_AGENTS"],
+    requiredScopes: ["server"],
+    rationale:
+      "Owner can clear their own agent's avatar. Non-owners need MANAGE_AGENTS permission.",
+  },
   // F060: Agent binding routes
   {
     method: "POST",

@@ -13,6 +13,7 @@ const mockServerAgentsGet = vi.fn();
 const mockServerAgentsPost = vi.fn();
 const mockServerAgentByUserIdPatch = vi.fn();
 const mockServerAgentByUserIdDelete = vi.fn();
+const mockServerAgentAvatarDelete = vi.fn();
 const mockServerSettingsAgentsGet = vi.fn();
 const mockServerSettingsAgentsPatch = vi.fn();
 
@@ -28,6 +29,9 @@ vi.mock("../lib/rpc", () => ({
               [":userId"]: {
                 $patch: (args: unknown) => mockServerAgentByUserIdPatch(args),
                 $delete: (args: unknown) => mockServerAgentByUserIdDelete(args),
+                avatar: {
+                  $delete: (args: unknown) => mockServerAgentAvatarDelete(args),
+                },
               },
             },
             settings: {
@@ -41,6 +45,11 @@ vi.mock("../lib/rpc", () => ({
       },
     },
   },
+}));
+
+vi.mock("../lib/api", () => ({
+  getCsrfToken: () => "test-csrf",
+  CSRF_HEADER_NAME: "X-CSRF-Token",
 }));
 
 // Mock websocket store (not exercised in unit tests)
@@ -65,6 +74,7 @@ function makeAgent(overrides: Partial<AgentProfile> = {}): AgentProfile {
     ownerUsername: "owner-user",
     ownerDisplayName: "Owner User",
     agentMeta: { description: "A test agent", capabilities: ["chat"] },
+    avatarUrl: null,
     createdAt: "2025-01-01T00:00:00Z",
     ...overrides,
   };
@@ -555,6 +565,93 @@ describe("agent store", () => {
       useAgentStore.setState({ error: "Something went wrong" });
       useAgentStore.getState().clearError();
       expect(useAgentStore.getState().error).toBeNull();
+    });
+  });
+
+  // ---- uploadAgentAvatar ----
+
+  describe("uploadAgentAvatar", () => {
+    it("updates the agent in the store when upload succeeds", async () => {
+      const existing = makeAgent({ id: "a1", avatarUrl: null });
+      const map = new Map<string, AgentProfile[]>();
+      map.set("server-1", [existing]);
+      useAgentStore.setState({ agentsByServer: map });
+
+      const updated: AgentProfile = {
+        ...existing,
+        avatarUrl: "/api/v1/avatars/a1",
+      };
+
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ data: { agent: updated } }),
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const file = new File(["x"], "logo.png", { type: "image/png" });
+      await useAgentStore.getState().uploadAgentAvatar("server-1", "a1", file);
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe("/api/v1/servers/server-1/agents/a1/avatar");
+      expect((init.headers as Record<string, string>)["X-CSRF-Token"]).toBe(
+        "test-csrf",
+      );
+      expect(init.method).toBe("POST");
+      expect(init.body).toBeInstanceOf(FormData);
+
+      const stored = useAgentStore
+        .getState()
+        .agentsByServer.get("server-1")
+        ?.find((a) => a.id === "a1");
+      expect(stored?.avatarUrl).toBe("/api/v1/avatars/a1");
+
+      vi.unstubAllGlobals();
+    });
+
+    it("maps FILE_TOO_LARGE to a friendly message", async () => {
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: false,
+        json: () => Promise.resolve({ code: "FILE_TOO_LARGE", message: "" }),
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const file = new File(["x"], "big.png", { type: "image/png" });
+      await expect(
+        useAgentStore.getState().uploadAgentAvatar("server-1", "a1", file),
+      ).rejects.toThrow("Avatar must be under 15MB");
+
+      vi.unstubAllGlobals();
+    });
+  });
+
+  // ---- removeAgentAvatar ----
+
+  describe("removeAgentAvatar", () => {
+    it("updates the store with the cleared agent on success", async () => {
+      const existing = makeAgent({ id: "a1", avatarUrl: "/api/v1/avatars/a1" });
+      const map = new Map<string, AgentProfile[]>();
+      map.set("server-1", [existing]);
+      useAgentStore.setState({ agentsByServer: map });
+
+      const cleared: AgentProfile = { ...existing, avatarUrl: null };
+      mockServerAgentAvatarDelete.mockResolvedValueOnce(
+        mockOkResponse({ data: { agent: cleared } }),
+      );
+
+      await useAgentStore.getState().removeAgentAvatar("server-1", "a1");
+
+      expect(mockServerAgentAvatarDelete).toHaveBeenCalledWith(
+        expect.objectContaining({
+          param: { serverId: "server-1", userId: "a1" },
+        }),
+      );
+
+      const stored = useAgentStore
+        .getState()
+        .agentsByServer.get("server-1")
+        ?.find((a) => a.id === "a1");
+      expect(stored?.avatarUrl).toBeNull();
     });
   });
 });

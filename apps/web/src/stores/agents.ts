@@ -9,8 +9,33 @@ import type {
 import type { PresenceData } from "@commune/types";
 import { api } from "../lib/rpc";
 import { apiCall, withLoading } from "../lib/api-helpers";
+import { getCsrfToken, CSRF_HEADER_NAME } from "../lib/api";
 import { useWebSocketStore } from "./websocket";
 import { usePresenceStore } from "./presence";
+
+const API_BASE = "/api/v1";
+
+type AgentStoreGet = () => { agentsByServer: Map<string, AgentProfile[]> };
+type AgentStoreSet = (
+  partial: Partial<{ agentsByServer: Map<string, AgentProfile[]> }>,
+) => void;
+
+function replaceAgentInStore(
+  get: AgentStoreGet,
+  set: AgentStoreSet,
+  serverId: string,
+  updated: AgentProfile,
+): void {
+  const current = get().agentsByServer.get(serverId);
+  if (!current) return;
+  const idx = current.findIndex((a) => a.id === updated.id);
+  if (idx === -1) return;
+  const nextList = [...current];
+  nextList[idx] = updated;
+  const nextMap = new Map(get().agentsByServer);
+  nextMap.set(serverId, nextList);
+  set({ agentsByServer: nextMap });
+}
 
 interface AgentState {
   // State - keyed by serverId
@@ -48,6 +73,12 @@ interface AgentState {
     agentId: string,
     newOwnerId: string,
   ) => Promise<void>;
+  uploadAgentAvatar: (
+    serverId: string,
+    agentId: string,
+    file: File,
+  ) => Promise<void>;
+  removeAgentAvatar: (serverId: string, agentId: string) => Promise<void>;
   fetchAgentSettings: (serverId: string) => Promise<void>;
   updateAgentSettings: (
     serverId: string,
@@ -223,6 +254,63 @@ export const useAgentStore = create<AgentState>((set, get) => ({
           }
         }
         set({ agentsByServer: newMap });
+      },
+      { rethrow: true },
+    );
+  },
+
+  uploadAgentAvatar: async (serverId, agentId, file) => {
+    return withLoading(
+      set,
+      async () => {
+        const formData = new FormData();
+        formData.append("avatar", file);
+
+        const csrfToken = getCsrfToken();
+        const response = await fetch(
+          `${API_BASE}/servers/${encodeURIComponent(serverId)}/agents/${encodeURIComponent(agentId)}/avatar`,
+          {
+            method: "POST",
+            headers: csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : undefined,
+            credentials: "include",
+            body: formData,
+          },
+        );
+
+        if (!response.ok) {
+          const error = (await response.json().catch(() => ({}))) as {
+            code?: string;
+            message?: string;
+          };
+          if (error.code === "FILE_TOO_LARGE") {
+            throw new Error("Avatar must be under 15MB");
+          }
+          if (error.code === "INVALID_TYPE") {
+            throw new Error("Avatar must be PNG, JPG, GIF, or WebP");
+          }
+          throw new Error(error.message ?? "Failed to upload avatar");
+        }
+
+        const body = (await response.json()) as {
+          data: { agent: AgentProfile };
+        };
+        replaceAgentInStore(get, set, serverId, body.data.agent);
+      },
+      { rethrow: true },
+    );
+  },
+
+  removeAgentAvatar: async (serverId, agentId) => {
+    return withLoading(
+      set,
+      async () => {
+        const body = await apiCall<{ data: { agent: AgentProfile } }>(
+          api.api.v1.servers[":serverId"].agents[":userId"].avatar.$delete({
+            param: { serverId, userId: agentId },
+          }),
+          "Failed to remove avatar",
+        );
+        replaceAgentInStore(get, set, serverId, body.data.agent);
       },
       { rethrow: true },
     );
