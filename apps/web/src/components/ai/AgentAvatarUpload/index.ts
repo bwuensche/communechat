@@ -1,0 +1,1 @@
+export { AgentAvatarUpload } from "./AgentAvatarUpload";
