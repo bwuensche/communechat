@@ -452,8 +452,10 @@ bug to file against the CLI maintainer.
   see this error. Normal public registration is not exposed by the CLI;
   use the web app for that.
 - **`server create` uses multipart/form-data** to match the gateway contract,
-  so it cannot be driven purely from stdin. Pass `--name` / `--description`
-  as flags.
+  so it cannot be driven purely from stdin. Pass `--name` / `--description` /
+  `--icon <path>` as flags. The icon must be PNG/JPG/GIF, ≤ 8 MB — both
+  constraints are checked locally before the upload (wrong ext or oversized
+  exits `3` / `E_VALIDATION`; missing file exits `2` / `E_USAGE`).
 - **DM / webhook / admin commands are phase 2.** The schema dump will not
   list them until they ship. Don't ask the CLI to do them yet. (File
   commands now ship — see Recipe 6.)

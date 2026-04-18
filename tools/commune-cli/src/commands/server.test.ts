@@ -1,7 +1,20 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import os from "node:os";
 
 import { makeJsonResponse, makeClient } from "./_test-helpers";
 import { createServer, listServers, getServer } from "./server";
+
+let tmpDir: string;
+
+beforeEach(async () => {
+  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "commune-cli-server-test-"));
+});
+
+afterEach(async () => {
+  await fs.rm(tmpDir, { recursive: true, force: true });
+});
 
 // ===========================================================================
 // createServer
@@ -51,6 +64,132 @@ describe("createServer", () => {
 
     expect(capturedBody?.get("name")).toBe("minimal");
     expect(capturedBody?.has("description")).toBe(false);
+  });
+
+  // -------------------------------------------------------------------------
+  // --icon option (F065)
+  // -------------------------------------------------------------------------
+
+  it("appends icon bytes to FormData with the correct filename and MIME", async () => {
+    const fixture = path.join(tmpDir, "logo.png");
+    const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    await fs.writeFile(fixture, bytes);
+
+    let capturedBody: FormData | undefined;
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        capturedBody = init?.body as unknown as FormData;
+        return makeJsonResponse(201, { id: "srv_iconed" });
+      },
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await createServer(client, { name: "with-icon", icon: fixture });
+
+    const icon = capturedBody?.get("icon");
+    expect(icon).toBeInstanceOf(Blob);
+    const blob = icon as Blob & { name?: string };
+    expect(blob.type).toBe("image/png");
+    // File extends Blob and carries a `name`. The Web FormData API exposes
+    // the multipart filename that way when available.
+    expect(blob.name).toBe("logo.png");
+    expect(blob.size).toBe(bytes.byteLength);
+  });
+
+  it.each([
+    [".jpg", "image/jpeg"],
+    [".jpeg", "image/jpeg"],
+    [".gif", "image/gif"],
+  ] as const)("detects MIME for %s files", async (ext, expectedMime) => {
+    const fixture = path.join(tmpDir, `img${ext}`);
+    await fs.writeFile(fixture, Buffer.from("x"));
+
+    let capturedBody: FormData | undefined;
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        capturedBody = init?.body as unknown as FormData;
+        return makeJsonResponse(201, { id: "srv_ok" });
+      },
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await createServer(client, { name: "x", icon: fixture });
+
+    const blob = capturedBody?.get("icon") as Blob;
+    expect(blob.type).toBe(expectedMime);
+  });
+
+  it("throws E_USAGE when the icon file does not exist", async () => {
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, { message: "should not reach here" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      createServer(client, {
+        name: "x",
+        icon: path.join(tmpDir, "missing.png"),
+      }),
+    ).rejects.toMatchObject({ code: "E_USAGE", exitCode: 2 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("throws E_VALIDATION for unsupported extensions without hitting the network", async () => {
+    const fixture = path.join(tmpDir, "README.md");
+    await fs.writeFile(fixture, "# nope");
+
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, { message: "should not reach here" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      createServer(client, { name: "x", icon: fixture }),
+    ).rejects.toMatchObject({ code: "E_VALIDATION", exitCode: 3 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("throws E_VALIDATION when the icon exceeds 8 MB without hitting the network", async () => {
+    const fixture = path.join(tmpDir, "big.png");
+    await fs.writeFile(fixture, Buffer.alloc(8 * 1024 * 1024 + 1));
+
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, { message: "should not reach here" }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      createServer(client, { name: "x", icon: fixture }),
+    ).rejects.toMatchObject({ code: "E_VALIDATION", exitCode: 3 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["FILE_TOO_LARGE", "Icon must be under 8MB"],
+    ["INVALID_TYPE", "Icon must be PNG, JPG, or GIF"],
+  ] as const)(
+    "maps gateway %s (HTTP 400) → E_VALIDATION",
+    async (code, message) => {
+      const fixture = path.join(tmpDir, "logo.png");
+      await fs.writeFile(fixture, Buffer.from("tiny"));
+      const fetchMock = vi.fn(async () =>
+        makeJsonResponse(400, { code, message }),
+      );
+      const client = makeClient(fetchMock as unknown as typeof fetch);
+      await expect(
+        createServer(client, { name: "x", icon: fixture }),
+      ).rejects.toMatchObject({ code: "E_VALIDATION", exitCode: 3 });
+    },
+  );
+
+  it("maps gateway UPLOAD_FAILED (HTTP 500) → E_SERVER", async () => {
+    const fixture = path.join(tmpDir, "logo.png");
+    await fs.writeFile(fixture, Buffer.from("tiny"));
+    const fetchMock = vi.fn(async () =>
+      makeJsonResponse(500, {
+        code: "UPLOAD_FAILED",
+        message: "Failed to upload icon",
+      }),
+    );
+    const client = makeClient(fetchMock as unknown as typeof fetch);
+    await expect(
+      createServer(client, { name: "x", icon: fixture }),
+    ).rejects.toMatchObject({ code: "E_SERVER", exitCode: 9 });
   });
 
   it.each([
