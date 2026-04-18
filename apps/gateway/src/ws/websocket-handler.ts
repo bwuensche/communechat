@@ -17,6 +17,7 @@
 
 import type { ServerWebSocket } from "bun";
 import { verifyToken } from "../platform/jwt";
+import { AUDIENCES, isAccessTokenDenylisted } from "@commune/gateway-shared";
 import { ACCESS_TOKEN_COOKIE } from "../platform/cookies";
 import { verifyToken as verifyApiToken } from "../modules/tokens/service";
 import { db, members } from "@commune/db";
@@ -707,14 +708,24 @@ export async function upgradeToWebSocket(
     return null;
   }
 
-  // Verify token
-  const result = await verifyToken(token);
+  // Verify token — pin audience to main-gateway so admin-audience tokens
+  // cannot open a public-WS connection even if stolen.
+  const result = await verifyToken(token, {
+    expectedAudience: AUDIENCES.main,
+  });
   if (!result.ok) {
     return null;
   }
 
   // Ensure it's an access token
   if (result.value.type !== "access") {
+    return null;
+  }
+
+  // Emergency revocation (JWT-HARDEN-005): denylist check at connect time.
+  // Already-open WS sessions survive revocation until the next reconnect —
+  // acceptable since the access token itself expires ≤15m later.
+  if (await isAccessTokenDenylisted(result.value.jti)) {
     return null;
   }
 

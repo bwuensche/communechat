@@ -57,7 +57,10 @@ async function craftToken(
   } = {},
 ): Promise<string> {
   const key = options.key ?? testKey;
-  let builder = new SignJWT(claims).setProtectedHeader({ alg: "HS256" });
+  let builder = new SignJWT(claims).setProtectedHeader({
+    alg: "HS256",
+    typ: "JWT",
+  });
 
   if (options.sub) builder = builder.setSubject(options.sub);
   if (options.iss) builder = builder.setIssuer(options.iss);

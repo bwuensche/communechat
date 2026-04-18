@@ -46,7 +46,8 @@ async function signWith(
     ["sign", "verify"],
   )) as JoseCryptoKey;
   return new SignJWT({ type: "access" })
-    .setProtectedHeader({ alg: "HS256" })
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+    .setJti("test-jti")
     .setSubject("user-1")
     .setIssuer("commune")
     .setAudience(audience)

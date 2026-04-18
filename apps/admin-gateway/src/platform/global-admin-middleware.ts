@@ -9,6 +9,7 @@ import {
   AUDIENCES,
   redis,
   getClientIp,
+  isAccessTokenDenylisted,
 } from "@commune/gateway-shared";
 import { db, userCredentials } from "@commune/db";
 import { eq } from "drizzle-orm";
@@ -85,7 +86,20 @@ export async function globalAdminMiddleware(c: Context, next: Next) {
     );
   }
 
-  const { userId } = tokenResult.value;
+  const { userId, jti } = tokenResult.value;
+
+  // Emergency access-token revocation (JWT-HARDEN-005): check the jti-based
+  // denylist before the user-level revocation list — it's cheaper (one GET)
+  // and a revoked jti is an unambiguous kill-switch regardless of admin state.
+  if (await isAccessTokenDenylisted(jti)) {
+    return c.json(
+      {
+        code: "INVALID_TOKEN",
+        message: "Token revoked",
+      },
+      401,
+    );
+  }
 
   // Check if user is in revocation list (immediate revocation after admin status removed)
   const isRevoked = await redis.get(`revoked:${userId}`);

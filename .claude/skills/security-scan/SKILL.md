@@ -74,8 +74,18 @@ git log --all --diff-filter=A -- "*.env" "*.pem" "*.key" 2>/dev/null
 #### Public Gateway
 
 ```bash
-# JWT configuration
-cat apps/gateway/src/platform/jwt.ts | grep -A5 "JWT_SECRET"
+# JWT configuration — algorithm pinning, typ enforcement, clock tolerance,
+# secret-length gate, jti presence (ADR-017)
+cat packages/gateway-shared/src/jwt.ts
+
+# Verify the jose options pin algorithm + typ + clockTolerance
+grep -n 'algorithms:\|typ:\|clockTolerance' packages/gateway-shared/src/jwt.ts
+
+# Every access-token path must consult the jti denylist post-verify
+grep -rn 'isAccessTokenDenylisted' apps/gateway/src apps/admin-gateway/src
+
+# Every authMiddleware must pin expectedAudience (no default "accept either")
+grep -rn 'verifyToken(' apps/gateway/src apps/admin-gateway/src | grep -v 'expectedAudience\|mocks\|__tests__\|\.test\.' | grep -v 'modules/tokens/service'
 
 # Cookie security settings
 cat apps/gateway/src/platform/cookies.ts | grep -A10 "CookieOptions\|httpOnly\|secure\|sameSite"
@@ -86,6 +96,14 @@ grep -rn "authGate\|authMiddleware\|auth-gate" apps/gateway/src/
 # Rate limiting coverage
 grep -rn "checkRateLimit\|RATE_LIMITS\|rateLimiter" apps/gateway/src/modules/
 ```
+
+**JWT red flags (ADR-017)**:
+
+- `verifyToken(` call without an `expectedAudience` options object — audience wall is bypassed.
+- New JWT sign call without `setJti(` — denylist loses coverage for tokens from that path.
+- A claim-carrying middleware that skips the `isAccessTokenDenylisted(result.value.jti)` check — emergency revocation becomes a no-op on that path.
+- Any `algorithms:` list longer than `["HS256"]`, or a `typ:` option missing from `jwtVerify` — alg-confusion / cross-protocol regressions.
+- `JWT_SECRET` fallback strings baked into source (other than the explicit dev-only branch in `getJwtSecret`).
 
 #### Admin Gateway
 
@@ -287,6 +305,8 @@ Key security-sensitive files across both gateways:
 
 ### Shared Packages
 
+- `packages/gateway-shared/src/jwt.ts` - JWT sign/verify (ADR-017)
+- `packages/gateway-shared/src/access-token-denylist.ts` - Emergency revocation primitive (ADR-017)
 - `packages/gateway-shared/` - CSRF middleware, rate limiting, security headers
 - `packages/permissions/src/catalog.ts` - Permission definitions (28 permissions)
 - `packages/permissions/src/utils.ts` - Bitwise permission operations

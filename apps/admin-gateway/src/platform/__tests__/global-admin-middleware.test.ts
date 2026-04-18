@@ -11,6 +11,7 @@ vi.mock("@commune/gateway-shared", () => ({
   ACCESS_TOKEN_COOKIE: "__Secure-access_token",
   AUDIENCES: { main: "commune-api", admin: "commune-admin-api" },
   getClientIp: vi.fn().mockReturnValue("1.1.1.1"),
+  isAccessTokenDenylisted: vi.fn().mockResolvedValue(false),
 }));
 
 vi.mock("@commune/db", () => ({
@@ -33,7 +34,12 @@ vi.mock("../global-admin", () => ({
 }));
 
 import { globalAdminMiddleware } from "../global-admin-middleware";
-import { verifyToken, redis, AUDIENCES } from "@commune/gateway-shared";
+import {
+  verifyToken,
+  redis,
+  AUDIENCES,
+  isAccessTokenDenylisted,
+} from "@commune/gateway-shared";
 import { db } from "@commune/db";
 import { isGlobalAdmin } from "../global-admin";
 
@@ -53,12 +59,13 @@ function makeContext(token: string | null) {
 describe("admin-gateway globalAdminMiddleware (AUTH-002)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(isAccessTokenDenylisted).mockResolvedValue(false);
   });
 
   it("calls verifyToken with expectedAudience pinned to AUDIENCES.admin", async () => {
     vi.mocked(verifyToken).mockResolvedValue({
       ok: true,
-      value: { userId: "u1", type: "access" },
+      value: { userId: "u1", type: "access", jti: "jti-1" },
     } as never);
     vi.mocked(redis.get).mockResolvedValue(null);
     vi.mocked(isGlobalAdmin).mockResolvedValue(true);
@@ -73,5 +80,26 @@ describe("admin-gateway globalAdminMiddleware (AUTH-002)", () => {
     expect(verifyToken).toHaveBeenCalledWith("forged-main-audience-token", {
       expectedAudience: AUDIENCES.admin,
     });
+  });
+
+  it("rejects a denylisted jti before touching the revocation list or DB (JWT-HARDEN-005)", async () => {
+    vi.mocked(verifyToken).mockResolvedValue({
+      ok: true,
+      value: { userId: "u1", type: "access", jti: "revoked" },
+    } as never);
+    vi.mocked(isAccessTokenDenylisted).mockResolvedValueOnce(true);
+
+    const c = makeContext("revoked-token");
+    const next = vi.fn();
+    await globalAdminMiddleware(c as never, next);
+
+    expect(isAccessTokenDenylisted).toHaveBeenCalledWith("revoked");
+    expect(redis.get).not.toHaveBeenCalled();
+    expect(isGlobalAdmin).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+    expect(c.json).toHaveBeenCalledWith(
+      { code: "INVALID_TOKEN", message: "Token revoked" },
+      401,
+    );
   });
 });

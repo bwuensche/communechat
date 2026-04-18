@@ -6,6 +6,7 @@ import {
   getCookie,
   ACCESS_TOKEN_COOKIE,
   AUDIENCES,
+  isAccessTokenDenylisted,
 } from "@commune/gateway-shared";
 import { withContext } from "@commune/utils/logger";
 import type { Context, Next } from "hono";
@@ -56,6 +57,19 @@ export async function authMiddleware(c: Context, next: Next) {
       {
         code: "TOKEN_INVALID",
         message: "Invalid token type",
+      },
+      401,
+    );
+  }
+
+  // Emergency revocation (JWT-HARDEN-005): an admin can blacklist an
+  // in-flight jti so the session dies immediately rather than waiting
+  // up to 15 min for natural expiry.
+  if (await isAccessTokenDenylisted(result.value.jti)) {
+    return c.json(
+      {
+        code: "TOKEN_INVALID",
+        message: "Token revoked",
       },
       401,
     );

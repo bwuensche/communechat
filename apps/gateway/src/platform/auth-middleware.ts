@@ -2,6 +2,7 @@
 
 import type { Context, Next } from "hono";
 import { withContext } from "@commune/utils/logger";
+import { AUDIENCES, isAccessTokenDenylisted } from "@commune/gateway-shared";
 import { verifyToken } from "./jwt";
 import { verifyToken as verifyApiToken } from "../modules/tokens/service";
 import { getCookie, ACCESS_TOKEN_COOKIE } from "./cookies";
@@ -53,8 +54,12 @@ export async function authMiddleware(c: Context, next: Next) {
     return;
   }
 
-  // JWT verification path
-  const result = await verifyToken(token);
+  // JWT verification path. Pin the audience to the main-gateway value:
+  // admin-gateway tokens carry `aud: "commune-admin-api"` and must NOT
+  // cross the boundary (SEC-008 / AUTH-002 symmetrical enforcement).
+  const result = await verifyToken(token, {
+    expectedAudience: AUDIENCES.main,
+  });
 
   if (!result.ok) {
     const isExpired = result.error.code === "TOKEN_EXPIRED";
@@ -73,6 +78,20 @@ export async function authMiddleware(c: Context, next: Next) {
       {
         code: "TOKEN_INVALID",
         message: "Invalid token type",
+      },
+      401,
+    );
+  }
+
+  // Emergency revocation: consult the Redis denylist keyed on the token's
+  // `jti`. Non-revoked tokens have no entry (O(1) GET, null return). A
+  // revoked jti causes the middleware to fail the request with 401 so the
+  // client is forced back through /auth/refresh.
+  if (await isAccessTokenDenylisted(result.value.jti)) {
+    return c.json(
+      {
+        code: "TOKEN_INVALID",
+        message: "Token revoked",
       },
       401,
     );

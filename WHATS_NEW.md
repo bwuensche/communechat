@@ -12,6 +12,26 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-18: JWT verify-path hardening + access-token revocation ([ADR-017](docs/adr/017-jwt-algorithm-and-hardening.md))
+
+Kept HS256 after weighing EdDSA/ES256/RS256 — asymmetric signing adds operational cost without a threat-model win for our two-in-process-verifier, single-operator deployment. Instead, closed five gaps on the verify path and added emergency revocation:
+
+- **`clockTolerance: 5` s** on `jwtVerify` — absorbs NTP drift so tokens don't flap at expiry boundaries.
+- **`typ: "JWT"` pinned** on sign + required on verify — cross-protocol confusion guard.
+- **Format-aware secret-length gate** — hex/base64 inputs must decode to ≥32 raw bytes (NIST SP 800-107 §5.3.4); UTF-8 fallback keeps the 44-char floor and warns in production. Matching base64 now commits to base64 — a short base64 secret can no longer be silently reinterpreted as a longer UTF-8 key.
+- **Symmetric audience pinning** — main-gateway `authMiddleware` now pins `expectedAudience: AUDIENCES.main` (previously defaulted to accept either), completing the bidirectional wall between main and admin gateways.
+- **`jti` + Redis denylist** — every access token carries a unique `jti` (nanoid). `revokeAccessToken(jti)` / `isAccessTokenDenylisted(jti)` live in `packages/gateway-shared/src/access-token-denylist.ts`. All four auth middlewares (main `authMiddleware`, admin `authMiddleware`, admin `globalAdminMiddleware`, WebSocket `upgradeToWebSocket`) consult the denylist after verify.
+
+**Surfaces**:
+
+- Lib: `jose@^6.0.0` (resolved `6.2.2`).
+- Shared: `packages/gateway-shared/src/jwt.ts`, `access-token-denylist.ts`, `index.ts` barrel.
+- Middlewares: `apps/gateway/src/platform/auth-middleware.ts`, `apps/gateway/src/ws/websocket-handler.ts`, `apps/admin-gateway/src/platform/{auth,global-admin}-middleware.ts`.
+- Regression tests (new): `jwt-clock-tolerance.test.ts`, `jwt-typ-pinning.test.ts`, `jwt-secret-length.test.ts`, `jwt-denylist.test.ts`; plus expanded coverage in `apps/gateway/src/platform/auth-middleware.test.ts` and `apps/admin-gateway/src/platform/__tests__/{auth,global-admin}-middleware.test.ts`.
+- 137/137 gateway-shared, 32/32 admin-gateway tests green after changes.
+
+**Deliberately NOT done**: switch to EdDSA, add JWE payload encryption, build `kid`+JWKS+rotation machinery — all deferred until a concrete threat-model change justifies the cost (see ADR-017 "Alternatives Considered").
+
 ### 2026-04-18: F065 — Agent–category bindings & category-scoped artifacts
 
 Categories become a first-class scope in two places. Agents can now be bound to a category (`agent_bindings.target_type = 'category'`) in addition to channels/threads/DMs — one binding covers every channel the operator adds under that category. Artifacts gain a `category_id` column that is mutually exclusive with `channel_id` (DB CHECK `artifacts_scope_exclusive`), so a document about "how Support works" can live at category scope instead of being pinned to a single channel or opened up server-wide.
