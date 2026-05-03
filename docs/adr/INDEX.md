@@ -23,6 +23,7 @@ Log of significant architectural decisions.
 | [ADR-015](015-f063-editor-library-choice.md)                | F063 Editor Library Choice    | Accepted                   | 2026-04 |
 | [ADR-016](016-f063-artifact-version-storage.md)             | F063 Artifact Version Storage | Accepted                   | 2026-04 |
 | [ADR-017](017-jwt-algorithm-and-hardening.md)               | JWT Algorithm & Hardening     | Accepted                   | 2026-04 |
+| [ADR-018](018-f066-crdt-engine-and-canvas-choice.md)        | F066 CRDT Engine + Canvas     | Accepted                   | 2026-04 |
 
 ## Status Definitions
 

@@ -228,7 +228,36 @@ export interface ApiTokenCreateResponse {
 }
 
 /** Artifact types */
-export type ArtifactType = "html" | "markdown" | "json" | "image" | "text";
+export type ArtifactType =
+  | "html"
+  | "markdown"
+  | "json"
+  | "image"
+  | "text"
+  | "whiteboard";
+
+/**
+ * F066: max decoded size of a single Yjs update payload sent over the wire as
+ * `artifact:wb_op`. Far below the 256 KB raw WS message ceiling but generous
+ * enough for any single tldraw mutation. Shared so frontend, gateway, and CLI
+ * agree on the rejection threshold.
+ */
+export const MAX_WB_UPDATE_BYTES = 64 * 1024;
+
+/**
+ * F066: Snapshot envelope persisted in `artifacts.content` for whiteboard
+ * artifacts. `yjsState` is the authoritative CRDT state for resuming live
+ * collaboration; `scene` is the rendered tldraw store JSON used for SSR
+ * previews, agent inspection, and disaster recovery if the Yjs blob is
+ * corrupt. When a board exceeds the 5 MB content cap, `scene` is dropped
+ * but `yjsState` is preserved.
+ */
+export interface WhiteboardContentEnvelope {
+  v: 1;
+  yjsState: string;
+  scene?: Record<string, unknown>;
+  snapshotAt: string;
+}
 
 /**
  * F064: upload size cap for artifact file uploads. Matches the inline
@@ -461,6 +490,97 @@ export interface ArtifactLockReleasedEvent {
   type: "artifact:lock_released";
   artifactId: string;
   editorId: string;
+}
+
+// ============ F066: Whiteboard Realtime (Yjs CRDT) ============
+//
+// Whiteboard artifacts (`type === "whiteboard"`) opt into realtime collaboration
+// (`collaboration_mode === "realtime"`). The lock check from F063 is bypassed
+// for these artifacts; instead, multiple editors mutate a shared Yjs document
+// and the gateway fans `wb_op` updates between subscribed clients. A single
+// elected coordinator gateway per artifact owns persistence side-effects:
+// archiving ops to a Redis stream, refreshing the live snapshot in Redis, and
+// scheduling a 60s idle snapshot into `artifact_versions`. Encoded Yjs updates
+// and awareness blobs are base64 strings on the wire to keep the WS protocol
+// JSON-clean. `originClientId` is opaque, untrusted, and used solely for echo
+// suppression on the originating client — authenticated identity comes from
+// the WS-bound `userId`.
+
+/** F066: Client → server. Subscribe to realtime updates for a whiteboard. Permission cache is seeded on subscribe. */
+export interface ArtifactWbSubscribeEvent {
+  type: "artifact:wb_subscribe";
+  artifactId: string;
+}
+
+/** F066: Client → server. Unsubscribe from realtime updates for a whiteboard. */
+export interface ArtifactWbUnsubscribeEvent {
+  type: "artifact:wb_unsubscribe";
+  artifactId: string;
+}
+
+/**
+ * F066: Bidirectional. A single Yjs update on a whiteboard.
+ * `update` is base64-encoded `Y.encodeStateAsUpdate` bytes; decoded length
+ * must be ≤ {@link MAX_WB_UPDATE_BYTES}. Rate-limited at 60/s per
+ * (user, artifact) on the server. Requires cached `EDIT_ARTIFACTS`.
+ */
+export interface ArtifactWbOpEvent {
+  type: "artifact:wb_op";
+  artifactId: string;
+  update: string;
+  originClientId: string;
+}
+
+/**
+ * F066: Bidirectional. A Yjs awareness update for a whiteboard (cursor /
+ * selection / username). `state` is base64-encoded awareness bytes.
+ * Soft-bucketed (best-effort, drops silently on flood). Requires cached
+ * `VIEW_ARTIFACTS` on subscribe.
+ */
+export interface ArtifactWbAwarenessEvent {
+  type: "artifact:wb_awareness";
+  artifactId: string;
+  clientId: string;
+  state: string;
+}
+
+/**
+ * F066: Client → server. Late-joiner / reconnect catch-up request. `sv` is
+ * the client's current Yjs state vector (base64 of `Y.encodeStateVector`).
+ * The server replies (direct send) with `ArtifactWbSyncResponseEvent`
+ * containing only the missing diff. Omit `sv` for a full state.
+ */
+export interface ArtifactWbSyncRequestEvent {
+  type: "artifact:wb_sync_request";
+  artifactId: string;
+  sv?: string;
+}
+
+/**
+ * F066: Server → client (direct send to the requester). Contains the diff
+ * needed to advance the client from its requested state vector to the live
+ * server-side state. `sceneAt` is the ISO timestamp of the server-side
+ * snapshot used to construct the diff.
+ */
+export interface ArtifactWbSyncResponseEvent {
+  type: "artifact:wb_sync_response";
+  artifactId: string;
+  update: string;
+  sceneAt: string;
+}
+
+/**
+ * F066: Server → client (broadcast to subscribers). Fired after a snapshot
+ * is durably persisted to `artifact_versions` (idle auto-snapshot or
+ * explicit "Save snapshot" button). Lets clients refresh their version
+ * count + history panel.
+ */
+export interface ArtifactWbSnapshotSavedEvent {
+  type: "artifact:wb_snapshot_saved";
+  artifactId: string;
+  versionNumber: number;
+  editorId: string;
+  snapshotAt: string;
 }
 
 // ============ Agent Status Updates ============

@@ -79,6 +79,7 @@ infrastructure/docker/.env.prod
 infrastructure/docker/.env.production
 .env.prod
 .env.production
+.obs-mcp.env
 
 # WireGuard keys
 infrastructure/wireguard/*.conf

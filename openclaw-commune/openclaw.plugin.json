@@ -1,5 +1,9 @@
 {
   "id": "commune",
+  "activation": {
+    "onStartup": false,
+    "onChannels": ["commune"]
+  },
   "channels": ["commune"],
   "skills": ["./skills"],
   "configSchema": {

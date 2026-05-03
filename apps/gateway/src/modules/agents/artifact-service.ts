@@ -97,6 +97,7 @@ const VALID_TYPES: ArtifactType[] = [
   "json",
   "image",
   "text",
+  "whiteboard",
 ];
 
 /**
@@ -438,6 +439,10 @@ export async function createArtifact(
   try {
     record = await db.transaction(async (tx) => {
       const insertedAt = new Date();
+      // F066: whiteboards opt into realtime CRDT collaboration on creation.
+      // Other types remain on F063's solo lock model.
+      const collaborationMode =
+        data.type === "whiteboard" ? "realtime" : "solo";
       const [created] = await tx
         .insert(artifacts)
         .values({
@@ -450,6 +455,7 @@ export async function createArtifact(
           summary: data.summary ?? null,
           content: data.content,
           metadata: data.metadata ?? null,
+          collaborationMode,
           createdAt: insertedAt,
           updatedAt: insertedAt,
         })
@@ -751,9 +757,16 @@ export async function saveArtifactWithVersion(
     // `.toISOString()` (JS Date, ms). `createArtifact` and this UPDATE both
     // write JS Dates, so precision round-trips cleanly. A raw Postgres NOW()
     // write would carry µs and break the comparison (L025).
-    const parsedBaseVersion = data.baseVersion
-      ? new Date(data.baseVersion)
-      : null;
+    //
+    // F066 carve-out: `realtime` artifacts (whiteboards) bypass the
+    // baseVersion guard. Concurrent CRDT clients each post snapshots derived
+    // from their convergent local Y.Doc; enforcing optimistic concurrency
+    // would always 409 even though there's no actual conflict at the CRDT
+    // layer. The lock skip (above) is the first realtime carve-out; this is
+    // the second.
+    const isRealtime = (existing.collaborationMode ?? "solo") === "realtime";
+    const parsedBaseVersion =
+      data.baseVersion && !isRealtime ? new Date(data.baseVersion) : null;
 
     let updatedRow: ArtifactRecord;
     let newVersionNumber: number | undefined;

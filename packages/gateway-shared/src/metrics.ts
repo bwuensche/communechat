@@ -9,8 +9,16 @@ import { Hono } from "hono";
 import type { MiddlewareHandler } from "hono";
 import { markPublic } from "./auth-gate";
 
-/** Structural type for an injectable labeled counter — avoids prom-client import in modules */
-export type MetricsCounter = { inc(labels: { type: string }): void };
+/**
+ * Structural type for an injectable labeled counter — avoids prom-client
+ * import in modules. Generic over label shape so counters with non-`type`
+ * label keys (e.g. F066 `whiteboard_ops_total{direction}`) can be injected
+ * without re-importing prom-client. Default `{ type: string }` preserves
+ * the prior single-label shape so existing injection sites compile unchanged.
+ */
+export type MetricsCounter<L = { type: string }> = {
+  inc(labels: L): void;
+};
 
 /** Structural type for an injectable no-label counter */
 export type MetricsSimpleCounter = { inc(value?: number): void };
@@ -78,6 +86,18 @@ export interface MetricsInstance {
   artifactContentBytes: Histogram;
   /** F063 hardening (L-001) — artifact lock hold duration on release. */
   artifactLockDurationSeconds: Histogram;
+  /** F066 — whiteboard CRDT op counter (`{ direction: "in" | "out" | "applied" }`). */
+  whiteboardOpsTotal: Counter;
+  /** F066 — whiteboard op byte size distribution. */
+  whiteboardOpBytes: Histogram;
+  /** F066 — active Y.Doc replicas on this gateway. */
+  whiteboardActiveDocs: Gauge;
+  /** F066 — snapshot persisted to Postgres (`{ trigger: "idle" | "explicit" | "recovery" }`). */
+  whiteboardSnapshotTotal: Counter;
+  /** F066 — snapshot persistence wall-clock duration. */
+  whiteboardSnapshotDurationSeconds: Histogram;
+  /** F066 — coordinator lifecycle (`{ type: "elected" | "lost" | "refreshed" }`). */
+  whiteboardCoordinatorEventsTotal: Counter;
   jobsCompletedTotal: Counter;
   jobsFailedTotal: Counter;
   filesUploadSizeBytes: Histogram;
@@ -261,6 +281,53 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     registers: [registry],
   });
 
+  // F066: whiteboard realtime — six signals required by the spec. Label
+  // cardinality is bounded: direction × 3, type × 3 (idle/explicit/recovery),
+  // type × 3 (elected/lost/refreshed). Per-user / per-artifact labels are
+  // explicitly avoided so the TSDB stays manageable.
+  const whiteboardOpsTotal = new Counter({
+    name: `${prefix}_whiteboard_ops_total`,
+    help: "Whiteboard Yjs ops by direction (in=client→gateway, out=gateway→client, applied=local Y.Doc apply)",
+    labelNames: ["direction"],
+    registers: [registry],
+  });
+
+  const whiteboardOpBytes = new Histogram({
+    name: `${prefix}_whiteboard_op_bytes`,
+    help: "Whiteboard Yjs op size in decoded bytes",
+    labelNames: ["direction"],
+    buckets: [128, 512, 2048, 8192, 16384, 32768, 65536],
+    registers: [registry],
+  });
+
+  const whiteboardActiveDocs = new Gauge({
+    name: `${prefix}_whiteboard_active_docs`,
+    help: "Active in-memory Y.Doc replicas on this gateway",
+    registers: [registry],
+  });
+
+  const whiteboardSnapshotTotal = new Counter({
+    name: `${prefix}_whiteboard_snapshot_total`,
+    help: "Whiteboard snapshots persisted by trigger (idle, explicit, recovery)",
+    labelNames: ["type"],
+    registers: [registry],
+  });
+
+  const whiteboardSnapshotDurationSeconds = new Histogram({
+    name: `${prefix}_whiteboard_snapshot_duration_seconds`,
+    help: "Whiteboard snapshot persistence wall-clock duration in seconds",
+    labelNames: ["type"],
+    buckets: [0.005, 0.025, 0.1, 0.25, 0.5, 1, 2.5, 5],
+    registers: [registry],
+  });
+
+  const whiteboardCoordinatorEventsTotal = new Counter({
+    name: `${prefix}_whiteboard_coordinator_events_total`,
+    help: "Whiteboard coordinator lifecycle events (elected, lost, refreshed)",
+    labelNames: ["type"],
+    registers: [registry],
+  });
+
   const passwordHashSaturatedTotal = new Counter({
     name: `${prefix}_password_hash_saturated_total`,
     help: "Argon2 hash requests rejected because the semaphore queue was full",
@@ -354,6 +421,12 @@ export function createMetrics(opts: MetricsOptions): MetricsInstance {
     artifactLockEventsTotal,
     artifactContentBytes,
     artifactLockDurationSeconds,
+    whiteboardOpsTotal,
+    whiteboardOpBytes,
+    whiteboardActiveDocs,
+    whiteboardSnapshotTotal,
+    whiteboardSnapshotDurationSeconds,
+    whiteboardCoordinatorEventsTotal,
     passwordHashSaturatedTotal,
     passwordHashQueueTimeoutTotal,
     jobsCompletedTotal,

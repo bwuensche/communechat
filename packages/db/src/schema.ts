@@ -1206,7 +1206,9 @@ export const activityEvents = pgTable(
 export type ActivityEventRecord = typeof activityEvents.$inferSelect;
 export type NewActivityEvent = typeof activityEvents.$inferInsert;
 
-// Artifacts table - agent-produced documents (HTML, markdown, JSON, image, text)
+// Artifacts table - agent-produced documents (HTML, markdown, JSON, image, text, whiteboard).
+// F066: 'whiteboard' is realtime CRDT-backed; collaboration_mode defaults to 'realtime' for that
+// type at the application layer. Other types remain 'solo' (F063 lock-based editing).
 export const artifacts = pgTable(
   "artifacts",
   {

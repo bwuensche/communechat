@@ -17,6 +17,7 @@ const ARTIFACT_TYPES: (ArtifactType | null)[] = [
   "json",
   "image",
   "text",
+  "whiteboard",
 ];
 
 function typeLabel(t: ArtifactType | null): string {

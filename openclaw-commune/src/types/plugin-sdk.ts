@@ -639,7 +639,7 @@ export interface ChannelPlugin<ResolvedAccount = unknown> {
   actions?: ChannelMessageActionAdapter;
   status?: ChannelStatusAdapter<ResolvedAccount>;
   conversationBindings?: ChannelConversationBindingSupport;
-  approval?: ChannelApprovalAdapter;
+  approvalCapability?: ChannelApprovalAdapter;
 }
 
 // ─── Approval System ───────────────────────────────────────────────

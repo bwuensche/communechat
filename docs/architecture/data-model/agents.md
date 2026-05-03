@@ -82,15 +82,19 @@ CREATE TABLE artifacts (
   -- F065: category scope. Mutually exclusive with channel_id — enforced by
   -- `artifacts_scope_exclusive` CHECK. Both null = server-wide scope.
   category_id         UUID REFERENCES categories(id) ON DELETE SET NULL,
-  type                VARCHAR(20) NOT NULL,
+  -- F066 (migration 0050) extends the CHECK to include 'whiteboard'.
+  type                VARCHAR(20) NOT NULL
+    CHECK (type IN ('html', 'markdown', 'json', 'image', 'text', 'whiteboard')),
   title               VARCHAR(255) NOT NULL,
   summary             VARCHAR(500),
   content             TEXT,
   metadata            JSONB,
   pinned              BOOLEAN DEFAULT FALSE NOT NULL,
   -- F063/ARCH-013: per-artifact lock-enforcement mode.
-  -- Phase A always treats this as 'solo'; Phase B (future) flips specific
-  -- artifacts to 'realtime' to gate the save-path lock check.
+  -- F066 flipped the first row-level non-default: whiteboards default to
+  -- 'realtime' at the application layer; other types continue to default to
+  -- 'solo'. The schema-level default stays 'solo' so existing rows are
+  -- untouched.
   collaboration_mode  VARCHAR(20) NOT NULL DEFAULT 'solo',
   created_at          TIMESTAMPTZ DEFAULT NOW() NOT NULL,
   updated_at          TIMESTAMPTZ DEFAULT NOW() NOT NULL,
@@ -147,6 +151,8 @@ CREATE UNIQUE INDEX artifact_versions_unique_save_nonce
 **Permission model**: `EDIT_ARTIFACTS` (permission bit 28) grants save access with channel-scoped dispatch (security H-001). The artifact's author always retains an implicit edit fallback regardless of the bit. Lock state is held ephemerally in Redis at `artifact:{id}:lock` with a 60-second TTL — see [gateway component doc](../components/gateway.md) for the F063 WebSocket + route surface.
 
 **Write atomicity** (F063 hardening, 2026-04-15): `artifacts` UPDATE, `artifact_versions` INSERT, and the retention prune DELETE all run inside a single `db.transaction()` in `saveArtifactWithVersion`. A failure at any step rolls back all three, so an artifact can never end up with updated content and a missing version row (or vice versa). `createArtifact` likewise wraps the artifact INSERT and its v1 seed in one transaction. When clients supply an optional `baseVersion` (the `updatedAt` from their last read), the UPDATE carries a `WHERE updated_at = baseVersion` guard — a zero-row result rolls the transaction back with `VERSION_CONFLICT` (409), giving optimistic concurrency on top of the soft lock.
+
+**Realtime carve-outs** (F066, migration 0050): when `collaboration_mode = 'realtime'` the save path bypasses BOTH the F063 lock check AND the `baseVersion` guard. Concurrent CRDT clients each post snapshots derived from their convergent local Y.Doc; enforcing optimistic concurrency would always 409 even though there is no real conflict at the CRDT layer. `image` and `html` types still reject content edits via the type guard (I-005). For whiteboards, `content` holds a JSON envelope `{ v: 1, yjsState: <base64>, scene?, snapshotAt }` — `yjsState` is authoritative and is dropped only if the row would exceed the 5 MB cap; the optional `scene` is dropped first. See [ADR-018](../../adr/018-f066-crdt-engine-and-canvas-choice.md) for the CRDT engine + canvas decision.
 
 ## Agent Governance Tables (F060)
 

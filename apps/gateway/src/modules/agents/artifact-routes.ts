@@ -27,6 +27,7 @@ import {
   fetchEditorIdentity,
   reportArtifactUploadOutcome,
 } from "./artifact-service";
+import { broadcastExplicitWhiteboardSnapshot } from "../whiteboard/realtime-service";
 import {
   MAX_UPLOAD_BYTES,
   encodeFileToContent,
@@ -45,7 +46,7 @@ const createArtifactSchema = z
     serverId: z.uuid(),
     channelId: z.uuid().optional(),
     categoryId: z.uuid().optional(),
-    type: z.enum(["html", "markdown", "json", "image", "text"]),
+    type: z.enum(["html", "markdown", "json", "image", "text", "whiteboard"]),
     title: z.string().min(1).max(255),
     summary: z.string().max(500).optional(),
     content: z.string().min(1),
@@ -91,7 +92,9 @@ const listArtifactsSchema = z.object({
   authorId: z.uuid().optional(),
   channelId: z.uuid().optional(),
   categoryId: z.uuid().optional(),
-  type: z.enum(["html", "markdown", "json", "image", "text"]).optional(),
+  type: z
+    .enum(["html", "markdown", "json", "image", "text", "whiteboard"])
+    .optional(),
   search: z.string().max(200).optional(),
   limit: z.coerce.number().min(1).max(100).default(20).optional(),
   before: z.string().optional(),
@@ -470,6 +473,22 @@ export const artifactRoutes = new Hono()
         userId,
         body,
       );
+      if (result.ok && result.value.collaborationMode === "realtime") {
+        // F066: dedicated `wb_snapshot_saved` broadcast on top of the
+        // standard `artifact:updated` event, so subscribed whiteboard
+        // viewers can refresh their history panel without polling. Fire-and-
+        // forget: snapshot already committed.
+        void broadcastExplicitWhiteboardSnapshot(
+          id,
+          result.value.serverId,
+          result.value.channelId,
+          result.value.categoryId,
+          userId,
+          result.value.updatedAt,
+        ).catch((error) =>
+          log.warn("wb_snapshot_saved broadcast failed", { error, id }),
+        );
+      }
       if (!result.ok) {
         // F063: LOCK_HELD / UNSUPPORTED_TYPE need explicit HTTP status mapping
         // (not in the shared ERROR_STATUS_MAP). F063 hardening adds

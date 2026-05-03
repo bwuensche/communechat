@@ -12,6 +12,50 @@ Recent changes for returning agents. **Read this before starting work.**
 
 ## Recent Changes
 
+### 2026-04-30: F066 review follow-ups (production hardening)
+
+Closes the open items from the F066 feature review (grade C → production-ready). All gateway + web tests pass (1043 + 1050).
+
+- **Edit-lock correctness for whiteboards**: `apps/web/src/components/ai/ArtifactViewer/ArtifactViewer.tsx` derives `isRealtime` from `artifact.collaborationMode`; clicking Edit on a whiteboard no longer takes a F063 lock — multiple users can enter edit mode concurrently. The lock badge / "X is editing" gating is suppressed in realtime mode.
+- **Prometheus metrics + GC wired** (`apps/gateway/src/index.ts`): all six F066 metrics — `commune_whiteboard_ops_total{direction}`, `_op_bytes`, `_active_docs`, `_snapshot_total{type}`, `_snapshot_duration_seconds`, `_coordinator_events_total{type}` — registered in `createMetrics()` (gateway-shared) and injected via `setWhiteboardMetrics()`. `startWhiteboardGc()` now runs at boot.
+- **Per-(user, artifact) wb_op rate limit**: dedicated 60/s bucket via `rateLimit("ratelimit:wbOps:${userId}:${artifactId}")` in `handleWbOp`. Replaces the prior pathway where `wb_op` shared the global hard 10/s WS bucket and tripped connection-close on drawing bursts.
+- **No more per-op DB roundtrip**: `whiteboard-handlers.ts` caches `(serverId, channelId, categoryId)` on the perm-cache entry at subscribe time; `handleWbOp` and `handleWbAwareness` now broadcast using the cached scope (zero Postgres reads on the hot path).
+- **`wb_snapshot_saved` emission**: idle-snapshot path in `realtime-service.ts` now broadcasts the dedicated event; explicit `PUT /artifacts/:id` saves on realtime artifacts also fire it via `broadcastExplicitWhiteboardSnapshot()`. Frontend's existing listener now actually sees the event.
+- **Permission revocation latency tightened**: connection-manager now invalidates the whiteboard perm cache for everyone on a server when a `PERMISSION_CHANGE_TYPES` event lands (role/override updates) — no longer bounded by the 60s TTL alone.
+- **Tests** (4 new files, 27 unit tests):
+  - `apps/gateway/src/ws/handlers/whiteboard-handlers.test.ts` (12 tests) — subscribe success/error, op gating, byte cap, rate-limit drop, scope reuse, awareness fan-out, perm-cache invalidation.
+  - `apps/gateway/src/modules/whiteboard/coordinator-redis.test.ts` (8 tests) — elect/refresh/release Lua CAS branches via an in-memory Redis fake.
+  - `apps/gateway/src/modules/whiteboard/realtime-service.test.ts` (9 tests) — cold-load, op apply, sync diff, metric setters, encoding helpers.
+  - `apps/web/src/lib/whiteboard-sync.test.ts` (7 tests) — subscribe + sync_request, inbound apply, echo suppression, no-self-rebroadcast, snapshot_saved callback, destroy lifecycle.
+- **Code cleanup**: removed the `_UnusedSimpleCounter` re-export hack in `realtime-service.ts`; dropped the dead `applyingRemote` flag in `whiteboard-sync.ts` (the `REMOTE_ORIGIN` symbol on `Y.applyUpdate` already does the job).
+- **Docs**: new ADR-018 ([CRDT Engine and Canvas Choice](docs/adr/018-f066-crdt-engine-and-canvas-choice.md)) capturing the Yjs + tldraw decision; `docs/architecture/data-model/agents.md` updated for `whiteboard` type and realtime carve-outs; `docs/concepts/observability.md` documents all six F066 metrics + 6 important log events; F066 spec marked Done.
+
+### 2026-04-28: F066 — Whiteboard artifact (realtime CRDT)
+
+Adds `whiteboard` as a sixth `ArtifactType` and ships realtime multi-user collaboration on it. This is the codebase's first CRDT integration (Yjs) and the first per-row `collaboration_mode='realtime'` (other types stay solo, F063 lock model unchanged — no regression).
+
+- **DB**: migration `0050_whiteboard_artifact_type.sql` extends the `chk_artifact_type` CHECK to allow `'whiteboard'`. Constraint replace is online-safe; no data migration. Whiteboard rows get `collaboration_mode='realtime'` set at create-time by `artifact-service.createArtifact`.
+- **Realtime carve-outs in `artifact-service.saveArtifactWithVersion`**: when `collaborationMode === 'realtime'`, both the F063 lock check (already done) and the F063 `baseVersion` optimistic-concurrency guard are bypassed. CRDT clients all post snapshots derived from convergent local state; enforcing optimistic concurrency would always 409 even though there's no actual conflict.
+- **Yjs + tldraw**: `apps/web` adds `tldraw` (^4.5.10), `yjs` (`13.6.30` exact pin), `y-protocols` (^1.0.7). `apps/gateway` adds `yjs` (same exact pin) and `y-protocols`.
+- **Backend modules** (new):
+  - `apps/gateway/src/modules/whiteboard/realtime-service.ts` — per-artifact in-memory `Y.Doc` registry, coordinator-elected idle-snapshot scheduler (60s), Redis live-state, GC of inactive docs after 5 min, soft cap 200/gateway.
+  - `apps/gateway/src/modules/whiteboard/coordinator-redis.ts` — Lua CAS scripts for `electCoordinator`/`refreshCoordinator`/`releaseCoordinator` (modeled on `artifact-lock-redis.ts`).
+  - `apps/gateway/src/modules/whiteboard/realtime-pubsub-bridge.ts` — pub/sub→Y.Doc apply hook; called from `connection-manager.handleRedisEvent`.
+  - `apps/gateway/src/ws/handlers/whiteboard-handlers.ts` — five new inbound types with 60s per-(connection, artifactId) permission cache.
+- **WebSocket protocol** (additive, all under `artifact:wb_*`):
+  - `wb_subscribe` (in), `wb_unsubscribe` (in)
+  - `wb_op` (in/out) — base64 Yjs update, ≤ `MAX_WB_UPDATE_BYTES` (64 KB decoded)
+  - `wb_awareness` (in/out) — soft-bucketed (added to `EPHEMERAL_EXACT_TYPES`)
+  - `wb_sync_request` (in) / `wb_sync_response` (out, direct send)
+  - `wb_snapshot_saved` (out, broadcast — type defined; emission deferred to follow-up; existing `artifact:updated` covers version-count refresh in v1)
+- **Frontend** (new):
+  - `apps/web/src/components/ai/WhiteboardEditor/` — lazy-loaded; mounts tldraw inside a Y.Doc + awareness; "Save snapshot" button posts a `WhiteboardContentEnvelope` via the existing `PUT /artifacts/:id` route.
+  - `apps/web/src/lib/whiteboard-sync.ts` — WS↔Yjs glue with echo suppression on `originClientId`, throttled awareness fan-out (≤10/s).
+  - `apps/web/src/components/ai/WhiteboardEditor/y-tldraw-binding.ts` — minimal v1 binding mapping tldraw records into a `Y.Map<id, recordJson>` (per-key last-write-wins).
+- **Shared types**: `ArtifactType` gains `'whiteboard'`; new `WhiteboardContentEnvelope`; six new `Artifact*Wb*Event` interfaces; `MAX_WB_UPDATE_BYTES` constant exported. (`packages/types/src/agent.ts`)
+- **Verification**: 1014 gateway tests + 1043 web tests green; types clean in `gateway`, `web`, and `types` packages. Migration validation passes (51 migrations).
+- **Deferred** (not blocking): per-type retention cap, OpenClaw / commune-cli updates, dedicated F066 integration tests against a live gateway, multi-gateway test harness. See [docs/handoffs/F066-downstream.md](docs/handoffs/F066-downstream.md). The 2026-04-30 follow-up entry above closes everything else.
+
 ### 2026-04-18: F065 observability + WS fan-out hardening
 
 Post-review pass closing four gaps on F065:

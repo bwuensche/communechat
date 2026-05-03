@@ -422,7 +422,7 @@ export const communePlugin: ChannelPlugin<ResolvedCommuneAccount> = {
 
   // ─── Approval Adapter ──────────────────────────────────────────────
 
-  approval: {
+  approvalCapability: {
     delivery: communeApprovalDelivery,
     render: communeApprovalRender,
     native: communeApprovalNative,

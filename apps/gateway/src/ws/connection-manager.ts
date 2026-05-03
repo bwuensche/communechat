@@ -647,6 +647,24 @@ async function broadcastToAuditLogViewers(
  * Handle Redis pub/sub event
  */
 function handleRedisEvent(serverId: string, event: RedisMessageEvent): void {
+  // F066: whiteboard ops carry a Yjs update that every gateway with a local
+  // replica needs to apply BEFORE forwarding to subscribers. Y.applyUpdate is
+  // idempotent so the originating gateway's own pub/sub-loopback is a no-op
+  // for state but still drives the coordinator-only Redis snapshot refresh
+  // and idle-timer reset. Forwarding to clients then proceeds via the normal
+  // scope-aware broadcast path below (channel / category / server).
+  if (
+    (event as { type?: string }).type === "artifact:wb_op" ||
+    (event as { type?: string }).type === "artifact:wb_awareness"
+  ) {
+    void import("../modules/whiteboard/realtime-pubsub-bridge")
+      .then((mod) => mod.applyWhiteboardPubsubEvent(event))
+      .catch((error) => {
+        wsLog.warn("Whiteboard pubsub bridge apply failed", { error });
+      });
+    // fall through to broadcast
+  }
+
   // Step 1: Invalidate caches if permissions changed
   if (PERMISSION_CHANGE_TYPES.has(event.type)) {
     invalidateChannelPermissionCache();
@@ -657,6 +675,22 @@ function handleRedisEvent(serverId: string, event: RedisMessageEvent): void {
     ) {
       const channelId = (event as unknown as { channelId?: string }).channelId;
       invalidateChannelOverrideCache(channelId);
+    }
+    // F066: invalidate the whiteboard handler's per-(user, artifact) perm
+    // cache for everyone on this server. Otherwise a user whose role was
+    // just changed could keep editing whiteboards via the cached canEdit
+    // for up to 60s. Lazy-imported to avoid circular module init.
+    const userIds = serverUsers.get(serverId);
+    if (userIds && userIds.size > 0) {
+      void import("./handlers/whiteboard-handlers")
+        .then((mod) => {
+          for (const userId of userIds) {
+            mod.invalidateWhiteboardPermCacheForUser(userId);
+          }
+        })
+        .catch((error) => {
+          wsLog.warn("Whiteboard perm cache invalidation failed", { error });
+        });
     }
   }
 

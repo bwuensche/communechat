@@ -111,6 +111,20 @@ import {
   handleArtifactHeartbeat,
   type ArtifactHeartbeatPayload,
 } from "./handlers/artifact-heartbeat";
+// F066: Whiteboard realtime handlers
+import {
+  handleWbSubscribe,
+  handleWbUnsubscribe,
+  handleWbOp,
+  handleWbAwareness,
+  handleWbSyncRequest,
+  clearWhiteboardPermCacheForUser,
+  type WbSubscribePayload,
+  type WbUnsubscribePayload,
+  type WbOpPayload,
+  type WbAwarenessPayload,
+  type WbSyncRequestPayload,
+} from "./handlers/whiteboard-handlers";
 import { validateWSMessage } from "./ws-validation";
 import { withRequestCache } from "../platform/request-cache";
 import { wsLog } from "../platform/logger";
@@ -569,6 +583,23 @@ export const websocketHandler = {
             );
             break;
 
+          // F066: Whiteboard realtime events
+          case "artifact:wb_subscribe":
+            await handleWbSubscribe(ws, data as WbSubscribePayload);
+            break;
+          case "artifact:wb_unsubscribe":
+            handleWbUnsubscribe(ws, data as WbUnsubscribePayload);
+            break;
+          case "artifact:wb_op":
+            await handleWbOp(ws, data as WbOpPayload);
+            break;
+          case "artifact:wb_awareness":
+            await handleWbAwareness(ws, data as WbAwarenessPayload);
+            break;
+          case "artifact:wb_sync_request":
+            await handleWbSyncRequest(ws, data as WbSyncRequestPayload);
+            break;
+
           // Note: default case should never be reached due to Zod validation
           // but TypeScript needs it for exhaustiveness
           default: {
@@ -633,6 +664,9 @@ export const websocketHandler = {
 
       // Set user as offline (F008)
       await handlePresenceOffline(userId);
+
+      // F066: drop whiteboard permission cache for this user
+      clearWhiteboardPermCacheForUser(userId);
 
       wsLog.info("WebSocket connection closed", { userId });
     }

@@ -77,6 +77,10 @@ import {
   setArtifactLockMetrics,
   setArtifactLockDurationMetrics,
 } from "./modules/agents/artifact-lock-redis";
+import {
+  setWhiteboardMetrics,
+  startWhiteboardGc,
+} from "./modules/whiteboard/realtime-service";
 import { setDmsMetrics } from "./modules/dms/service";
 import { setPresenceMetrics } from "./modules/presence/service";
 import { setJobMetrics as setCleanupDeletedServersMetrics } from "./jobs/cleanup-deleted-servers";
@@ -117,6 +121,12 @@ const {
   artifactLockEventsTotal,
   artifactContentBytes,
   artifactLockDurationSeconds,
+  whiteboardOpsTotal,
+  whiteboardOpBytes,
+  whiteboardActiveDocs,
+  whiteboardSnapshotTotal,
+  whiteboardSnapshotDurationSeconds,
+  whiteboardCoordinatorEventsTotal,
   passwordHashSaturatedTotal,
   passwordHashQueueTimeoutTotal,
   jobsCompletedTotal,
@@ -150,6 +160,14 @@ setArtifactSaveMetrics(artifactSaveTotal);
 setArtifactLockMetrics(artifactLockEventsTotal);
 setArtifactContentBytesMetrics(artifactContentBytes);
 setArtifactLockDurationMetrics(artifactLockDurationSeconds);
+setWhiteboardMetrics({
+  ops: whiteboardOpsTotal,
+  opBytes: whiteboardOpBytes,
+  snapshots: whiteboardSnapshotTotal,
+  snapshotDuration: whiteboardSnapshotDurationSeconds,
+  coordinatorEvents: whiteboardCoordinatorEventsTotal,
+  activeDocs: whiteboardActiveDocs,
+});
 const jobMetrics = {
   completed: jobsCompletedTotal,
   failed: jobsFailedTotal,
@@ -465,6 +483,11 @@ startPermissionProjectionMonitor();
 // Map evicts entries for users who have stopped sending messages. Runs every
 // 60s; entries idle for >5 min are dropped.
 startRateLimiterSweep();
+
+// F066: GC inactive Y.Doc replicas on this gateway. Drops docs with zero
+// subscribers after 5 min and releases the coordinator lease so peers can
+// re-elect. Runs every 60s.
+startWhiteboardGc();
 
 // Start embedding worker for vector search (F051)
 import("./modules/embeddings/embedding-worker")

@@ -201,6 +201,55 @@ export const artifactHeartbeatSchema = z.object({
   artifactId: z.uuid(),
 });
 
+// F066: Whiteboard realtime — Yjs-backed concurrent collaboration.
+// Whiteboards (`type === "whiteboard"`) bypass the F063 lock model and use
+// these events to synchronize a shared Y.Doc. `update`, `state`, and `sv`
+// fields are base64-encoded Yjs binary payloads. The server enforces a
+// decoded-byte cap (MAX_WB_UPDATE_BYTES, 64 KB) on `update` to bound
+// fan-out cost; encoded base64 is allowed up to ~88 KB.
+
+const base64Field = (maxEncoded: number) =>
+  z
+    .string()
+    .min(1)
+    .max(maxEncoded)
+    .regex(/^[A-Za-z0-9+/=]+$/, "must be base64");
+
+// 64 KB decoded ⇒ ~88 KB base64; cap at 96 KB to leave headroom.
+const wbUpdateBase64 = base64Field(96 * 1024);
+const wbStateVectorBase64 = base64Field(8 * 1024);
+const wbAwarenessBase64 = base64Field(8 * 1024);
+
+export const artifactWbSubscribeSchema = z.object({
+  type: z.literal("artifact:wb_subscribe"),
+  artifactId: z.uuid(),
+});
+
+export const artifactWbUnsubscribeSchema = z.object({
+  type: z.literal("artifact:wb_unsubscribe"),
+  artifactId: z.uuid(),
+});
+
+export const artifactWbOpSchema = z.object({
+  type: z.literal("artifact:wb_op"),
+  artifactId: z.uuid(),
+  update: wbUpdateBase64,
+  originClientId: z.string().min(1).max(64),
+});
+
+export const artifactWbAwarenessSchema = z.object({
+  type: z.literal("artifact:wb_awareness"),
+  artifactId: z.uuid(),
+  clientId: z.string().min(1).max(64),
+  state: wbAwarenessBase64,
+});
+
+export const artifactWbSyncRequestSchema = z.object({
+  type: z.literal("artifact:wb_sync_request"),
+  artifactId: z.uuid(),
+  sv: wbStateVectorBase64.optional(),
+});
+
 // Component interaction event schema (GenUI)
 export const componentInteractionSchema = z.object({
   type: z.literal("component:interaction"),
@@ -247,6 +296,12 @@ export const wsMessageSchema = z.discriminatedUnion("type", [
   componentInteractionSchema,
   // F063: Artifact edit lock heartbeat
   artifactHeartbeatSchema,
+  // F066: Whiteboard realtime
+  artifactWbSubscribeSchema,
+  artifactWbUnsubscribeSchema,
+  artifactWbOpSchema,
+  artifactWbAwarenessSchema,
+  artifactWbSyncRequestSchema,
 ]);
 
 // Type for validated message

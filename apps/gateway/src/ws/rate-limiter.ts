@@ -116,7 +116,18 @@ const EPHEMERAL_TYPE_PREFIXES = ["typing:", "presence:"] as const;
  * `ping` is a transport-level keepalive; `dm:typing` mirrors typing:* semantics
  * but lacks the "typing:" prefix.
  */
-const EPHEMERAL_EXACT_TYPES = new Set(["ping", "dm:typing"]);
+// F066: whiteboard awareness (cursors / selection) is best-effort and ought
+// to be soft-bucketed alongside typing/presence. Whiteboard ops (`wb_op`)
+// stay in the hard bucket — they carry CRDT updates that change persistent
+// state. Operators who need a per-user-per-artifact wb_ops sub-bucket can
+// add one in a follow-up; for v1 the hard bucket's 10/s cap throttles
+// large-volume mutations and the violation-escalation path closes the
+// connection on sustained abuse.
+const EPHEMERAL_EXACT_TYPES = new Set([
+  "ping",
+  "dm:typing",
+  "artifact:wb_awareness",
+]);
 
 /**
  * Returns true if the message type is considered "soft" (ephemeral).

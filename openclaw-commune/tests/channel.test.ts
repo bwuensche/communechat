@@ -98,23 +98,26 @@ describe("communePlugin", () => {
 
   describe("approval", () => {
     it("has all three approval adapter layers wired", () => {
-      expect(communePlugin.approval).toBeDefined();
-      expect(communePlugin.approval!.delivery).toBeDefined();
-      expect(communePlugin.approval!.render).toBeDefined();
-      expect(communePlugin.approval!.native).toBeDefined();
+      expect(communePlugin.approvalCapability).toBeDefined();
+      expect(communePlugin.approvalCapability!.delivery).toBeDefined();
+      expect(communePlugin.approvalCapability!.render).toBeDefined();
+      expect(communePlugin.approvalCapability!.native).toBeDefined();
     });
 
     it("render adapter has exec and plugin sub-sections", () => {
-      expect(communePlugin.approval!.render!.exec).toBeDefined();
+      expect(communePlugin.approvalCapability!.render!.exec).toBeDefined();
       expect(
-        typeof communePlugin.approval!.render!.exec!.buildPendingPayload,
+        typeof communePlugin.approvalCapability!.render!.exec!
+          .buildPendingPayload,
       ).toBe("function");
       expect(
-        typeof communePlugin.approval!.render!.exec!.buildResolvedPayload,
+        typeof communePlugin.approvalCapability!.render!.exec!
+          .buildResolvedPayload,
       ).toBe("function");
-      expect(communePlugin.approval!.render!.plugin).toBeDefined();
+      expect(communePlugin.approvalCapability!.render!.plugin).toBeDefined();
       expect(
-        typeof communePlugin.approval!.render!.plugin!.buildPendingPayload,
+        typeof communePlugin.approvalCapability!.render!.plugin!
+          .buildPendingPayload,
       ).toBe("function");
     });
   });

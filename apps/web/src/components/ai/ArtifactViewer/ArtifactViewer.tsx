@@ -3,7 +3,15 @@
 //        live lock presence badge, UpdatedByChip on artifact:updated events,
 //        and in-place editor swap via ArtifactEditor.
 
-import { useState, useEffect, useRef, useCallback, useId } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useId,
+  lazy,
+  Suspense,
+} from "react";
 import type {
   Artifact,
   ArtifactEditLock,
@@ -14,6 +22,15 @@ import { useShallow } from "zustand/react/shallow";
 import { ConfirmationModal } from "../../ui/ConfirmationModal/ConfirmationModal";
 import { ChatMarkdown } from "../../chat/ChatMarkdown/ChatMarkdown";
 import { ArtifactEditor } from "../ArtifactEditor/ArtifactEditor";
+
+// F066: WhiteboardEditor is lazy-loaded to keep tldraw + yjs (~300 KB gzipped
+// combined) out of the main bundle. Users opening text/markdown/json
+// artifacts pay zero cost.
+const LazyWhiteboardEditor = lazy(() =>
+  import("../WhiteboardEditor").then((mod) => ({
+    default: mod.WhiteboardEditor,
+  })),
+);
 import { ArtifactHistoryPanel } from "../ArtifactHistoryPanel/ArtifactHistoryPanel";
 import {
   useArtifactStore,
@@ -118,8 +135,14 @@ export function ArtifactViewer({
     message: string;
   } | null>(null);
 
-  // Derived: does another user hold the lock?
-  const lockEntry = editLocks[artifact.id] ?? artifact.currentEditLock ?? null;
+  // F066: realtime artifacts (whiteboards) skip the F063 solo-edit lock entirely;
+  // multiple users may enter edit mode concurrently and converge via Yjs.
+  const isRealtime = artifact.collaborationMode === "realtime";
+
+  // Derived: does another user hold the lock? Always false in realtime mode.
+  const lockEntry = isRealtime
+    ? null
+    : (editLocks[artifact.id] ?? artifact.currentEditLock ?? null);
   const lockHeldByOther =
     lockEntry !== null && lockEntry.editorId !== currentUserId;
   const lockHeldByMe =
@@ -197,6 +220,12 @@ export function ArtifactViewer({
 
   const handleEditClick = useCallback(async () => {
     if (acquiringLock || lockHeldByOther) return;
+    // F066: realtime artifacts bypass the lock — drop straight into edit mode.
+    if (isRealtime) {
+      setEditMode(true);
+      setActiveTab("content");
+      return;
+    }
     setAcquiringLock(true);
     try {
       await acquireEditLock(artifact.id);
@@ -208,17 +237,27 @@ export function ArtifactViewer({
     } finally {
       setAcquiringLock(false);
     }
-  }, [acquiringLock, lockHeldByOther, artifact.id, acquireEditLock, toast]);
+  }, [
+    acquiringLock,
+    lockHeldByOther,
+    isRealtime,
+    artifact.id,
+    acquireEditLock,
+    toast,
+  ]);
 
   const finalizeCancelEdit = useCallback(() => {
     setEditorDirty(false);
     setShowDiscardConfirm(false);
     setEditMode(false);
-    // Release lock — fire and forget
-    releaseEditLock(artifact.id).catch(() => undefined);
+    // F066: realtime artifacts never held a lock; nothing to release.
+    if (!isRealtime) {
+      // Release lock — fire and forget
+      releaseEditLock(artifact.id).catch(() => undefined);
+    }
     // Restore focus to Edit button
     setTimeout(() => editBtnRef.current?.focus(), 0);
-  }, [artifact.id, releaseEditLock]);
+  }, [artifact.id, releaseEditLock, isRealtime]);
 
   const handleCancelEdit = useCallback(() => {
     if (editorDirty) {
@@ -361,6 +400,18 @@ export function ArtifactViewer({
       return (
         <div className={styles.markdownContent}>
           <ChatMarkdown content={a.content} />
+        </div>
+      );
+    }
+    // F066: whiteboards have a JSON envelope as `content`. Showing the raw
+    // envelope is useless to a viewer (and leaks Yjs base64). Until the
+    // tldraw viewer-only mode is wired, show a friendly placeholder; the
+    // Edit button mounts the full editor.
+    if (a.type === "whiteboard") {
+      return (
+        <div className={styles.whiteboardPreview} role="status">
+          <strong>Whiteboard</strong>
+          <span>Click Edit to open the collaborative drawing surface.</span>
         </div>
       );
     }
@@ -619,13 +670,33 @@ export function ArtifactViewer({
                 </button>
               </div>
             )}
-            <ArtifactEditor
-              artifact={artifact}
-              editLock={lockHeldByMe ? lockEntry : null}
-              onSave={handleSave}
-              onCancel={handleCancelEdit}
-              onDirtyChange={setEditorDirty}
-            />
+            {artifact.type === "whiteboard" ? (
+              <Suspense
+                fallback={
+                  <div className={styles.editorLoading}>
+                    Loading whiteboard…
+                  </div>
+                }
+              >
+                <LazyWhiteboardEditor
+                  artifact={artifact}
+                  onSave={async (envelope) => {
+                    // Reuse the existing save flow; the route accepts the
+                    // serialized envelope as `content`. baseVersion is
+                    // bypassed for realtime artifacts at the service layer.
+                    await handleSave(JSON.stringify(envelope));
+                  }}
+                />
+              </Suspense>
+            ) : (
+              <ArtifactEditor
+                artifact={artifact}
+                editLock={lockHeldByMe ? lockEntry : null}
+                onSave={handleSave}
+                onCancel={handleCancelEdit}
+                onDirtyChange={setEditorDirty}
+              />
+            )}
           </div>
         ) : activeTab === "content" ? (
           /* Content tab */
